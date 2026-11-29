@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "記事はチャンネルには投稿されません。",
   "Your article is still uploading or publishing. Try again in a moment.": "記事はまだアップロード中か公開中です。少し待ってからもう一度お試しください。",
   "Replace": "置き換える",
-  "Wait for the upload to finish.": "アップロードが終わるまでお待ちください。"
+  "Wait for the upload to finish.": "アップロードが終わるまでお待ちください。",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "1つのキャストに表示されるカスタム絵文字は最大{n}個までです。それ以降はテキストとして表示されます。"
 }

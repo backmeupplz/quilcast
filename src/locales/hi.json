@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "लेख चैनलों में पोस्ट नहीं होते।",
   "Your article is still uploading or publishing. Try again in a moment.": "आपका लेख अभी अपलोड या प्रकाशित हो रहा है। थोड़ी देर में फिर कोशिश करें।",
   "Replace": "बदलें",
-  "Wait for the upload to finish.": "अपलोड पूरा होने तक रुकें।"
+  "Wait for the upload to finish.": "अपलोड पूरा होने तक रुकें।",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "एक कास्ट में ज़्यादा से ज़्यादा {n} कस्टम इमोजी दिखते हैं, इसलिए उसके बाद वाले टेक्स्ट के रूप में दिखेंगे।"
 }

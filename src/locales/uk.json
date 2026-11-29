@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Статті не публікуються в каналах.",
   "Your article is still uploading or publishing. Try again in a moment.": "Стаття ще завантажується або публікується. Спробуйте трохи згодом.",
   "Replace": "Замінити",
-  "Wait for the upload to finish.": "Зачекайте, доки завершиться завантаження."
+  "Wait for the upload to finish.": "Зачекайте, доки завершиться завантаження.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "У касті показується щонайбільше {n} власних емодзі, тож наступні буде видно як текст."
 }

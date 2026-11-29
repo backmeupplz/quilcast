@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Artigos não são publicados em canais.",
   "Your article is still uploading or publishing. Try again in a moment.": "Seu artigo ainda está sendo enviado ou publicado. Tente de novo em um instante.",
   "Replace": "Substituir",
-  "Wait for the upload to finish.": "Espere o envio terminar."
+  "Wait for the upload to finish.": "Espere o envio terminar.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Um cast mostra no máximo {n} emojis personalizados, então os seguintes vão aparecer como texto."
 }

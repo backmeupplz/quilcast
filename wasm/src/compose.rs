@@ -253,7 +253,8 @@ pub fn sticker_url(pack: &str, h: &str) -> String {
 pub fn sticker_pack(u: &str) -> Option<&str> {
     let rest = u.strip_prefix("https://quilcast.com/st/")?;
     let (pack, file) = rest.split_once('/')?;
-    let h = file.strip_suffix(".webp")?;
+    // sent as an inline custom emoji, it carries a fragment (text::emoji_of)
+    let h = file.split('#').next()?.strip_suffix(".webp")?;
     let pack_ok = pack.len() == 8 && pack.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     let h_ok = h.len() == 24 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     (pack_ok && h_ok).then_some(pack)

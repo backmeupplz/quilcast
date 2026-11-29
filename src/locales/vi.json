@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Bài viết không được đăng vào kênh.",
   "Your article is still uploading or publishing. Try again in a moment.": "Bài viết của bạn vẫn đang tải lên hoặc đang đăng. Hãy thử lại sau giây lát.",
   "Replace": "Thay thế",
-  "Wait for the upload to finish.": "Hãy đợi tải lên xong."
+  "Wait for the upload to finish.": "Hãy đợi tải lên xong.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Một cast hiển thị tối đa {n} emoji tùy chỉnh, nên các emoji sau đó sẽ hiện dưới dạng văn bản."
 }

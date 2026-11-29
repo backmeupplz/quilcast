@@ -209,18 +209,21 @@ pub fn is_emoji_label(l: &str) -> bool {
     !b.is_empty() && b.len() <= 32 && b[0] != b'-' && b.iter().all(|&c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
 }
 
-/// Whether a labelled embed could be an emoji's picture (src/shared.ts emojiPic): not a video, a site's front page, an
-/// .html/.php page or a Farcaster or Quilcast page, which keep their card; a picture host without an extension counts.
-pub fn emoji_pic(u: &str) -> bool {
-    if is_img(u) {
-        return true;
+/// At most this many of a cast's :label:s are drawn, the first ones read; the rest stay text (src/shared.ts MAX_EMOJIS).
+pub const MAX_EMOJIS: usize = 32;
+
+/// An embed's inline custom emoji label (src/shared.ts emojiOf): an https .webp, .png or .gif of at most 256 bytes whose
+/// fragment has `sticker=v1` and `emoji` once, with a valid label, in any order.
+pub fn emoji_of(u: &str) -> Option<&str> {
+    let (addr, frag) = u.strip_prefix("https://")?.split_once('#')?;
+    let path = addr.split('?').next().unwrap_or("").to_ascii_lowercase();
+    let (_, path) = path.split_once('/')?;
+    if u.len() > 256 || ![".webp", ".png", ".gif"].iter().any(|e| path.ends_with(e)) {
+        return None;
     }
-    let rest = u.split_once("://").map_or(u, |(_, r)| r);
-    let path = rest.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
-    let path = path.find('/').map_or("", |i| &path[i..]);
-    let h = host(u);
-    let fc = ["farcaster.xyz", "warpcast.com", "quilcast.com"].iter().any(|d| h == *d || h.ends_with(&format!(".{d}")));
-    !is_vid(u) && path.len() > 1 && !path.ends_with(".html") && !path.ends_with(".htm") && !path.ends_with(".php") && !fc
+    let all = |k: &str| frag.split('&').filter_map(|p| p.split_once('=').filter(|(x, _)| *x == k).map(|(_, v)| v)).collect::<Vec<_>>();
+    let label = all("emoji");
+    (all("sticker") == ["v1"] && label.len() == 1 && is_emoji_label(label[0])).then(|| label[0])
 }
 
 #[derive(Debug, PartialEq)]
@@ -343,6 +346,16 @@ mod tests {
         assert_eq!(cast_text("gm  and", &[(3, Some("dwr".into()))]), "gm @dwr and");
         assert_eq!(cast_text("hi -x", &[(3, Some("adam".into()))]), "hi @adam\u{2060}-x");
         assert_eq!(cast_text("hé", &[(2, Some("a".into()))]), "hé", "not on a character boundary");
+    }
+
+    #[test]
+    fn emoji_embeds_carry_their_label_in_the_fragment() {
+        assert_eq!(emoji_of("https://a.b/c.webp#sticker=v1&emoji=check"), Some("check"));
+        assert_eq!(emoji_of("https://a.b/c.PNG?v=2#emoji=x_1&pack=p&sticker=v1"), Some("x_1"));
+        for u in ["https://a.b/c.webp", "https://a.b/c.gif#emoji=x", "https://a.b/c.gif#sticker=v2&emoji=x", "https://a.b/c.gif#sticker=v1&sticker=v1&emoji=x", "https://a.b/c.gif#sticker=v1&emoji=x&emoji=y", "https://a.b/c.gif#sticker=v1&emoji=Bad", "https://a.b/c.jpg#sticker=v1&emoji=x", "https://a.b/c#sticker=v1&emoji=x", "http://a.b/c.gif#sticker=v1&emoji=x", "https://c.gif#sticker=v1&emoji=x"] {
+            assert_eq!(emoji_of(u), None, "{u}");
+        }
+        assert_eq!(emoji_of(&format!("https://a.b/{}.gif#sticker=v1&emoji=x", "a".repeat(240))), None);
     }
 
     #[test]

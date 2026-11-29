@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "文章不會發佈到頻道。",
   "Your article is still uploading or publishing. Try again in a moment.": "你的文章仍在上傳或發佈中。請稍後再試。",
   "Replace": "取代",
-  "Wait for the upload to finish.": "請等待上傳完成。"
+  "Wait for the upload to finish.": "請等待上傳完成。",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "一則 cast 最多顯示 {n} 個自訂表情，之後的會顯示為文字。"
 }

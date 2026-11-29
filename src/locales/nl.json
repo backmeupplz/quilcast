@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Artikelen worden niet in kanalen geplaatst.",
   "Your article is still uploading or publishing. Try again in a moment.": "Je artikel wordt nog geüpload of gepubliceerd. Probeer het zo opnieuw.",
   "Replace": "Vervangen",
-  "Wait for the upload to finish.": "Wacht tot de upload klaar is."
+  "Wait for the upload to finish.": "Wacht tot de upload klaar is.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Een cast toont hoogstens {n} eigen emoji, dus de emoji daarna worden als tekst getoond."
 }

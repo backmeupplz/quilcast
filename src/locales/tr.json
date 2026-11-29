@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Makaleler kanallarda paylaşılmaz.",
   "Your article is still uploading or publishing. Try again in a moment.": "Makalen hâlâ yükleniyor ya da yayımlanıyor. Birazdan tekrar dene.",
   "Replace": "Değiştir",
-  "Wait for the upload to finish.": "Yüklemenin bitmesini bekle."
+  "Wait for the upload to finish.": "Yüklemenin bitmesini bekle.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Bir cast en fazla {n} özel emoji gösterir, bu yüzden sonrakiler metin olarak görünür."
 }

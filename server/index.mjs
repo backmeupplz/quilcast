@@ -220,8 +220,9 @@ async function visualOf(c) {
   // (unless that's all the text, and it says nothing)
   const pics = imagesIn(c.text || '')
   const img = urls.find(isImg) || pics.find((u) => !stickerPack(u)) || (unmarkdown(c.text || '') ? undefined : pics[0])
-  // a sticker (shared.ts stickerPack) is drawn whole and frameless, from its still: resvg draws no animated WebP
-  const st = img?.match(/^https:\/\/quilcast\.com\/st\/([\w-]{8})\/([0-9a-f]{24})\.webp$/)
+  // a sticker (shared.ts stickerPack, also one sent as an emoji) is drawn whole and frameless, from its still: resvg
+  // draws no animated WebP
+  const st = img?.match(/^https:\/\/quilcast\.com\/st\/([\w-]{8})\/([0-9a-f]{24})\.webp(?:#.*)?$/)
   if (st && isSticker(st[1], st[2])) return { src: img, sticker: st[2] }
   if (img) return { src: img }
   // a shared design shows its own card

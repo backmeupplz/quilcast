@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Artiklar publiceras inte i kanaler.",
   "Your article is still uploading or publishing. Try again in a moment.": "Din artikel laddas fortfarande upp eller publiceras. Försök igen om en stund.",
   "Replace": "Ersätt",
-  "Wait for the upload to finish.": "Vänta tills uppladdningen är klar."
+  "Wait for the upload to finish.": "Vänta tills uppladdningen är klar.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "En cast visar högst {n} egna emojier, så de som kommer efter det visas som text."
 }

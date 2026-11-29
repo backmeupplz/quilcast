@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { account, accounts, findUsers, go, idOf, loadUsers, myUser, posting, users, type Account, type Cast, type User } from './api.ts'
 import { lang, t } from './i18n.ts'
 import { GifPicker } from './gifs.tsx'
-import { castText, embedRoom, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
+import { castText, embedRoom, emojisSent, MAX_EMOJIS, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
 import { ago, AppIcon, Avatar, composerActions, fetchCast, handle, Icon, launchApp, LinkCard, Media, Menu, nameOf, P, QuoteCard, RichText, toast, w, type CastAction, type Drafting } from './ui.tsx'
 import type { Draft, Scheduled, ThreadStart } from './write.ts'
 import { trainOk } from './trainask.ts'
@@ -755,6 +755,8 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
               : t('{posted} of {total} posts already went out. The rest goes out as replies to the last one.', { posted: gone.posted, total: gone.total })}
           </p>
         )}
+        {/* past MAX_EMOJIS, the post's stickers going out as inline custom emojis (shared.ts asEmojis) stay text */}
+        {SEND_EMOJIS && md && !drafts && !scheduledOpen && cur.text.includes('![:') && emojisSent(cur.text, embedRoom(sentFiles(cur.files, cur.text) + textLinks(cur.text).length, fixed(at))) > MAX_EMOJIS && <p class="sent-note warn" role="alert">{t('A cast shows at most {n} custom emoji, so the ones after that will show as text.', { n: MAX_EMOJIS })}</p>}
         {lost && !drafts && !scheduledOpen && <p class="sent-note warn" role="alert">{t("The cast this replies to can't be loaded right now, so this reply can't be sent yet. Save it as a draft and try again later.")}</p>}
         {parent && !drafts && !scheduledOpen && (
           <div class="ctx">

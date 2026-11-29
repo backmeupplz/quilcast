@@ -3,61 +3,84 @@
 /** An FID Hypersnap registered itself (from 2^32, since its fork): farcaster.xyz doesn't know it. */
 export const nativeFid = (fid?: number) => !!fid && fid >= 2 ** 32
 
-export const isImg = (u: string) => /\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(u) || /imagedelivery\.net|i\.imgur\.com/.test(u)
+// a fragment isn't part of the address (an inline custom emoji's #sticker=v1&emoji=…, emojiOf)
+export const isImg = (u: string) => /\.(png|jpe?g|gif|webp|avif)([?#]|$)/i.test(u) || /imagedelivery\.net|i\.imgur\.com/.test(u)
 /** The pack a sticker's address names (server/stickers.mjs), or null for any other picture. A sticker is always at
- *  quilcast.com, as other Farcaster clients show it from there. */
-export const stickerPack = (u: string) => u.match(/^https:\/\/quilcast\.com\/st\/([\w-]{8})\/[0-9a-f]{24}\.webp$/)?.[1] || null
+ *  quilcast.com, as other Farcaster clients show it from there; sent as an inline custom emoji, it carries a fragment. */
+export const stickerPack = (u: string) => u.match(/^https:\/\/quilcast\.com\/st\/([\w-]{8})\/[0-9a-f]{24}\.webp(?:#.*)?$/)?.[1] || null
 export const stickerUrl = (pack: string, h: string) => `https://quilcast.com/st/${pack}/${h}.webp`
-/** Inline custom emojis, per the FIP draft "Inline Custom Emoji" (farcasterorg/protocol discussion #28, as edited
- *  2026-11-23; the field as farcasterorg/hypersnap#101 serves it): a url embed carrying `emoji_label` is drawn in the
- *  line wherever the text says :label:. Its label, as the FIP allows it. */
+/** Inline custom emojis, per the FIP draft "Inline Custom Emoji" in its url-fragment form (farcasterorg/protocol
+ *  discussion #28, comment 19866410, with the cap of comments 19978929 and 20000068): a url embed whose fragment is a
+ *  sticker marker (Vibeshift's sticker draft 0.2) plus `emoji=<label>` is drawn in the line wherever the text says
+ *  :label:. Its label, as the FIP allows it. */
 export const EMOJI_LABEL = /^[a-z0-9_][a-z0-9_-]{0,31}$/
-/** Whether a labelled embed could be an emoji's picture: not a video, a site's front page, an .html/.php page or a
- *  Farcaster or Quilcast page (mini apps, casts, spaces), which keep their card; a picture host without an extension
- *  counts. */
-export const emojiPic = (u: string) =>
-  isImg(u) || (!isVid(u) && !/^https?:\/\/[^/?#]+\/?(?:[?#]|$)|^[^?#]*\.(?:html?|php)(?:[?#]|$)|^https?:\/\/(?:[^/?#]*\.)?(?:farcaster\.xyz|warpcast\.com|quilcast\.com)(?:[/?#:]|$)/i.test(u))
-/** A cast's inline custom emojis, label → picture: each url embed with a valid label whose :label: its text has, the
- *  first embed with a label winning. These are drawn in the text (markdown's `emojis`) and not again under it (urlsOf);
- *  any other labelled embed is an ordinary picture, and a :label: no embed has stays text, as the FIP says. Places
- *  without pictures (notifications, cards, meta tags) keep the :label: text, which is the FIP's fallback. `text` is the
- *  text shown instead of the cast's own, its translation (ui.tsx Said), which may have lost or changed a :label:. */
-export function emojisOf(c: { text?: string; embeds?: { url?: string; emoji_label?: string }[] }, text = c.text || '') {
+/** At most this many of a cast's :label:s are drawn (markdown), the ones it would draw first; the rest stay text. */
+export const MAX_EMOJIS = 32
+/** An embed's emoji label, or null: an https .webp, .png or .gif (query kept) of at most EMBED_BYTES whose fragment
+ *  has `sticker=v1` and `emoji` once, with a valid label, in any order, as written (wasm text.rs emoji_of). Anything
+ *  else is an ordinary picture. */
+export function emojiOf(u?: string) {
+  const m = u?.match(/^https:\/\/[^/?#]+\/[^?#]*\.(?:webp|png|gif)(?:\?[^#]*)?#(.*)$/i)
+  if (!m || !u!.startsWith('https://') || new TextEncoder().encode(u).length > EMBED_BYTES) return null
+  const kv = m[1].split('&'), all = (k: string) => kv.filter((p) => p.startsWith(`${k}=`)).map((p) => p.slice(k.length + 1))
+  const label = all('emoji')
+  return all('sticker').join() === 'v1' && label.length === 1 && EMOJI_LABEL.test(label[0]) ? label[0] : null
+}
+/** A picture's address as an inline custom emoji's embed (emojiOf). */
+export const emojiUrl = (url: string, label: string) => `${url}#sticker=v1&emoji=${label}`
+/** A cast's inline custom emojis, label → embed: each emoji embed (emojiOf) whose :label: its text has, the first one
+ *  with a label winning. These are drawn in the text (markdown's `emojis`) and not again under it (urlsOf); any other
+ *  emoji embed is an ordinary picture, and a :label: no embed has stays text, as the FIP says. Places without pictures
+ *  (notifications, cards, meta tags) keep the :label: text, which is the FIP's fallback. `text` is the text shown
+ *  instead of the cast's own, its translation (ui.tsx Said), which may have lost or changed a :label:. */
+export function emojisOf(c: { text?: string; embeds?: { url?: string }[] }, text = c.text || '') {
   const out = new Map<string, string>()
   for (const e of c.embeds || []) {
-    const label = e?.emoji_label, u = safeUrl(e?.url)
-    if (u && emojiPic(u) && typeof label === 'string' && EMOJI_LABEL.test(label) && !out.has(label) && text.includes(`:${label}:`)) out.set(label, u)
+    const label = emojiOf(e?.url), u = safeUrl(e?.url)
+    if (u && label && !out.has(label) && text.includes(`:${label}:`)) out.set(label, u)
   }
-  // only the ones it really draws: a :label: in code or inside a link stays text, and its picture shows under the text
+  // only the ones it really draws: a :label: in code, inside a link or past MAX_EMOJIS stays text, and its picture
+  // shows under the text
   if (!out.size) return out
   const drawn = new Set([...markdown(text, undefined, out).matchAll(/<img class="md-emoji" [^>]*?alt=":([\w-]+):"/g)].map((m) => m[1]))
   return new Map([...out].filter(([label]) => drawn.has(label)))
 }
-/** Whether the composer sends a sticker it puts in the text as an inline custom emoji (castBody, asEmojis). Off while
- *  the node Quilcast reads (haatz) leaves `emoji_label` out of its casts: Quilcast itself would then show the sticker
- *  as :label: text and a picture under it. */
-// ponytail: a constant, flipped once the node serves emoji_label (farcasterorg/hypersnap#101 deployed there)
-export const SEND_EMOJIS = false
+/** Whether the composer sends a sticker it puts in the text as an inline custom emoji (castBody, asEmojis). */
+// ponytail: a constant, kept so the format can be switched off again if the FIP discussion drops it
+export const SEND_EMOJIS = true
 /** A new cast's Markdown stickers whose alt text is a :label: (the composer's, with SEND_EMOJIS) as inline custom
  *  emojis, in the `room` embed slots it has left: the first sticker for each label, while there's room, becomes :label:
- *  in the text and an embed carrying that label; the rest stay Markdown stickers, which take no slot and which Quilcast
- *  draws in the line just the same, and any the cast embeds already (`embedded`), which readers would hide with the
- *  emoji. Mentions' byte `positions` move with the text. */
+ *  in the text and an emoji embed (emojiUrl); the rest stay Markdown stickers, which take no slot and which Quilcast
+ *  draws in the line just the same, as do any in code (which would show as :label: text) and any the cast embeds
+ *  already (`embedded`), which readers would hide with the emoji. Mentions' byte `positions` move with the text. */
 export function asEmojis(text: string, positions: number[], room: number, embedded: string[] = []) {
   const bytes = (s: string) => new TextEncoder().encode(s).length
+  const STICKER = /!\[:([a-z0-9_][a-z0-9_-]{0,31}):\]\(([^\s()]+)\)/g
+  // the ones Markdown draws as pictures, not code: each numbered in its alt text, by where it is in `text`
+  let n = 0
+  const probe = markdown(text.replace(STICKER, (_, _l, url) => `![☃${n++}](${url})`), new Set())
+  const drawn = new Set([...probe.matchAll(/<img class="md-sticker" [^>]*?alt="☃(\d+)"/g)].map((m) => +m[1]))
   const emojis = new Map<string, string>()
   const cuts: [number, number][] = [] // where each replaced sticker started in `text`, in bytes, and the bytes it lost
-  let out = '', last = 0
-  for (const m of text.matchAll(/!\[:([a-z0-9_][a-z0-9_-]{0,31}):\]\(([^\s()]+)\)/g)) {
+  let out = '', last = 0, i = 0
+  for (const m of text.matchAll(STICKER)) {
     const [all, label, url] = m
-    if (!stickerPack(url) || embedded.includes(url) || (emojis.has(label) ? emojis.get(label) !== url : emojis.size >= room)) continue
+    // one typed with a fragment of its own would come out as no emoji (emojiOf)
+    if (!drawn.has(i++) || !stickerPack(url) || url.includes('#') || embedded.includes(url) || (emojis.has(label) ? emojis.get(label) !== url : emojis.size >= room)) continue
     emojis.set(label, url)
     cuts.push([bytes(text.slice(0, m.index)), bytes(all) - bytes(`:${label}:`)])
     out += text.slice(last, m.index) + `:${label}:`
     last = m.index + all.length
   }
   out += text.slice(last)
-  return { text: out, positions: positions.map((p) => p - cuts.reduce((a, [at, cut]) => a + (at < p ? cut : 0), 0)), emojis: [...emojis].map(([label, url]) => ({ url, label })) }
+  return { text: out, positions: positions.map((p) => p - cuts.reduce((a, [at, cut]) => a + (at < p ? cut : 0), 0)), emojis: [...emojis].map(([label, url]) => emojiUrl(url, label)) }
+}
+/** How many inline custom emojis a new cast's text draws once it goes out with `room` embed slots left (asEmojis),
+ *  counting past MAX_EMOJIS, so the composer can say when some will stay text. */
+export function emojisSent(text: string, room: number) {
+  const e = asEmojis(text, [], room)
+  if (!e.emojis.length) return 0
+  return markdown(e.text, new Set(), new Map(e.emojis.map((u) => [emojiOf(u)!, u])), Infinity).split('class="md-emoji"').length - 1
 }
 /** The pack a sticker pack's link opens (stickers.quilcast.com/<id> or quilcast.com/stickers/<id>), or null. */
 export const packLink = (u: string) => u.match(/^https:\/\/(?:stickers\.quilcast\.com\/|(?:www\.)?quilcast\.com\/stickers\/)([\w-]{8})\/?$/)?.[1] || null
@@ -695,7 +718,7 @@ export const LINK_RE = new RegExp(`${anyCase('http')}[sS]?:\\/\\/[^\\s<>"]+[^\\s
 export const toUrl = (s: string) => (/^https?:\/\//i.test(s) ? s : `https://${s}`)
 /** A cast's links, shown as its pictures and cards. Some clients leave a link in the text without embedding it, so a
  *  cast with no embeds at all gets its first typed http(s) link instead. */
-export const urlsOf = (c: { text?: string; embeds?: { url?: string; emoji_label?: string }[] }, text?: string) => {
+export const urlsOf = (c: { text?: string; embeds?: { url?: string }[] }, text?: string) => {
   // less the pictures and [label](url) links the text already shows with Markdown (other clients still get them as embeds)
   // and the inline custom emojis it draws, in `text` when that's shown instead (emojisOf)
   const shown = new Set([...imagesIn(c.text || ''), ...linksIn(c.text || ''), ...emojisOf(c, text).values()])
@@ -712,9 +735,9 @@ export const isTrain = (c: { embeds?: { url?: string }[] }) => !!c.embeds?.some(
  *  (uploads, links, mini apps), pictures and videos first, then TRAIN. Not its quoted cast (the car quotes the cast
  *  itself), not TRAIN twice, not links its text has (castEmbeds adds those after the quote, as for any post) and not the
  *  pictures and links its text shows with Markdown (readers' Quilcast hides those, urlsOf). An inline custom emoji keeps
- *  its label, so the car draws it in its text too. Each goes out as the cast had it, not as safeUrl rewrites it: percent-encoding can take a URL the hub took past its EMBED_BYTES. Only as many as
+ *  its fragment, so the car draws it in its text too. Each goes out as the cast had it, not as safeUrl rewrites it: percent-encoding can take a URL the hub took past its EMBED_BYTES. Only as many as
  *  leave room for TRAIN and the quote, so the cast stays within MAX_EMBEDS. */
-export const carMedia = (c: { text?: string; embeds?: { url?: string; emoji_label?: string }[] }): (string | { url: string; label: string })[] => {
+export const carMedia = (c: { text?: string; embeds?: { url?: string }[] }) => {
   const text = c.text || ''
   const inText = new Set([...textLinks(text).map((u) => safeUrl(u) ?? u), ...imagesIn(text), ...linksIn(text)])
   const seen = new Set<string>()
@@ -722,17 +745,17 @@ export const carMedia = (c: { text?: string; embeds?: { url?: string; emoji_labe
     const u = e?.url, safe = safeUrl(u)
     if (!u || !safe || u === TRAIN || inText.has(safe) || seen.has(safe) || new TextEncoder().encode(u).length > EMBED_BYTES) return []
     seen.add(safe)
-    return [e.emoji_label && EMOJI_LABEL.test(e.emoji_label) ? { url: u, label: e.emoji_label } : u]
+    return [u]
   })
-  const media = (e: string | { url: string }) => typeof e !== 'string' || isImg(e) || isVid(e)
+  const media = (e: string) => isImg(e) || isVid(e)
   return [...urls.filter(media), ...urls.filter((u) => !media(u))].slice(0, MAX_EMBEDS - 2).concat(TRAIN)
 }
 /** A new cast's embeds (write.ts post), at most MAX_EMBEDS: its media and a quoted cast first, then links from its text,
  *  less the pictures the text shows with Markdown. Readers' Quilcast hides those (urlsOf), so they'd only take a slot. */
-export const castEmbeds = <Q, M extends string | { url: string } = string>(text: string, media: M[], quote?: Q) => {
-  const out: (M | string | Q)[] = [...media, ...(quote ? [quote] : [])]
+export const castEmbeds = <Q,>(text: string, media: string[], quote?: Q) => {
+  const out: (string | Q)[] = [...media, ...(quote ? [quote] : [])]
   // a link the text has and an attachment (a composer action's) already is goes out once
-  const sent = new Set(media.map((m) => (typeof m === 'string' ? m : m.url)).map((u) => safeUrl(u) ?? u))
+  const sent = new Set(media.map((u) => safeUrl(u) ?? u))
   for (const u of textLinks(text)) if (out.length < MAX_EMBEDS && !sent.has(safeUrl(u) ?? u)) out.push(u)
   return out.slice(0, MAX_EMBEDS)
 }
@@ -1032,8 +1055,9 @@ function inline(s: string, tags: Set<string> | null, before = '', after = '', re
     } else if (g.emoji !== undefined) {
       // in the line at the text's height (style.css .md-emoji), its label as alt text, loaded as an inline sticker or
       // another site's picture is; `height` sizes it where there's no stylesheet (a feed reader)
+      // past MAX_EMOJIS drawn, it stays text
       const u = emojiNow!.map.get(g.emoji)!
-      out += `<img class="md-emoji" src="${html(stickerPack(u) ? new URL(u).pathname : proxied(u))}" alt=":${g.emoji}:" title=":${g.emoji}:" height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      out += emojiNow!.left-- <= 0 ? html(m[0]) : `<img class="md-emoji" src="${html(stickerPack(u) ? new URL(u).pathname : proxied(u.split('#')[0]))}" alt=":${g.emoji}:" title=":${g.emoji}:" height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     } else if (g.bold !== undefined) out += `<strong>${inline(g.bold, tags, '*', '*', re)}</strong>`
     else if (g.bold2 !== undefined) out += `<strong>${inline(g.bold2, tags, '_', '_', re)}</strong>`
     else if (g.strike !== undefined) out += `<s>${inline(g.strike, tags, '~', '~', re)}</s>`
@@ -1045,7 +1069,7 @@ function inline(s: string, tags: Set<string> | null, before = '', after = '', re
   return out + html(s.slice(at))
 }
 // the cast being drawn's inline custom emojis (emojisOf), while markdown() draws it, and INLINE finding them
-let emojiNow: { map: Map<string, string>; re: RegExp } | null = null
+let emojiNow: { map: Map<string, string>; re: RegExp; left: number } | null = null
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/
@@ -1226,11 +1250,12 @@ export const unmarkdown = (text: string) => styled(text).text.replaceAll(CELL, '
 /** Cast text as HTML, with Markdown: headings, **bold**, *italic*, ~~strike~~, `code` and fenced blocks, [links](…), ![pictures](…),
  *  lists, > quotes, rules and tables. Text between those keeps its line breaks as typed (.text is pre-wrap), so a cast
  *  without Markdown looks exactly as before. People's own HTML is shown as text, and links go through safeUrl. */
-export function markdown(text: string, tags = taggable(text), emojis?: Map<string, string>): string {
-  // only the labels this cast's embeds have: text without emojis comes out exactly as before
+export function markdown(text: string, tags = taggable(text), emojis?: Map<string, string>, cap = MAX_EMOJIS): string {
+  // only the labels this cast's embeds have: text without emojis comes out exactly as before. At most `cap` are drawn,
+  // the first ones as it reads them (a :label: in code or inside a link isn't drawn, so doesn't count)
   if (emojis?.size) {
     const was = emojiNow
-    emojiNow = { map: emojis, re: emojiInline([...emojis.keys()]) }
+    emojiNow = { map: emojis, re: emojiInline([...emojis.keys()]), left: cap }
     try {
       return markdown(text, tags)
     } finally {

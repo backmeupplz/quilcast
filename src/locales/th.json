@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "บทความไม่ได้โพสต์ในช่อง",
   "Your article is still uploading or publishing. Try again in a moment.": "บทความของคุณยังอัปโหลดหรือเผยแพร่อยู่ ลองอีกครั้งในอีกสักครู่",
   "Replace": "แทนที่",
-  "Wait for the upload to finish.": "รอให้อัปโหลดเสร็จก่อน"
+  "Wait for the upload to finish.": "รอให้อัปโหลดเสร็จก่อน",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "แคสต์หนึ่งแสดงอีโมจิแบบกำหนดเองได้สูงสุด {n} ตัว ตัวที่เกินจากนั้นจะแสดงเป็นข้อความ"
 }

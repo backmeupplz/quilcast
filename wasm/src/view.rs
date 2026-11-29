@@ -265,6 +265,7 @@ fn feed_skip(app: &App, key: &str, empty: &str, owner: Option<u64>, skip: Option
 /// Text with its links, mentions and channels live, and a cast's inline custom emojis (Cast::emojis) in the line.
 fn rich(s: &str, emojis: &[(String, String)]) -> V {
     let mut p = el("div").class("text");
+    let mut left = text::MAX_EMOJIS;
     for t in text::tokens(s) {
         p = p.kid(match t {
             text::Tok::Text(s) if !emojis.is_empty() => {
@@ -272,9 +273,11 @@ fn rich(s: &str, emojis: &[(String, String)]) -> V {
                 for x in text::emoji_pieces(&s, emojis) {
                     span = span.kid(match x {
                         text::Piece::Text(s) => text(s),
+                        // past MAX_EMOJIS drawn, it stays text
+                        text::Piece::Emoji(l, _) if left == 0 => text(format!(":{l}:")),
                         // as src/shared.ts draws it: a sticker from quilcast.com, any other picture through our proxy
-                        text::Piece::Emoji(l, u) => el("img").class("md-emoji")
-                            .attr("src", if crate::compose::sticker_pack(u).is_some() { u.to_string() } else { text::proxied(u) })
+                        text::Piece::Emoji(l, u) => ({ left -= 1; el("img") }).class("md-emoji")
+                            .attr("src", if crate::compose::sticker_pack(u).is_some() { u.to_string() } else { text::proxied(u.split('#').next().unwrap_or(u)) })
                             .attr("alt", format!(":{l}:")).attr("title", format!(":{l}:")).attr("loading", "lazy").attr("referrerpolicy", "no-referrer").into(),
                     });
                 }

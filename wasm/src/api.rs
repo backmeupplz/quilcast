@@ -105,8 +105,6 @@ pub struct ParentAuthor {
 pub struct EmbedJ {
     pub url: Option<String>,
     pub cast_id: Option<CastIdJ>,
-    /// a picture's label when it's an inline custom emoji (src/shared.ts emojisOf)
-    pub emoji_label: Option<String>,
 }
 #[derive(Deserialize, Clone, Default, Debug)]
 #[serde(default)]
@@ -157,20 +155,20 @@ impl Cast {
         let emojis = self.emojis();
         self.embeds.iter().filter_map(|e| e.url.as_deref()).filter_map(crate::text::safe_url).filter(|u| !emojis.iter().any(|(_, e)| e == u)).collect()
     }
-    /// Its inline custom emojis, label and picture (src/shared.ts emojisOf): each url embed with a valid label whose
+    /// Its inline custom emojis, label and picture (src/shared.ts emojisOf): each emoji embed (text::emoji_of) whose
     /// :label: the text's words have (not inside a link, which keeps it as text), the first embed with a label winning.
     pub fn emojis(&self) -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = Vec::new();
         for e in &self.embeds {
-            if let (Some(l), Some(u)) = (e.emoji_label.as_deref(), e.url.as_deref().and_then(crate::text::safe_url)) {
-                if crate::text::is_emoji_label(l) && crate::text::emoji_pic(&u) && !out.iter().any(|(x, _)| x == l) {
+            if let (Some(l), Some(u)) = (e.url.as_deref().and_then(crate::text::emoji_of), e.url.as_deref().and_then(crate::text::safe_url)) {
+                if !out.iter().any(|(x, _)| x == l) {
                     out.push((l.to_string(), u));
                 }
             }
         }
         let words: Vec<String> = crate::text::tokens(&self.text).into_iter().filter_map(|t| if let crate::text::Tok::Text(s) = t { Some(s) } else { None }).collect();
-        // the ones rich() really draws, all labels at once as it reads them
-        let drawn: Vec<String> = words.iter().flat_map(|w| crate::text::emoji_pieces(w, &out).into_iter().filter_map(|p| if let crate::text::Piece::Emoji(l, _) = p { Some(l.to_string()) } else { None })).collect();
+        // the ones rich() really draws, all labels at once as it reads them, up to MAX_EMOJIS
+        let drawn: Vec<String> = words.iter().flat_map(|w| crate::text::emoji_pieces(w, &out).into_iter().filter_map(|p| if let crate::text::Piece::Emoji(l, _) = p { Some(l.to_string()) } else { None })).take(crate::text::MAX_EMOJIS).collect();
         out.retain(|(l, _)| drawn.contains(l));
         out
     }
@@ -329,19 +327,18 @@ mod tests {
 
     #[test]
     fn inline_custom_emojis_are_drawn_in_the_text_not_under_it() {
-        let j = br#"{"text":"lfg :check: and :nope: :dup: https://x.y/:inlink:","embeds":[{"url":"https://a.b/c.webp","emoji_label":"check"},{"url":"https://a.b/x.png","emoji_label":"absent"},{"url":"https://a.b/bad.png","emoji_label":"Bad"},{"url":"https://a.b/d1.gif","emoji_label":"dup"},{"url":"https://a.b/d2.gif","emoji_label":"dup"},{"url":"https://a.b/p.jpg"},{"url":"https://a.b/l.gif","emoji_label":"inlink"}]}"#;
+        let j = br#"{"text":"lfg :check: and :nope: :dup: https://x.y/:inlink:","embeds":[{"url":"https://a.b/c.webp#sticker=v1&emoji=check"},{"url":"https://a.b/x.png#sticker=v1&emoji=absent"},{"url":"https://a.b/bad.png#sticker=v1&emoji=Bad"},{"url":"https://a.b/d1.gif#emoji=dup&sticker=v1"},{"url":"https://a.b/d2.gif#sticker=v1&emoji=dup"},{"url":"https://a.b/p.jpg"},{"url":"https://a.b/l.gif#sticker=v1&emoji=inlink"}]}"#;
         let c: Cast = serde_json::from_slice(j).unwrap();
-        assert_eq!(c.emojis(), vec![("check".into(), "https://a.b/c.webp".into()), ("dup".into(), "https://a.b/d1.gif".into())]);
+        assert_eq!(c.emojis(), vec![("check".into(), "https://a.b/c.webp#sticker=v1&emoji=check".into()), ("dup".into(), "https://a.b/d1.gif#emoji=dup&sticker=v1".into())]);
         // a label the text doesn't say (or only inside a link), one the FIP doesn't allow and a second embed with a
         // taken label are pictures
-        assert_eq!(c.urls(), vec!["https://a.b/x.png", "https://a.b/bad.png", "https://a.b/d2.gif", "https://a.b/p.jpg", "https://a.b/l.gif"]);
+        assert_eq!(c.urls(), vec!["https://a.b/x.png#sticker=v1&emoji=absent", "https://a.b/bad.png#sticker=v1&emoji=Bad", "https://a.b/d2.gif#sticker=v1&emoji=dup", "https://a.b/p.jpg", "https://a.b/l.gif#sticker=v1&emoji=inlink"]);
         // ":b:" takes the colon ":c:" would need, so c isn't drawn and its picture stays under the text (as in TS)
-        let c: Cast = serde_json::from_slice(br#"{"text":"a:b:c:","embeds":[{"url":"https://a.b/b.gif","emoji_label":"b"},{"url":"https://a.b/c.gif","emoji_label":"c"}]}"#).unwrap();
-        assert_eq!((c.emojis().len(), c.urls()), (1, vec!["https://a.b/c.gif".to_string()]));
-        // a labelled video, front page, .html page or mini app keeps its card; a picture host without an extension counts
-        let c: Cast = serde_json::from_slice(br#"{"text":":v: :s: :h: :m: :p: :q:","embeds":[{"url":"https://a.b/v.mp4#t=1","emoji_label":"v"},{"url":"https://a.b/?x","emoji_label":"s"},{"url":"https://a.b/x.html","emoji_label":"h"},{"url":"https://farcaster.xyz/miniapps/x/y","emoji_label":"m"},{"url":"https://pics.b/abc123","emoji_label":"p"},{"url":"https://a.b/i?src=a.html","emoji_label":"q"}]}"#).unwrap();
-        assert_eq!(c.emojis(), vec![("p".into(), "https://pics.b/abc123".into()), ("q".into(), "https://a.b/i?src=a.html".into())]);
-        assert_eq!(c.urls(), vec!["https://a.b/v.mp4#t=1", "https://a.b/?x", "https://a.b/x.html", "https://farcaster.xyz/miniapps/x/y"]);
+        let c: Cast = serde_json::from_slice(br#"{"text":"a:b:c:","embeds":[{"url":"https://a.b/b.gif#sticker=v1&emoji=b"},{"url":"https://a.b/c.gif#sticker=v1&emoji=c"}]}"#).unwrap();
+        assert_eq!((c.emojis().len(), c.urls()), (1, vec!["https://a.b/c.gif#sticker=v1&emoji=c".to_string()]));
+        // only the first MAX_EMOJIS are drawn: a label only past them is a picture
+        let c: Cast = serde_json::from_slice(format!(r#"{{"text":"{} :b:","embeds":[{{"url":"https://a.b/a.gif#sticker=v1&emoji=a"}},{{"url":"https://a.b/b.gif#sticker=v1&emoji=b"}}]}}"#, ":a:".repeat(32)).as_bytes()).unwrap();
+        assert_eq!((c.emojis().len(), c.urls()), (1, vec!["https://a.b/b.gif#sticker=v1&emoji=b".to_string()]));
     }
 
     #[test]

@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "Artikel tidak diposting di saluran.",
   "Your article is still uploading or publishing. Try again in a moment.": "Artikelmu masih diunggah atau diterbitkan. Coba lagi sebentar lagi.",
   "Replace": "Ganti",
-  "Wait for the upload to finish.": "Tunggu sampai unggahan selesai."
+  "Wait for the upload to finish.": "Tunggu sampai unggahan selesai.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Sebuah cast menampilkan paling banyak {n} emoji kustom, jadi emoji setelahnya akan tampil sebagai teks."
 }

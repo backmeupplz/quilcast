@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "لا تُنشر المقالات في القنوات.",
   "Your article is still uploading or publishing. Try again in a moment.": "مقالك لا يزال قيد الرفع أو النشر. حاول مرة أخرى بعد لحظة.",
   "Replace": "استبدال",
-  "Wait for the upload to finish.": "انتظر حتى ينتهي الرفع."
+  "Wait for the upload to finish.": "انتظر حتى ينتهي الرفع.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "يعرض البث {n} رمزًا تعبيريًا مخصصًا على الأكثر، لذا ستظهر الرموز التي تليها كنص."
 }

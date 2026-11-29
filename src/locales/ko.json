@@ -1459,5 +1459,6 @@
   "Articles aren’t posted in channels.": "아티클은 채널에 게시되지 않습니다.",
   "Your article is still uploading or publishing. Try again in a moment.": "아티클을 아직 업로드하거나 게시하는 중입니다. 잠시 후 다시 시도하세요.",
   "Replace": "바꾸기",
-  "Wait for the upload to finish.": "업로드가 끝날 때까지 기다려 주세요."
+  "Wait for the upload to finish.": "업로드가 끝날 때까지 기다려 주세요.",
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "캐스트에는 사용자 지정 이모지가 최대 {n}개까지 표시되며, 그 뒤의 이모지는 텍스트로 표시됩니다."
 }
