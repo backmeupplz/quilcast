@@ -7,7 +7,7 @@ import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
 import { castText, imagesIn, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
-import { ago, AppIcon, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
+import { ago, AppIcon, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
 import { lang, LANGS, loadLang, t, tn } from './i18n.ts'
@@ -782,8 +782,9 @@ const ACTS: Record<string, [string, string, string]> = {
 const ACT = (t: string) => (Object.hasOwn(ACTS, t) ? ACTS[t] : undefined)
 
 function NoteRow({ g }: { g: Group }) {
-  // a reply comes under the cast it answers (load in Notifications)
-  if (g.cast && !ACT(g.type)) return <Unit c={g.cast} />
+  // a reply to one of your casts shows a small preview of it (load in Notifications)
+  const mine = g.cast?.up?.[0]
+  if (g.cast && !ACT(g.type)) return <CastCard c={g.cast} peek={mine && <a class="reply-peek" href={`/c/${mine.hash}`} onClick={stop}><NotePeek c={mine} /></a>} />
   const [verb, icon, cls] = ACT(g.type) || [String(g.type), P.user, 'fo']
   const first = g.users[0]
   const others = g.users.length - 1
@@ -910,8 +911,8 @@ function Notifications() {
             hydrateParents(items.flatMap((n) => (n.cast ? [n.cast] : []))),
             // the people who liked, recast or followed: a like's cast is our own, so hydrateParents scores only us
             checkAccounts(items.flatMap((n) => (ACT(n.type) ? [n.user.fid] : []))),
-            // the cast a reply answers, shown above it (NoteRow)
-            ...shown.map((c) => c.parent_hash && ask(() => fetchCast(c.parent_hash!)).then((p) => void (p && !hides(p) && ((c.up = [p]), (c.gap = false))))),
+            // your cast a reply answers, previewed in it (NoteRow)
+            ...shown.map((c) => c.parent_hash && c.parent_author?.fid === account!.fid && fetchCast(c.parent_hash).then((p) => void (p && (c.up = [p])))),
             // the casts they quote, which muted words look at too (hides); fetchCast never rejects
             ...(mutes.words.length ? shown.flatMap((c) => quotedHashes(c, account!.fid)).map(fetchCast) : []),
             shown.length &&

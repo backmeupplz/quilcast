@@ -1515,7 +1515,8 @@ for (const type of ['pointerover', 'pointerdown']) {
   }, true)
 }
 
-export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, onArticle }: { c: Cast; focus?: boolean; line?: boolean; inThread?: boolean; quotes?: number; owner?: number; onTop?: boolean; onArticle?: (hashes: string[]) => void }) {
+/** `peek`: shown under "Replying to", a small preview of the cast this one answers (Notifications). */
+export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, onArticle, peek }: { c: Cast; focus?: boolean; line?: boolean; inThread?: boolean; quotes?: number; owner?: number; onTop?: boolean; onArticle?: (hashes: string[]) => void; peek?: ComponentChildren }) {
   const art = useArticle(c)
   // `mine` is what the node said at sign-in, and its counts include those; taps since then adjust from there
   const was = useMemo(() => [c.viewer_context?.liked ?? mine.likes.has(c.hash), c.viewer_context?.recasted ?? mine.recasts.has(c.hash)], [c.hash, mineVersion])
@@ -1704,6 +1705,7 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
           {ch && <a class="chan" href={`/channel/${ch}`} onClick={stop}>/{ch}</a>}
         </header>
         {c.parent_hash && !inThread && <div class="replying">{parentUser ? <>{t('Replying to')} <a href={userPath(parentUser)} onClick={stop}>@{handle(parentUser)}</a></> : t('Replying to a cast')}</div>}
+        {peek}
         {isArticle(art) ? <ArticleCard c={c} /> : art ? <ArticlePart c={c} part={art} /> : <Said c={c} />}
         {actions}
       </div>

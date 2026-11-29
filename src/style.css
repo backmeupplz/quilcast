@@ -441,6 +441,7 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 .spam-face { display: flex; }
 .spam-face > .avatar { box-shadow: 0 0 0 2px var(--like); }
 .note-cast { color: var(--muted); -webkit-line-clamp: 2; }
+.reply-peek { display: block; margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--line); font-size: 14px; color: var(--muted); &:hover { text-decoration: none; } & .qimg { max-height: 64px; margin-top: 0; } }
 
 /* profile & lists */
 .profile { padding: 16px; }
