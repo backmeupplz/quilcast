@@ -782,9 +782,9 @@ const ACTS: Record<string, [string, string, string]> = {
 const ACT = (t: string) => (Object.hasOwn(ACTS, t) ? ACTS[t] : undefined)
 
 function NoteRow({ g }: { g: Group }) {
-  // a reply to one of your casts shows a small preview of it (load in Notifications)
-  const mine = g.cast?.up?.[0]
-  if (g.cast && !ACT(g.type)) return <CastCard c={g.cast} peek={mine && <a class="reply-peek" href={`/c/${mine.hash}`} onClick={stop}><NotePeek c={mine} /></a>} />
+  // a reply shows a small preview of the cast it answers (load in Notifications)
+  const parent = g.cast?.up?.[0]
+  if (g.cast && !ACT(g.type)) return <CastCard c={g.cast} peek={parent && <a class="reply-peek" href={`/c/${parent.hash}`} onClick={stop}><NotePeek c={parent} /></a>} />
   const [verb, icon, cls] = ACT(g.type) || [String(g.type), P.user, 'fo']
   const first = g.users[0]
   const others = g.users.length - 1
@@ -816,7 +816,7 @@ function NotePeek({ c }: { c: Cast }) {
   const text = unmarkdown(raw)
   // a picture the text puts in with Markdown reads as nothing in the text, so it shows here as the thumbnail
   const { img = text ? undefined : imagesIn(raw)[0], video, link, quote } = peekOf(text ? [] : urlsOf(c), text ? undefined : quotedOf(c))
-  return img ? <Img class="qimg" src={sized(img, 'w=240')} /> : video ? <VidPeek small /> : <span class="note-cast">{text || link || (quote && quotedLine(quote)) || t('Your cast')}</span>
+  return img ? <Img class="qimg" src={sized(img, 'w=240')} /> : video ? <VidPeek small /> : <span class="note-cast">{text || link || (quote && quotedLine(quote)) || (c.author.fid === account?.fid ? t('Your cast') : t('Cast'))}</span>
 }
 
 // group likes/recasts per cast and follows per day; replies and mentions stay one per cast
@@ -911,8 +911,8 @@ function Notifications() {
             hydrateParents(items.flatMap((n) => (n.cast ? [n.cast] : []))),
             // the people who liked, recast or followed: a like's cast is our own, so hydrateParents scores only us
             checkAccounts(items.flatMap((n) => (ACT(n.type) ? [n.user.fid] : []))),
-            // your cast a reply answers, previewed in it (NoteRow)
-            ...shown.map((c) => c.parent_hash && c.parent_author?.fid === account!.fid && fetchCast(c.parent_hash).then((p) => void (p && (c.up = [p])))),
+            // the cast a reply answers, previewed in it (NoteRow), unless it's one this reader hides
+            ...shown.map((c) => c.parent_hash && ask(() => fetchCast(c.parent_hash!)).then((p) => void (p && !hides(p) && (c.up = [p])))),
             // the casts they quote, which muted words look at too (hides); fetchCast never rejects
             ...(mutes.words.length ? shown.flatMap((c) => quotedHashes(c, account!.fid)).map(fetchCast) : []),
             shown.length &&
