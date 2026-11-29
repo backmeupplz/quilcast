@@ -782,7 +782,8 @@ const ACTS: Record<string, [string, string, string]> = {
 const ACT = (t: string) => (Object.hasOwn(ACTS, t) ? ACTS[t] : undefined)
 
 function NoteRow({ g }: { g: Group }) {
-  if (g.cast && !ACT(g.type)) return <CastCard c={g.cast} />
+  // a reply comes under the cast it answers (load in Notifications)
+  if (g.cast && !ACT(g.type)) return <Unit c={g.cast} />
   const [verb, icon, cls] = ACT(g.type) || [String(g.type), P.user, 'fo']
   const first = g.users[0]
   const others = g.users.length - 1
@@ -870,27 +871,31 @@ function AppNotes() {
 }
 
 function Notifications() {
-  // a tapped mini app push lands here as ?tab=apps&n=<id> (server/notify.mjs), and that notification opens
-  const [tab, setTab] = useState<'all' | 'replies' | 'apps'>(() => (new URLSearchParams(location.search).get('tab') === 'apps' && account?.inbox ? 'apps' : 'all'))
+  type Tab = 'all' | 'replies' | 'apps'
+  // a tapped mini app push lands here as ?tab=apps&n=<id> (server/notify.mjs), and that notification opens; Back comes
+  // back to the tab it was on (restore.ts)
+  const [tab, setTab] = useState<Tab>(() => stateOf<Tab>('notifications') || (new URLSearchParams(location.search).get('tab') === 'apps' && account?.inbox ? 'apps' : 'all'))
+  const tabNow = useRef(tab)
+  tabNow.current = tab
+  useEffect(() => holding('notifications', () => tabNow.current), [])
   const [round, reload] = useReload()
   useEffect(() => openNoteParam('/notifications'), [])
-  useEffect(() => {
-    // opening or refreshing the page marks everything up to now as seen
-    localStorage.setItem(seenKey(), String(Date.now()))
-    dispatchEvent(new Event('seen'))
-  }, [round])
+  // a list loaded afresh marks everything up to now as seen; one Back brings back (with its scroll) doesn't, so what
+  // came meanwhile keeps its dot
+  const markSeen = () => (localStorage.setItem(seenKey(), String(Date.now())), dispatchEvent(new Event('seen')))
+  useEffect(() => void (tab === 'apps' && markSeen()), [round])
   if (!account?.done) return <><Header title={t('Notifications')} /><div class="note">{t('Sign in to see who replied, liked and followed.')}</div></>
   return (
     <>
       <Header title={t('Notifications')}>
         <Tabs tabs={[['all', t('All')], ['replies', t('Replies & mentions')], ...(account.inbox ? [['apps', t('Mini apps')] as ['apps', string]] : [])]} value={tab} set={(t) => (t === tab ? reload() : setTab(t))} />
       </Header>
-      {/* fresh: opening the page marks everything as seen, so it shows what's new, Back or not */}
-      {tab === 'apps' ? <AppNotes key={round} /> : <Pager<Note> fresh k={`${tab}:${round}`} empty={t('Nothing yet. When people reply, like or follow you, it shows up here.')}
+      {tab === 'apps' ? <AppNotes key={round} /> : <Pager<Note> k={`${tab}:${round}`} empty={t('Nothing yet. When people reply, like or follow you, it shows up here.')}
         id={(n) => `${n.type}:${n.cast?.hash}:${n.user.fid}:${n.timestamp}`}
         // Spam accounts → Hide drops their likes, recasts and follows too, as push alerts do; a reply's cast goes by hides()
         row={(ns) => group(ns.filter((n) => !silenced(n.user.fid) && !(ACT(n.type) ? settings.spamAccounts === 'hide' && spamAccountOf(n.user.fid) != null : n.cast && hides(n.cast)))).map((g) => <NoteRow key={g.key} g={g} />)}
         load={async (cursor) => {
+          if (!cursor) markSeen()
           // quotes, replies deeper in our threads and recasts come with Hypersnap PR #42's flag
           const r = await get('/v2/farcaster/notifications', { fid: account!.fid, limit: 50, cursor, include_quotes_and_deep_replies: 'true' }, true)
           const notes = r.notifications as Note[]
@@ -905,6 +910,8 @@ function Notifications() {
             hydrateParents(items.flatMap((n) => (n.cast ? [n.cast] : []))),
             // the people who liked, recast or followed: a like's cast is our own, so hydrateParents scores only us
             checkAccounts(items.flatMap((n) => (ACT(n.type) ? [n.user.fid] : []))),
+            // the cast a reply answers, shown above it (NoteRow)
+            ...shown.map((c) => c.parent_hash && ask(() => fetchCast(c.parent_hash!)).then((p) => void (p && !hides(p) && ((c.up = [p]), (c.gap = false))))),
             // the casts they quote, which muted words look at too (hides); fetchCast never rejects
             ...(mutes.words.length ? shown.flatMap((c) => quotedHashes(c, account!.fid)).map(fetchCast) : []),
             shown.length &&

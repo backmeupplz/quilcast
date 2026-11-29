@@ -669,8 +669,9 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
     if (done === out.length) {
       onClose(root!)
       toast(before + out.length > 1 ? 'Thread posted' : parent ? 'Reply sent' : 'Cast sent')
-      // a mini app that asked for the cast stays on screen
-      return onDone || (go(`/c/${root}`), sent())
+      // a mini app that asked for the cast stays on screen; a reply sent from a cast's page takes that page's place, so
+      // Back leaves the conversation instead of showing it again without the reply
+      return onDone || (go(`/c/${root}`, !!parent && /^\/c\/[^/]+$/.test(location.pathname)), sent())
     }
     if (!done) return
     // whatever went out was removed from the composer above; the rest replies to the last of it

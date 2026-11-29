@@ -226,9 +226,10 @@ export const resumesSetup = (a = account) => !!a && !a.done && idOf(a) !== aside
 export const switchAccount = (a: Account) => (localStorage.setItem('quilcast:current', idOf(a)), location.assign(location.pathname.startsWith('/messages/') ? '/messages' : location.pathname + location.search))
 
 let depth = 0
-export const go = (path: string) => {
-  depth++
-  history.pushState(null, '', path)
+/** Opens `path` in place; `replace` puts it in the place of the page on screen, so Back skips that page. */
+export const go = (path: string, replace = false) => {
+  if (replace) history.replaceState(null, '', path)
+  else depth++, history.pushState(null, '', path)
   dispatchEvent(new Event('popstate'))
 }
 // leave the app only if we arrived on this page from outside it
