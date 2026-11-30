@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import { before, test } from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { hex, keyAddAuth, keyCustody, MT } from '../src/fc.ts'
-import { castParent, castText, getCrosspost, idAt, loadCrosspost, mediaUrl, newKey, PER_DAY, read, revoke, round, step, toCast, turnOff, turnOn } from './crosspost.mjs'
+import { castParent, castTexts, getCrosspost, idAt, loadCrosspost, mediaUrl, newKey, PER_DAY, read, revoke, round, step, toCast, turnOff, turnOn } from './crosspost.mjs'
 import { fields } from './scheduled.mjs'
 import { signed } from './testkit.mjs'
 
@@ -61,12 +61,19 @@ test('own posts, quotes and threads go over; replies to others and reposts stay 
   assert.equal(castParent(post(1, { author: { screen_name: 'other' } }), 'me', casts), null)
 })
 
-test("a cast's text: the quote's link, and at most 1024 bytes with a link back", () => {
-  assert.equal(castText(post(1, { text: 'look', quote: { url: 'https://x.com/a/status/1' } })), 'look\n\nhttps://x.com/a/status/1')
-  const long = post(1, { text: 'ж'.repeat(700) })
-  const t = castText(long)
-  assert.ok(Buffer.byteLength(t) <= 1024 && t.endsWith(`… ${long.url}`) && t.startsWith('жжж'), t.slice(-80))
-  assert.equal(castText(post(1, { text: 'x'.repeat(1024) })), 'x'.repeat(1024))
+// a long X post: paragraphs, then the link it's about
+const LONG = [...Array.from({ length: 24 }, (_, i) => `paragraph ${i}: ${'words that go on '.repeat(5).trimEnd()}`), 'read more at https://blog.example/post'].join('\n\n')
+
+test("a cast's text: the quote's link; a long post as several casts, whole, at paragraph breaks", () => {
+  assert.deepEqual(castTexts(post(1, { text: 'look', quote: { url: 'https://x.com/a/status/1' } })), ['look\n\nhttps://x.com/a/status/1'])
+  assert.deepEqual(castTexts(post(1, { text: 'x'.repeat(1024) })), ['x'.repeat(1024)])
+  const parts = castTexts(post(1, { text: LONG }))
+  assert.ok(parts.length === 3 && parts.every((t) => Buffer.byteLength(t) <= 1024), parts.map((t) => Buffer.byteLength(t)).join())
+  assert.equal(parts.join('\n\n'), LONG)
+  assert.ok(parts.at(-1).endsWith('https://blog.example/post') && !parts.join().includes('x.com'))
+  // a paragraph longer than a cast breaks at spaces, and one long word anywhere
+  const wide = castTexts(post(1, { text: 'ж '.repeat(400) + 'y'.repeat(1500) }))
+  assert.ok(wide.every((t) => Buffer.byteLength(t) <= 1024) && wide.join('').replace(/\s/g, '') === 'ж'.repeat(400) + 'y'.repeat(1500))
 })
 
 test('media: photos at the large size, videos at the best quality under the upload cap', () => {
@@ -83,14 +90,14 @@ test('media: photos at the large size, videos at the best quality under the uplo
 test('the same post always makes the same cast, signed with its own time', async () => {
   const s = post(5, { media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/A.jpg?name=orig' }] } })
   const { upload } = fake()
-  const a = await toCast(s, account(), '', (u) => upload(null, u))
-  const b = await toCast(s, account(), '', (u) => upload(null, u))
+  const [a] = await toCast(s, account(), '', (u) => upload(null, u))
+  const [b] = await toCast(s, account(), '', (u) => upload(null, u))
   assert.equal(a.hash, b.hash)
   assert.equal(fields(fields(a.msg).get(7)).get(3), BigInt(s.created_timestamp - 1609459200))
   // a photo that can't be uploaded is a link to the post instead
-  const lost = await toCast(s, account(), '', async () => null)
+  const [lost] = await toCast(s, account(), '', async () => null)
   assert.equal(textOf(lost.msg), `post 5\n\n${s.url}`)
-  const noUrl = await toCast(post(6, { media: { all: [{ type: 'photo' }] } }), account(), '', (u) => upload(null, u))
+  const [noUrl] = await toCast(post(6, { media: { all: [{ type: 'photo' }] } }), account(), '', (u) => upload(null, u))
   assert.match(textOf(noUrl.msg), /^post 6\n\nhttps:\/\/x\.com\/me\/status\/\d+$/)
 })
 
@@ -118,6 +125,25 @@ test('only posts after turning on go over, each once, threads under their first 
   // the next round finds nothing new, and neither does a restart (the state on disk)
   await step(await read(7), { posts: async () => list, upload, submit, now: T0 })
   assert.equal(sent.length, 2)
+})
+
+test('a long post goes over whole: the first cast, then each part replying to the one before; its thread goes on under the last', async () => {
+  const { sent, submit, upload } = fake()
+  const c = await stored({ fid: 21 })
+  const long = post(10, { text: LONG, media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/C.jpg?name=orig' }] } })
+  const next = post(20, { replying_to: { screen_name: 'me', status: long.id } })
+  await step(c, { posts: async () => [long, next], upload, submit, now: T0 })
+  assert.deepEqual(sent.map(textOf).slice(0, 3).join('\n\n'), LONG)
+  assert.equal(textOf(sent[3]), 'post 20')
+  const hash = (b) => Buffer.from(fields(b).get(2)).toString('hex')
+  assert.deepEqual(sent.map(parentOf), [undefined, hash(sent[0]), hash(sent[1]), hash(sent[2])])
+  assert.equal(c.n, 2)
+  // the node refuses the second part for good: the post is skipped, and the round goes on
+  const bad = fake()
+  const d = await stored({ fid: 22 })
+  let i = 0
+  await step(d, { posts: async () => [long], upload, submit: async (b) => { if (i++ === 1) throw new Error('nope'); bad.sent.push(b) }, now: T0 })
+  assert.deepEqual([bad.sent.length, d.since, d.error, d.pending], [1, long.id, 'skipped', undefined])
 })
 
 test('a cast signed before a restart goes again as the same bytes, not as a second cast', async () => {

@@ -18,8 +18,9 @@
 // cast of the post before. Replies to others and reposts stay on X. Photos and videos are put on Quilcast's server
 // (/api/upload, signed with the same key) and embedded; one that can't be is replaced by a link to the post (one that
 // can't be just now, as when the node or the upload is down, holds its post for the next round, for about an hour). Text past
-// 1024 bytes is cut with a link to the post. Only posts after it's turned on go over, never older ones.
-// Each cast is signed with its post's own time, and kept before it's sent, so a restart sends the same message again
+// 1024 bytes (a cast's most) goes on in replies under the cast, each from a paragraph break where there's one, so a long
+// post comes over whole, its links where it put them. Only posts after it's turned on go over, never older ones.
+// Each cast is signed with its post's own time (a long post's replies a second apart each), and kept before it's sent, so a restart sends the same message again
 // and the node keeps one.
 // One JSON file per account in <data>/<fid>.json (0600, it holds the key). Only one copy of the service may run at a time
 // (Tugport deploys it stop-first): the locks are per process, and two copies would each upload a post's media to a new
@@ -32,9 +33,10 @@ import { castAt, castBody, hex, keyAddMsg, keyRemoveSelf, MT, rawEd, unhex } fro
 import { keysOf, keySigned } from './looks.mjs'
 import { fail, parseJson, readJsonFile, readText, safeGet, writeAtomic } from './net.mjs'
 import { submitTo } from './scheduled.mjs'
+import { pieces } from '../src/article.ts'
 
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/
-// at most this many casts a day for one account, so a mirrored firehose can't flood anyone's followers
+// at most this many posts a day for one account (a long one's replies count with it), so a mirrored firehose can't flood anyone's followers
 // ponytail: a flat cap, and an operator deny-list (CROSSPOST_DENY) for an account mirrored without its owner's say
 export const PER_DAY = 50
 export const MAX_ACCOUNTS = Number(process.env.CROSSPOST_MAX || 2000)
@@ -89,14 +91,19 @@ export function castParent(s, handle, casts) {
 }
 
 const bytes = (s) => Buffer.byteLength(s)
-/** The cast's text: the post, its quoted post's link, cut to 1024 bytes with a link back to the post. */
-export function castText(s, tail = '') {
+const ROOM = 1024
+/** The cast's text: the post and its quoted post's link, as the casts it takes at 1024 bytes each, the first carrying
+ *  as many whole paragraphs as fit (a paragraph longer than a cast breaks at spaces). */
+export function castTexts(s, tail = '') {
   const text = [s.text || '', s.quote?.url, tail].filter(Boolean).join('\n\n')
-  if (bytes(text) <= 1024) return text
-  const end = `… ${s.url}`
-  let cut = [...text]
-  while (bytes(cut.join('')) > 1024 - bytes(end)) cut = cut.slice(0, -Math.max(1, Math.floor((bytes(cut.join('')) - 1024 + bytes(end)) / 4)))
-  return cut.join('').trimEnd() + end
+  if (bytes(text) <= ROOM) return [text]
+  const out = []
+  for (const para of text.split(/\n{2,}/))
+    for (const p of pieces(para, ROOM)) {
+      if (out.length && bytes(`${out.at(-1)}\n\n${p}`) <= ROOM) out[out.length - 1] += `\n\n${p}`
+      else out.push(p)
+    }
+  return out
 }
 
 /** The file to copy for one photo, video or GIF: photos at X's "large" size, videos at the best quality that fits. */
@@ -110,7 +117,7 @@ export function mediaUrl(m) {
   return url ? { url, max: MEDIA_MAX.video } : null
 }
 
-/** The signed cast(s) for post `s`: its media uploaded through `upload(url, max)` (a url, or null when it can't be).
+/** The signed casts for post `s`, in order (one unless its text is longer than a cast): its media uploaded through `upload(url, max)` (a url, or null when it can't be).
  *  With `patient`, an upload that failed for now (`retry`) throws, so the post can wait for it, rather than lose it. */
 export async function toCast(s, c, parent, upload, patient = false) {
   const embeds = []
@@ -127,8 +134,14 @@ export async function toCast(s, c, parent, upload, patient = false) {
     if (url) embeds.push(url)
     else lost = true
   }
-  const body = castBody({ text: castText(s, lost ? s.url : ''), embeds, parent: parent ? { fid: c.fid, hash: parent } : undefined })
-  return castAt(c.fid, body, rawEd(unhex(c.priv)), Number(s.created_timestamp) * 1000)
+  // the media go with the first cast; each later one replies to the one before
+  const out = []
+  for (const [i, text] of castTexts(s, lost ? s.url : '').entries()) {
+    const to = i ? out[i - 1].hash : parent
+    const body = castBody({ text, embeds: i ? [] : embeds, parent: to ? { fid: c.fid, hash: to } : undefined })
+    out.push(await castAt(c.fid, body, rawEd(unhex(c.priv)), (Number(s.created_timestamp) + i) * 1000))
+  }
+  return out
 }
 
 // --- the account's settings ---
@@ -298,7 +311,8 @@ const KEY_GONE = /invalid signer|unknown signer|not in the scope|signer.*(revoke
 async function send(c, submit) {
   const p = c.pending
   try {
-    await submit(new Uint8Array(Buffer.from(p.msg, 'base64')))
+    // all of them each time: the node takes the ones it has already as sent (one kept before 0.118.1 has a single msg)
+    for (const m of p.msgs || [p.msg]) await submit(new Uint8Array(Buffer.from(m, 'base64')))
     c.casts = Object.fromEntries([...Object.entries(c.casts || {}), [p.id, p.hash]].slice(-100))
     Object.assign(c, { since: p.id, n: c.n + 1, error: undefined, pending: undefined })
     return true
@@ -356,7 +370,8 @@ export async function step(c, { posts, upload, submit, now = Date.now() }) {
     }
     c.held = undefined
     // kept before it's sent, so a restart now sends these bytes rather than signing another
-    c.pending = { id: s.id, hash: m.hash, msg: Buffer.from(m.msg).toString('base64'), tries: 0 }
+    // a thread's next post goes under the last of them
+    c.pending = { id: s.id, hash: m.at(-1).hash, msgs: m.map((x) => Buffer.from(x.msg).toString('base64')), tries: 0 }
     await keep(c)
     if (!(await send(c, submit))) return
   }

@@ -308,7 +308,7 @@ function units(body: string): Unit[] {
 
 /** Pieces of `s` that each take at most `room` bytes: at spaces, or anywhere in a word longer than that (`exact`:
  *  only at characters, keeping every space, for a line of code). */
-function pieces(s: string, room: number, exact = false): string[] {
+export function pieces(s: string, room: number, exact = false): string[] {
   const out: string[] = []
   let cur = ''
   for (const word of exact ? [s] : s.split(/(?<=\s)/)) {
