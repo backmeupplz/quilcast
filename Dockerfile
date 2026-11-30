@@ -9,7 +9,9 @@ RUN node -e 'const fs = require("fs"); for (const f of ["package.json", "package
 # need for their alpha) and libwebp's img2webp; the tests make some too, so the build has them as well
 FROM mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c AS ffmpeg
 FROM node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS media
-RUN apt-get update && apt-get install -y --no-install-recommends webp && rm -rf /var/lib/apt/lists/*
+# the upgrade takes Debian security fixes the base image doesn't have yet (libpam's CVE-2025-6020, #1117); a cached
+# layer keeps the old packages, so a newer security fix needs a no-cache rebuild
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends webp && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/
 
 # Quilcast WASM (wasm/, served at wasm.quilcast.com): Rust compiled to WebAssembly, nothing else (wasm/build.sh). Its own
