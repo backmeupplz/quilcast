@@ -1040,7 +1040,7 @@ function inline(s: string, tags: Set<string> | null, before = '', after = '', re
       const u = safeUrl(bare(unescaped(g.src, re)))
       // a sticker sits in the line, like an emoji (public/developers/stickers.html), from whichever server this is (as
       // ui.tsx Sticker; feed.mjs makes it absolute); styled() reads its alt text
-      out += !u ? html(g.alt) : stickerPack(u) ? `<img class="md-sticker" src="${html(new URL(u).pathname)}" alt="${html(g.alt)}" title="${html(g.alt)}" width="28" height="28" loading="lazy" decoding="async">`
+      out += !u || (!stickerPack(u) && goneNow?.(u)) ? html(g.alt) : stickerPack(u) ? `<img class="md-sticker" src="${html(new URL(u).pathname)}" alt="${html(g.alt)}" title="${html(g.alt)}" width="28" height="28" loading="lazy" decoding="async">`
         : `<img class="md-img" src="${html(proxied(u))}" alt="${html(g.alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     } else if (g.label !== undefined) {
       const u = safeUrl(bare(unescaped(g.href, re)))
@@ -1057,7 +1057,7 @@ function inline(s: string, tags: Set<string> | null, before = '', after = '', re
       // another site's picture is; `height` sizes it where there's no stylesheet (a feed reader)
       // past MAX_EMOJIS drawn, it stays text
       const u = emojiNow!.map.get(g.emoji)!
-      out += emojiNow!.left-- <= 0 ? html(m[0]) : `<img class="md-emoji" src="${html(stickerPack(u) ? new URL(u).pathname : proxied(u.split('#')[0]))}" alt=":${g.emoji}:" title=":${g.emoji}:" height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      out += emojiNow!.left-- <= 0 || (!stickerPack(u) && goneNow?.(u.split('#')[0])) ? html(m[0]) : `<img class="md-emoji" src="${html(stickerPack(u) ? new URL(u).pathname : proxied(u.split('#')[0]))}" alt=":${g.emoji}:" title=":${g.emoji}:" height="20" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     } else if (g.bold !== undefined) out += `<strong>${inline(g.bold, tags, '*', '*', re)}</strong>`
     else if (g.bold2 !== undefined) out += `<strong>${inline(g.bold2, tags, '_', '_', re)}</strong>`
     else if (g.strike !== undefined) out += `<s>${inline(g.strike, tags, '~', '~', re)}</s>`
@@ -1070,6 +1070,20 @@ function inline(s: string, tags: Set<string> | null, before = '', after = '', re
 }
 // the cast being drawn's inline custom emojis (emojisOf), while markdown() draws it, and INLINE finding them
 let emojiNow: { map: Map<string, string>; re: RegExp; left: number } | null = null
+let goneNow: ((u: string) => boolean) | null = null
+/** `draw()`, with each other site's picture markdown() or articleHtml() would draw in the text (a Markdown picture, an
+ *  inline custom emoji) passed to `gone` first, by the address it hands proxied(): one `gone` says /api/img has none for
+ *  is written as its alt text (an emoji as its :label:), so it's never asked for and logs no 404 (server/home.mjs
+ *  `dead`, #1194). Only the home page and the app's RichText draw so; emojisOf's probe and the rest don't. */
+export function sparing<T>(gone: (u: string) => boolean, draw: () => T): T {
+  const was = goneNow
+  goneNow = gone
+  try {
+    return draw()
+  } finally {
+    goneNow = was
+  }
+}
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/

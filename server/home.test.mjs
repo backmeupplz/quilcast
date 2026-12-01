@@ -115,6 +115,26 @@ test("a dead picture in a cast is a link to it", () => {
   assert.match(html, /<\/div><a class="linkcard img-link" href="https:\/\/i\.imgur\.com\/gone\.png" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site"><svg[^]*?<\/svg>i\.imgur\.com<\/span><span class="lc-desc">gone\.png<\/span><\/span><\/a>/)
 })
 
+// #1194: a picture in a cast's text (a custom emoji, a Markdown picture) is listed too, and a dead one is its alt text
+test('a dead custom emoji or Markdown picture in the text is never asked for', () => {
+  const emoji = 'https://i.imgur.com/check.png'
+  const c = { ...cast('d'.repeat(40), [`${emoji}#sticker=v1&emoji=check`]), text: "lfg :check: ![a chart](https://i.imgur.com/it's.png)" }
+  const d = { casts: [c], got, shapes: {} }
+  const first = body(d, '0.0.0')
+  const asked = [...first.html.matchAll(/\/api\/img\?u=([^"]+)/g)].map((m) => decodeURIComponent(m[1].replaceAll('&#39;', "'")))
+  assert.deepEqual(asked.sort(), [emoji, "https://i.imgur.com/it's.png"])
+  assert.deepEqual(first.pics.sort(), asked)
+  const { html } = body({ ...d, dead: first.pics }, '0.0.0')
+  assert.ok(!html.includes('/api/img'), html)
+  assert.ok(html.includes('lfg :check: a chart'), html)
+  // an Article's opening too
+  const text = 'Title\n\nsee ![a map](https://i.imgur.com/map.png)'
+  const a = { ...cast('d6'.repeat(20), []), text }
+  const art = { ...d, casts: [{ ...a, article: { fid: 3, hash: a.hash, at: 1, text, mentions: [], positions: [], embeds: [], format: 1, chain: { index: 0, count: 2 } } }] }
+  assert.deepEqual(body(art, '0.0.0').pics, ['https://i.imgur.com/map.png'])
+  assert.match(body({ ...art, dead: ['https://i.imgur.com/map.png'] }, '0.0.0').html, /fa-open" dir="auto"><p>see a map<\/p>/)
+})
+
 // #643: a Farcaster Article (src/article.ts, marked by server/index.mjs) is its cover, title and opening, as the app's
 // ArticleCard draws it, instead of its first cast's raw text
 test('a Farcaster Article shows its cover, title and opening', () => {
