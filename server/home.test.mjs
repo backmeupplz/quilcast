@@ -10,7 +10,9 @@ const cast = (hash, urls) => ({ hash, author, text: 'look', timestamp: '2026-10-
 const link = 'https://quilcast.com/'
 const tweet = 'https://x.com/cass_on_mars/status/1'
 const plain = 'https://example.com/post'
+const bare = 'https://example.com/bare'
 const got = {
+  [`u:${bare}`]: { url: bare, title: 'No picture' },
   [`u:${link}`]: { url: link, title: 'Quilcast', description: 'A Farcaster client', image: 'https://quilcast.com/og.png', button: 'Open in Quilcast' },
   [`u:${plain}`]: { url: plain, title: 'A post', image: 'https://example.com/og.png' },
   [`u:${tweet}`]: { url: tweet, tweet: { text: '(see screenshot)', author: { name: 'Cass', handle: 'cass_on_mars' }, at: 1761645600, photos: ['https://pbs.twimg.com/media/a.jpg'], quote: { name: 'Arf', handle: 'arfonzo', text: 'hi' } } },
@@ -60,8 +62,27 @@ test('the first picture comes through quilcast.com at its final size; a link pre
 })
 
 test('without a first picture nothing waits for one', () => {
-  const html = page([link])
-  assert.ok(!html.includes('data-src') && html.includes('<img class="lc-img" alt="" loading="lazy" fetchpriority="low" referrerpolicy="no-referrer" src="https://quilcast.com/og.png">'))
+  const d = { casts: [cast('a'.repeat(40), [bare]), cast('b'.repeat(40), []), cast('c'.repeat(40), [link])], got, shapes: {} }
+  const { html, lead, meta } = body(d, '0.0.0')
+  // the third cast's picture is past a phone's first screen
+  assert.ok(!lead && !meta && !html.includes('data-src') && html.includes('<img class="lc-img" alt="" loading="lazy" fetchpriority="low" referrerpolicy="no-referrer" src="https://quilcast.com/og.png">'))
+})
+
+test("a link preview's picture can be the first picture, made a phone's size through quilcast.com", () => {
+  const { html, lead, meta } = body({ casts: [cast('a'.repeat(40), [plain])], got, shapes: {} }, '0.0.0')
+  assert.equal(lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png')
+  assert.ok(html.includes('<img class="lc-img" alt="" loading="lazy" fetchpriority="high" referrerpolicy="no-referrer" src="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png">'))
+  assert.ok(meta.includes('content="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png"'))
+})
+
+test("a cast's own video comes ahead of its link card: its poster is the first picture, from quilcast.com", () => {
+  const v = 'https://stream.farcaster.xyz/v1/video/01a18616-1a75-a56e-1a34-d5e740f5898c.m3u8'
+  const { html, lead, meta } = body({ casts: [cast('a'.repeat(40), [plain, v])], got, shapes: {} }, '0.0.0')
+  assert.equal(lead, `/api/poster?url=${encodeURIComponent(v)}`)
+  assert.ok(html.includes(`<video src="${v}" poster="/i/v/01a18616-1a75-a56e-1a34-d5e740f5898c.jpg" controls`))
+  assert.ok(meta.includes('content="/i/v/01a18616-1a75-a56e-1a34-d5e740f5898c.jpg"'))
+  // the card's picture waits for it
+  assert.match(html, /<img class="lc-img" alt="" loading="lazy" fetchpriority="low" referrerpolicy="no-referrer" data-src="\/api\/img\?u=https%3A%2F%2Fexample\.com%2Fog\.png">/)
 })
 
 // #275: a video's box takes the shape the server read from its poster, before anything loads
@@ -193,4 +214,14 @@ test('a quoted cast that only quotes another cast says so, and by whom when that
   // words or a link still win over the line
   assert.ok(!drawn({ ...q, text: 'words' }).includes('Quoted a cast'))
   assert.ok(!drawn({ ...q, embeds: [...q.embeds, { url: 'https://example.com/post' }] }).includes('Quoted a cast'))
+})
+
+// a link can't sit inside a link in HTML: the parser would end the quote card's at it and leave an empty link behind
+test("a quoted cast's links, mentions and tags are plain text inside its card, itself a link", () => {
+  const q = 'b'.repeat(40)
+  const d = { casts: [{ ...cast('a'.repeat(40), []), embeds: [{ cast_id: { hash: `0x${q}` } }] }], got: { [`c:${q}`]: { ...cast(q, []), text: 'see https://example.com/x and @dwr in /base' } }, shapes: {} }
+  const card = body(d, '0.0.0').html.match(/<a class="quote"[^]*?<\/a>(?=<footer>)/)?.[0]
+  assert.ok(card, 'the quote card')
+  assert.equal(card.match(/<a\b/g).length, 1, card)
+  assert.match(card, /see <span>example\.com\/x<\/span> and <span>@dwr<\/span>/)
 })

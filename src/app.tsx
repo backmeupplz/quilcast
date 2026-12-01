@@ -2901,6 +2901,11 @@ loadLang().then(async () => {
     if (lead.complete) shown()
     else lead.addEventListener('load', shown), lead.addEventListener('error', ok)
   })
+  // the home page has only the rules it uses inline (server/purge.mjs), and the head script adds the whole stylesheet
+  // with the app's scripts: the app draws once it's in, or its other screens would show unstyled for a moment
+  const css = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="/assets/"]')
+  // (3 s at most: a stylesheet that failed before this looked never says so again)
+  if (css && !css.sheet) await new Promise((ok) => (css.addEventListener('load', ok), css.addEventListener('error', ok), setTimeout(ok, 3000)))
   // the home page's feed as the server drew it, so the app's first frame draws the same
   try {
     const d = JSON.parse(document.getElementById('boot')?.textContent || 'null')
@@ -2910,11 +2915,24 @@ loadLang().then(async () => {
   try {
     keepCampaign(location.search, accounts.some((a) => a.done))
   } catch {}
+  // a video the visitor started on the server's page plays on: the app draws once it's paused, over or failed
+  const playing = [...root.querySelectorAll('video')].find((v) => !v.paused && !v.ended)
+  if (playing) await new Promise((ok) => ['pause', 'ended', 'error'].forEach((e) => playing.addEventListener(e, ok, { once: true })))
   // a profile's or the home page's plain HTML from the server (server/profile.mjs, home.mjs) makes way for the app, in the same frame
   root.replaceChildren()
   // an error drawing it throws here (nothing in the app catches one), and crash.ts shows it
   render(<App />, root)
   started()
+  // signed out, the server's page is all there is until the visitor first touches it (index.html's head script): a tap on
+  // one of a cast's buttons before the app was up is made again here on the same one, once the app has drawn it: the
+  // same class and icon (the app's footer has buttons the server's doesn't), and the same one of the cast's buttons
+  // like it
+  const tap = (document as Document & { tap?: [string, string, number] }).tap
+  const kind = (b: Element) => `${b.className} ${b.querySelector('path')?.getAttribute('d') ?? ''}`
+  if (tap) setTimeout(() => {
+    const card = [...root.querySelectorAll('article[data-href]')].find((a) => a.getAttribute('data-href') === tap[0])
+    ;[...(card?.querySelectorAll<HTMLElement>('button') || [])].filter((b) => kind(b) === tap[1])[tap[2]]?.click()
+  })
   // in a Farcaster client's frame or webview, as a mini app (src/inapp.ts)
   if (window.parent !== window || 'ReactNativeWebView' in window) import('./inapp.ts')
   // a Winamp left open (src/amp.tsx) comes back, paused, until it's closed

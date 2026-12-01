@@ -336,6 +336,18 @@ test('profile pages: their own head, ProfilePage JSON-LD, plain HTML casts, a sh
   assert.ok(list.includes('noindex') && !list.includes('rel="canonical"'))
 })
 
+test("quilcast.com passes on only the home page's first picture: anything else goes to its usual address, which the CDN mustn't keep", async () => {
+  const v = 'https://stream.farcaster.xyz/v1/video/01a18616-1a75-a56e-1a34-d5e740f5898c.m3u8'
+  for (const [path, to] of [
+    ['/i/a/b/w=600.webp', 'https://imagedelivery.net/a/b/w=600'],
+    ['/i/v/01a18616-1a75-a56e-1a34-d5e740f5898c.jpg', `/api/poster?url=${encodeURIComponent(v)}`],
+    ['/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png', '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png'],
+  ]) {
+    const r = await fetch(base + path, { redirect: 'manual' })
+    assert.deepEqual([r.status, r.headers.get('location'), r.headers.get('cache-control')], [302, to, 'no-store'], path)
+  }
+})
+
 test('the home page arrives with the signed-out feed drawn in, its style and scripts allowed by hash', async () => {
   const r = await fetch(base + '/')
   const html = await r.text()
@@ -351,9 +363,14 @@ test('the home page arrives with the signed-out feed drawn in, its style and scr
   assert.deepEqual(boot.casts.map((c) => c.hash), ['0x' + 'a1'.repeat(20)])
   assert.equal(boot.casts[0].author.custody_address, undefined)
   const hash = (s) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`
-  // the app's stylesheet and the cards' sizes, inline
+  // the app's stylesheet (the rules this page uses, server/purge.mjs) and the cards' sizes, inline; the whole stylesheet
+  // comes with the app's scripts
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1]
-  assert.ok(!/<link rel="stylesheet"/.test(html) && csp.includes(hash(css)))
+  const [, held] = html.match(/<template id="app-js">([\s\S]*?)<\/template>/)
+  assert.ok(!/<link rel="stylesheet"/.test(html.replace(held, '')) && /^<link rel="stylesheet" crossorigin href="\/assets\/index-[\w-]+\.css">/.test(held) && csp.includes(hash(css)))
+  assert.ok(css.includes('.cast{') && !css.includes('.reply-prompt'), 'only what the page uses')
+  // ahead of the head's script, so the whole stylesheet that script adds comes after these rules and overrides them
+  assert.ok(html.indexOf('<style>') < html.indexOf('<script>try{'))
   // every inline script (the head's account check, the folds' "Show more") is allowed by its hash
   for (const [, js] of html.matchAll(/<script>([^<]*)<\/script>/g)) assert.ok(csp.includes(hash(js)), js.slice(0, 40))
   // browsing as someone (#490) is the bare app, which draws their feed instead of the signed-out one

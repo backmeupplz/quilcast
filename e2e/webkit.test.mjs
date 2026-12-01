@@ -208,15 +208,43 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
-  test('signed out, the app takes over the server\'s page when its first picture and the page itself take over 3 s', async () => {
-    // the head's script loads the app 3 s in without that picture, with the page's body still on its way: once it asked for
-    // the picture, the page's clock jumps those 3 s, and only then do the body and the picture come
+  test('signed out, the server\'s page shows its other pictures when its first one and the page itself take over 3 s, and the app comes on the first key', async () => {
+    // the head's script shows the other pictures 3 s in without that picture, with the page's body still on its way: once
+    // it asked for the picture, the page's clock jumps those 3 s, and only then do the body and the picture come
     const { page, errors, ctx, release, close } = await open({}, { held: true, clock: true })
     await page.locator('meta[name="quilcast:lead"]').waitFor({ state: 'attached' })
     await page.locator('link[rel="preload"][as="image"]').waitFor({ state: 'attached' })
     await ctx.clock.fastForward(3000)
     release()
+    await page.waitForFunction(() => document.readyState === 'complete' && document.querySelector('.ssr-home') && !document.querySelector('img[data-src]:not([src])'), null, { timeout: 30e3 })
+    // nothing has started the app: no visitor has touched the page
+    await ctx.clock.fastForward(10e3)
+    assert.equal(await page.locator('html[data-up]').count(), 0)
+    assert.equal(await page.locator('script[src*="/assets/"]').count(), 0)
+    await page.keyboard.press('Tab')
     await drawn(page)
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
+  test('signed out, a tap on a cast before the app is up opens that cast once the app has drawn the page', async () => {
+    const { page, errors, close } = await open({}, { phone: true })
+    const card = page.locator('#app .ssr-home article.cast').first()
+    await card.waitFor({ timeout: 30e3 })
+    const href = await card.getAttribute('data-href')
+    await card.locator('time').tap()
+    await page.waitForFunction((h) => location.pathname === h, href, { timeout: 30e3 })
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
+  test('signed out, a tap on a cast\'s button before the app is up is made again on that button once the app has drawn the page', async () => {
+    const { page, errors, close } = await open({}, { phone: true })
+    // Like, which asks a visitor to join (the app's footer has buttons the server's doesn't, so it's found by its icon)
+    const like = page.locator('#app .ssr-home article.cast button.act.lk').first()
+    await like.waitFor({ timeout: 30e3 })
+    await like.tap()
+    await page.waitForFunction(() => location.pathname === '/join', null, { timeout: 30e3 })
     assert.deepEqual(errors, [])
     await close()
   })

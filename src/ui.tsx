@@ -240,7 +240,7 @@ export const Tabs = <T extends string>({ tabs, value, set }: { tabs: [T, string]
  * asked for over https://, as Chrome would anyway, so the page never loads mixed content. `low`: a link preview's
  * pictures (other sites', often huge for their box) come after the casts' own (server/home.mjs too). */
 export const Img = ({ low, ...p }: { src?: string; class?: string; style?: string; srcset?: string; sizes?: string; low?: boolean; onError?: () => void }) => p.src && dead.has(p.src) ? null : (
-  <img alt="" loading="lazy" fetchpriority={low ? 'low' : undefined} referrerpolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} {...p} src={p.src && proxied(p.src).replace(/^http:\/\//i, 'https://')} />
+  <img alt="" loading="lazy" fetchpriority={low ? 'low' : undefined} referrerpolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} {...p} src={p.src && our(proxied(p.src)).replace(/^http:\/\//i, 'https://')} />
 )
 
 /** A mini app's icon, or the first letter of its name when there's none or it won't load. */
@@ -454,7 +454,7 @@ export function Video({ src }: { src: string }) {
   return (
     <div class={box ? 'vid shaped' : 'vid'} style={box} onClick={stop}>
       {/* nothing loads from the video's host until it's played (no data spent, no third-party cookies) */}
-      <video ref={ref} src={hls ? undefined : src} poster={poster(src)} controls={ready} preload="none" playsInline
+      <video ref={ref} src={hls ? undefined : src} poster={our(poster(src))} controls={ready} preload="none" playsInline
         onLoadedMetadata={(e) => e.currentTarget.videoWidth && setPlayed({ src, size: [e.currentTarget.videoWidth, e.currentTarget.videoHeight] })} />
       {!ready && <button class="play" aria-label={t('Play video')} onClick={start}><Icon d={P.play} fill size={26} /></button>}
     </div>
@@ -770,10 +770,11 @@ export const unfurl = (u: string) => {
 
 // image sizes the server read: a card drawn after warm() starts from them (and from `got`), at its final size
 const shapes = new Map<string, [number, number] | null>()
-// the home page's first picture comes through quilcast.com (server/home.mjs `lead`); the app asks for it the same way,
-// so it's the picture already there rather than another download
+// the home page's first picture (or video poster) comes through quilcast.com (server/home.mjs `lead`); the app asks for
+// it the same way, so it's the picture already there rather than another download. A Farcaster CDN picture in any of
+// its widths (the srcset's), anything else by its own address
 let lead = ''
-const our = (s: string) => (lead && s.includes(lead.replace(/w=1200$/, '')) ? viaUs(s) : s)
+const our = <T extends string | undefined>(s: T): T => (lead && (s === lead || (/w=1200$/.test(lead) && s?.includes(lead.slice(0, -6)))) ? (viaUs(s!) as T) : s)
 // the pictures /api/img had none for when the server drew its home page (server/home.mjs `dead`): never asked for, so
 // no 404 in the console. An avatar shows its letter, a link card goes without its picture, anything else is left out
 const dead = new Set<string>()
@@ -1609,7 +1610,9 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
   }
   const share = () => {
     const url = `${location.origin}/c/${c.hash}`
-    navigator.share ? navigator.share({ url }).catch(() => {}) : navigator.clipboard.writeText(url).then(() => toast('Link copied'))
+    // (a tap made again once the app is up, src/app.tsx, comes too late to share: the link is copied instead where it can be)
+    const copy = () => navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => {})
+    navigator.share ? navigator.share({ url }).catch((e) => void (e?.name === 'NotAllowedError' && copy())) : copy()
   }
   // the delete button asks once more in the same spot
   const own = !!account?.done && account.fid === c.author.fid

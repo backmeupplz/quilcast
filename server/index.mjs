@@ -2,6 +2,7 @@
 // and /u/<name>, renders a 1200×630 card per cast at /og/c/<hash>.png, serves uploads from /m/,
 // and fronts the upload, link-preview and video-poster APIs.
 import { renderAsync } from '@resvg/resvg-js'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
@@ -9,7 +10,7 @@ import { createServer } from 'node:http'
 import { extname, join, normalize, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
-import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, isImg, isVid, n, sized, stickerPack, urlsOf } from '../src/shared.ts'
+import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, isImg, isVid, n, poster, proxied, sized, stickerPack, urlsOf } from '../src/shared.ts'
 import { classify, classifyPart, coverOf, fromV2, headOf, isArticle, maybeArticle, partNow, plainOpening } from '../src/article.ts'
 import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, keep, lru, parseJson, PIC_HEADERS, picGet, proxiedPic, readJson, readJsonFile, readText, safeGet, sendOn } from './net.mjs'
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
@@ -37,6 +38,7 @@ import { gallery, getTheme, importSkin, loadThemes, putTheme, quorumSkin } from 
 import { body as profileBody, clip, describe, fname, hidden, ld, nameOf, pathOf } from './profile.mjs'
 import { rss, shown } from './feed.mjs'
 import { body as homeBody, FOLD, lean, trending, wants } from './home.mjs'
+import { purge } from './purge.mjs'
 import { channels, search } from './channels.mjs'
 import { cardArt, cardMeta, castSvg, designSvg, nftMeta, nftSvg, ownerName, packSvg, profileSvg, shareSvg, tall, themeSvg, tierOf } from './cards.mjs'
 import { cut, esc, FONTS, pictures } from './text.mjs'
@@ -617,11 +619,51 @@ let homeAt = 0
 // the pictures the home page has led with lately (home.mjs `lead`), the only ones /i/ passes on
 const leads = new Set()
 const leadImgs = new Map()
-/** A lead picture from Farcaster's CDN as WebP (it answers AVIF, WebP or JPEG by Accept). */
-const leadImg = (u) => leadImgs.get(u) || keep(leadImgs, 40, u, safeGet(u, { max: 4e6, headers: { accept: 'image/webp' } }).then((r) => {
-  if (r.status !== 200 || r.truncated || r.type !== 'image/webp') throw new Error(`lead ${r.status} ${r.type}`)
+/** A lead picture from Farcaster's CDN as WebP (it answers AVIF, WebP or JPEG by Accept), or a poster as a JPEG. */
+const leadImg = (u, type = 'image/webp') => leadImgs.get(u) || keep(leadImgs, 40, u, safeGet(u, { max: 4e6, headers: { accept: type } }).then((r) => {
+  if (r.status !== 200 || r.truncated || r.type !== type) throw new Error(`lead ${r.status} ${r.type}`)
   return r
 }))
+/** A lead picture from another site (/api/img's copy) as a WebP at most 600 px wide, by ffmpeg (as stickers are made).
+ *  Not a GIF, which would stop moving (the app shows the same copy), nor an SVG, which ffmpeg can't read: those come
+ *  as they are. */
+const smallImgs = new Map()
+// an animated WebP (VP8X's animation flag) or PNG (an acTL chunk before its pictures) would stop moving too
+const animated = (p) => (p.type === 'image/webp' && p.body.toString('latin1', 12, 16) === 'VP8X' && (p.body[20] & 2) > 0) || (p.type === 'image/png' && p.body.indexOf('acTL') > 0 && p.body.indexOf('acTL') < p.body.indexOf('IDAT'))
+// Fetched here, whole and given longer than /api/img gives one (which passes a slow site's big picture on as it comes,
+// without keeping it). One that can't be made smaller is kept as null for 10 minutes, so it isn't tried again on every
+// request (it comes as it is meanwhile); a fetch or ffmpeg that failed is tried again on the next
+const smallImg = (u) => fresh(smallImgs, 40, 600e3, u, async () => {
+  const r = await safeGet(u, { max: 8e6, timeout: 20e3 })
+  // (a busy or failing site, 429 or 5xx, is tried again next time; a picture that isn't there or too big is kept as null)
+  if (r.status === 429 || r.status >= 500) throw new Error(`small ${r.status}`)
+  if (r.status !== 200 || r.truncated) return null
+  const info = imageInfo(r.body)
+  const p = { body: r.body, type: info?.type }
+  if (!info || !/^image\/(png|jpeg|webp)$/.test(p.type) || animated(p) || info.w * info.h > 25e6) return null
+  return new Promise((ok, no) => {
+    const f = spawn(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-frames:v', '1', '-vf', "scale='min(600,iw)':-2", '-c:v', 'libwebp', '-quality', '75', '-f', 'webp', 'pipe:1'], { timeout: 15e3, stdio: ['pipe', 'pipe', 'ignore'] })
+    const out = []
+    f.stdout.on('data', (b) => out.push(b))
+    f.on('error', no)
+    f.on('close', (code) => (code === 0 && out.length ? ok(Buffer.concat(out)) : no(new Error(`ffmpeg ${code}`))))
+    f.stdin.on('error', () => {})
+    f.stdin.end(p.body)
+  })
+})
+/** The home page's first video's poster: its first frame, 360 px tall (a phone's box is about 190), or null. */
+const leadPoster = async (src) => {
+  const p = await previews(() => posterOf(src)).catch(() => null)
+  return p && leadImg(p.replace(/([?&]height=)720\b/, '$1360'), 'image/jpeg').catch(() => null)
+}
+/** Get the page's first picture ready, as /i/ will serve it (server/home.mjs `lead`, shared.ts viaUs). */
+function warmLead(lead) {
+  if (lead.startsWith('https://imagedelivery.net/')) return Promise.allSettled([leadImg(lead), leadImg(lead.replace(/w=1200$/, 'w=600'))])
+  const [, v] = lead.match(/^\/api\/poster\?url=(.+)$/) || []
+  if (v) return leadPoster(decodeURIComponent(v))
+  const [, o] = lead.match(/^\/api\/img\?u=(.+)$/) || []
+  return o ? smallImg(decodeURIComponent(o)).catch(() => null) : Promise.resolve()
+}
 let homeNext = null
 // the home page's pictures over 2 MB that /api/img had lately: pics doesn't keep them, so they aren't fetched again
 // each draw (a smaller one is pics' to answer, so one gone since is seen as gone)
@@ -659,14 +701,25 @@ async function drawHome() {
   if (dead.length) data.dead = [...dead]
   const { html: app, css, lead, meta } = dead.length ? homeBody(data, VERSION) : drawn
   if (lead) leads.add(lead), (data.lead = lead), leads.size > 20 && leads.delete(leads.values().next().value)
-  // the app's stylesheet comes inline too: the page paints without a second round trip
-  const style = APP_CSS + css
-  // the page is drawn without the app, so index.html's head script loads the app's scripts once its first picture is
-  // shown (or at once in a browser with its own account, which never shows this page)
-  const page = index.replace(APP_JS, '').replace('<script>', () => `<template id="app-js">${index.match(APP_JS).join('')}</template>${meta}<script>`)
-    .replace(APP_CSS_LINK, () => `<style>${style}</style>`)
+  // the first picture is ready before the page that asks for it goes out: a slow site's big one can take seconds to come.
+  // Not for long on the first draw, which visitors are waiting for (homePage serves the bare app after 2 s)
+  if (lead) await Promise.race([warmLead(lead), wait(home ? 10e3 : 1000)])
+  // the app's stylesheet comes inline too, so the page paints without a second round trip, but only the rules this page
+  // can use (server/purge.mjs): the whole of it is most of the page's bytes. The app loads the whole one before it draws
+  // (src/app.tsx); 'crash' is the head script's error box, 'show-more' the folds' button (home.mjs FOLD)
+  const style = purge(APP_CSS, app, ['crash', 'show-more']) + css
+  // the page is drawn without the app, so index.html's head script loads the app's scripts (and its whole stylesheet)
+  // when the visitor first touches the page (or once its first picture is shown in a browser with its own account,
+  // which never shows this page, or in a frame or our apps). The style goes ahead of that script, so the whole
+  // stylesheet it adds comes after it and has the last word: these rules alone would hide what the page doesn't have
+  // (`.fab{display:none!important}`, shown on phones by a rule they leave out)
+  const page = index.replace(APP_JS, '').replace(APP_CSS_LINK, '')
+    .replace('<script>', () => `<template id="app-js">${APP_CSS_LINK}${index.match(APP_JS).join('')}</template>${meta}<style>${style}</style><script>`)
     .replace('<div id="app"></div>', () => `<div id="app">${app}<script type="application/json" id="boot">${JSON.stringify(data).replace(/</g, '\\u003c')}</script></div>`)
-  return { at: Date.now(), page, csp: CSP.replace("style-src 'self'", () => `style-src 'self' ${sha(style)}`) }
+  // compressed here, before anyone asks: done on the first request, it held that visitor's page back by a third of a second
+  const body = Buffer.from(page.replace(CTRL, ''))
+  const packs = { br: await zip.br(body), gzip: await zip.gzip(body) }
+  return { at: Date.now(), page: body, packs, csp: CSP.replace("style-src 'self'", () => `style-src 'self' ${sha(style)}`) }
 }
 function getHome() {
   if (!homeNext && Date.now() - homeAt > 60e3) {
@@ -752,12 +805,15 @@ async function send(req, res, code, headers, body, memo) {
   res.writeHead(code, { ...headers, 'content-length': body.length }).end(body)
 }
 
+// control characters, which no page needs (they're HTML parse errors): an ESC from a cast's text would fail
+// scripts/verify.mjs, which takes one as a sign of another encoding
+const CTRL = /[\0-\x08\x0b\x0e-\x1f\x7f]/g
+
 const server = createServer(async (req, res) => {
   for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v)
   // no-transform: Cloudflare leaves the page as we sent it (no analytics beacon or other rewriting)
-  // with no control characters, which no page needs (they're HTML parse errors): an ESC from a cast's text would fail
-  // scripts/verify.mjs, which takes one as a sign of another encoding
-  const html = (body, memo) => send(req, res, 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform' }, Buffer.from(String(body).replace(/[\0-\x08\x0b\x0e-\x1f\x7f]/g, '')), memo)
+  // with no control characters (CTRL); the home page has them taken out already
+  const html = (body, memo) => send(req, res, 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform' }, Buffer.isBuffer(body) ? body : Buffer.from(String(body).replace(CTRL, '')), memo)
   const json = (code, body, cache = 'no-store') => send(req, res, code, { 'content-type': 'application/json', 'cache-control': cache }, Buffer.from(JSON.stringify(body)))
   // a handler's result; its error's own message when it carries a status, else one logged under `tag` and answered `fallback`
   const answer = (tag, p, fallback, cache) => p.then((r) => json(200, r, cache), (e) => (e.status || console.error(tag, e), json(e.status || 500, { error: e.status ? e.message : fallback })))
@@ -770,7 +826,7 @@ const server = createServer(async (req, res) => {
     const h = await Promise.race([getHome(), wait(2000)])
     if (!h) return app()
     res.setHeader('content-security-policy', h.csp)
-    return html(h.page, `home:${h.at}`)
+    return html(h.page, h.packs)
   }
   let url, path
   try {
@@ -1122,14 +1178,35 @@ const server = createServer(async (req, res) => {
       return json(200, Object.fromEntries(urls.map((u, i) => [u, sizes[i]])), 'public, max-age=86400')
     }
 
-    // the home page's first picture, from quilcast.com itself (server/home.mjs, shared.ts viaUs)
+    // the home page's first picture, from quilcast.com itself (server/home.mjs, shared.ts viaUs). What isn't served here
+    // (no longer a lead, or a moment after a restart, before the page is drawn again) goes to its usual address, and the
+    // CDN in front of us mustn't keep that answer (it would keep a 404 or a redirect for minutes)
+    const elsewhere = (location) => res.writeHead(302, { location, 'cache-control': 'no-store' }).end()
     const via = path.match(/^\/i\/([\w-]+\/[\w-]+)\/(w=600|w=1200)\.webp$/)
     if (via) {
       const u = `https://imagedelivery.net/${via[1]}/${via[2]}`
-      if (!leads.has(`https://imagedelivery.net/${via[1]}/w=1200`)) return res.writeHead(404).end()
-      if (limited(`i:${ip}`, 120)) return res.writeHead(302, { location: u }).end()
+      if (!leads.has(`https://imagedelivery.net/${via[1]}/w=1200`) || limited(`i:${ip}`, 120)) return elsewhere(u)
       const r = await leadImg(u).catch(() => null)
-      if (!r) return res.writeHead(302, { location: u }).end()
+      if (!r) return elsewhere(u)
+      return res.writeHead(200, { 'content-type': r.type, 'content-length': r.body.length, 'cache-control': 'public, max-age=31536000, immutable' }).end(r.body)
+    }
+    // the home page's first picture from another site (shared.ts viaUs), 600 px wide at most, as WebP
+    if (path === '/i/l.webp') {
+      const target = safeUrl(url.searchParams.get('u'))
+      if (!target) return res.writeHead(404, { 'cache-control': 'no-store' }).end()
+      if (!leads.has(proxied(target)) || limited(`i:${ip}`, 120)) return elsewhere(proxied(target))
+      const r = await smallImg(target).catch(() => null)
+      if (!r) return elsewhere(proxied(target))
+      res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+      return res.writeHead(200, { 'content-type': 'image/webp', 'content-length': r.length, 'cache-control': 'public, max-age=86400' }).end(r)
+    }
+    // the home page's first video's poster (shared.ts viaUs, leadPoster)
+    const viaPoster = path.match(/^\/i\/v\/([0-9a-f-]{36})\.jpg$/i)
+    if (viaPoster) {
+      const src = `https://stream.farcaster.xyz/v1/video/${viaPoster[1]}.m3u8`
+      if (!leads.has(poster(src)) || limited(`i:${ip}`, 120)) return elsewhere(poster(src))
+      const r = await leadPoster(src)
+      if (!r) return elsewhere(poster(src))
       return res.writeHead(200, { 'content-type': r.type, 'content-length': r.body.length, 'cache-control': 'public, max-age=31536000, immutable' }).end(r.body)
     }
 

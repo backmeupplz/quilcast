@@ -72,23 +72,25 @@ export function body(d, version, now = Date.now()) {
   }
   const icon = (d, size = 18, fill = false) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`
   const logo = (size) => `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--accent)"></rect><path d="${LOGO}" fill="#fff"></path></svg>`
-  // `set`: the picture's srcset (ui.tsx Media). The page's first picture, the largest thing on a phone's first screen
-  // (when it's in the first two casts, else it's further down), comes ahead of the rest and through quilcast.com
-  // (shared.ts viaUs), over the page's own connection; `lead` tells the app to ask for it the same way, `meta` the
-  // head's script to ask for it first (index.html). Still lazy: a browser with its own account never shows this page. `low`: a link preview's pictures (other sites', often huge
-  // for their box) come after the casts' own (ui.tsx Img)
+  // `set`: the picture's srcset (ui.tsx Media). The page's first picture (a cast's, a link preview's, an article's cover,
+  // a video's poster), the largest thing on a phone's first screen (when it's in the first two casts, else it's further
+  // down), comes ahead of the rest and through quilcast.com (shared.ts viaUs), over the page's own connection, and
+  // another site's at a phone's size; `lead` tells the app to ask for it the same way, `meta` the head's script to ask
+  // for it first (index.html). Still lazy: a browser with its own account never shows this page. `low`: a link preview's
+  // pictures (other sites', often huge for their box) come after the casts' own (ui.tsx Img). `tiny`: an avatar or icon,
+  // never the first picture
   let first = true
   let lead = null
   let meta = ''
   const dead = new Set(d.dead)
   const pics = new Set()
   // another site's picture comes through /api/img, so it never sees who is reading (shared.ts proxied)
-  const img = (src, k = '', set, low) => {
+  const img = (src, k = '', set, low, tiny) => {
     if (dead.has(src)) return ''
     if (proxied(src) !== src) pics.add(src)
     src = proxied(src)
-    const top = set && first && (first = false, true)
-    if (top) (lead = src), (src = viaUs(src)), (set = viaUs(set)), (meta = `<meta name="quilcast:lead" content="${esc(set)}" data-sizes="${IMG_SIZES}">`)
+    const top = !tiny && first && (first = false, true)
+    if (top) (lead = src), (src = viaUs(src)), (set = set && viaUs(set)), (meta = `<meta name="quilcast:lead" content="${esc(set || src)}" data-sizes="${IMG_SIZES}">`)
     // the others wait (data-src) until the first one is on screen: index.html's head script lets them load then
     const at = top ? '' : 'data-'
     return `<img${k ? ` class="${k}"` : ''} alt="" loading="lazy"${top ? ' fetchpriority="high"' : low ? ' fetchpriority="low"' : ''} referrerpolicy="no-referrer" ${at}src="${esc(src.replace(/^http:\/\//i, 'https://'))}"` +
@@ -101,7 +103,7 @@ export function body(d, version, now = Date.now()) {
   const avatar = (u, size = 40, link = true) => {
     const pfp = safeUrl(u.pfp_url) && sized(safeUrl(u.pfp_url), 'anim=false,w=144')
     // `low`: after the casts' pictures (avatars come from the CDN's own connection, and are the smallest thing here)
-    const inner = pfp && !dead.has(pfp) ? img(pfp, '', '', true) : `<span>${esc([...(u.display_name || u.username || '?')][0])}</span>`
+    const inner = pfp && !dead.has(pfp) ? img(pfp, '', '', true, true) : `<span>${esc([...(u.display_name || u.username || '?')][0])}</span>`
     const k = cls(`width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`)
     return link ? `<a class="avatar ${k}" href="${esc(userPath(u))}" aria-label="${esc(nameOf(u))}">${inner}</a>` : `<span class="avatar ${k}">${inner}</span>`
   }
@@ -118,8 +120,14 @@ export function body(d, version, now = Date.now()) {
     return (shown.length ? `<div class="imgs n${shown.length}">${four.map((u, i) => lost(u) ? '' : `<button class="img" aria-label="Open image ${i + 1} of ${imgs.length}">${img(sized(u, 'w=1200'), box, (shape || shown.length > 1) && srcsetOf(u))}${i === last && imgs.length > 4 ? `<span class="more-imgs">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '') +
       four.filter(lost).map((u) => `<a class="linkcard img-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site">${icon(P.image, 14)}${esc(new URL(u).hostname.replace(/^www\./, ''))}</span>` +
         `${pathOf(u) ? `<span class="lc-desc">${esc(pathOf(u))}</span>` : ''}</span></a>`).join('') +
-      // as Chrome and Safari draw it (they play HLS themselves); Firefox's app swaps in its play button
-      urls.filter(isVid).map((u) => `<div class="vid${vidBoxOf(d.shapes[u]) ? ` shaped ${cls(vidBoxOf(d.shapes[u]))}` : ''}"><video src="${esc(u)}"${poster(u) ? ` data-poster="${esc(poster(u))}"` : ''} controls="" preload="none" playsinline=""></video></div>`).join('')
+      // as Chrome and Safari draw it (they play HLS themselves); Firefox's app swaps in its play button. A video ahead of
+      // any picture is the page's first picture by its poster, as big on a phone's screen as a picture would be
+      urls.filter(isVid).map((u) => {
+        let p = poster(u)
+        const top = p && first && (first = false, true)
+        if (top) (lead = p), (p = viaUs(p)), (meta = `<meta name="quilcast:lead" content="${esc(p)}" data-sizes="${IMG_SIZES}">`)
+        return `<div class="vid${vidBoxOf(d.shapes[u]) ? ` shaped ${cls(vidBoxOf(d.shapes[u]))}` : ''}"><video src="${esc(u)}"${p ? ` ${top ? '' : 'data-'}poster="${esc(p)}"` : ''} controls="" preload="none" playsinline=""></video></div>`
+      }).join('')
   }
   const quote = (hash) => {
     const c = d.got[`c:${hash}`]
@@ -131,8 +139,12 @@ export function body(d, version, now = Date.now()) {
     const by0 = quote && (d.got[`c:${quote.hash}`]?.author || (quote.fid && d.casts.find((x) => x.author?.fid === quote.fid)?.author))
     const by = by0 && !gone({ hash: quote.hash, author: by0 }) && by0
     const text = castText(c, true).trim()
+    // its words' links, mentions and tags as plain text: HTML can't hold a link inside a link, so the parser would end
+    // the card's at the first one and leave an empty link behind (nothing for a screen reader to read). The app builds
+    // the same card in the DOM, which can
+    const words = text && rich(text, 'text clamp', false, taggable(c.text || ''), emojisOf(c)).replace(/<a\b[^>]*>/g, '<span>').replace(/<\/a>/g, '</span>')
     return `<a class="quote" href="/c/${esc(c.hash)}"><div class="meta">${avatar(c.author, 18, false)}<b>${esc(nameOf(c.author))}</b><span>@${esc(handle(c.author))} · ${ago(c.timestamp)}</span></div>` +
-      `<div class="qbody${text ? '' : ' bare'}">${text ? rich(text, 'text clamp', false, taggable(c.text || ''), emojisOf(c)) : ''}${thumb ? img(sized(thumb, 'w=1200'), 'qimg') : ''}` +
+      `<div class="qbody${text ? '' : ' bare'}">${words || ''}${thumb ? img(sized(thumb, 'w=1200'), 'qimg') : ''}` +
       `${video ? `<span class="qvid" role="img" aria-label="Play video">${icon(P.play, 28, true)}</span>` : ''}` +
       `${!text && link ? `<span class="qlink">${icon(P.link, 14)}<span>${esc(link)}</span></span>` : ''}` +
       `${!text && quote ? `<span class="qlink">${icon(P.quote, 14)}<span>${by ? `Quoted a cast by @${esc(handle(by))}` : 'Quoted a cast'}</span></span>` : ''}</div></a>`
@@ -140,7 +152,7 @@ export function body(d, version, now = Date.now()) {
   const tweet = (t) => {
     const video = safeUrl(t.video)
     const av = safeUrl(t.author?.avatar)
-    return `<div class="tweet" role="link" tabindex="0"><div class="tw-head">${av ? img(av, 'tw-av', '', true) : ''}<b>${esc(t.author?.name)}</b>` +
+    return `<div class="tweet" role="link" tabindex="0"><div class="tw-head">${av ? img(av, 'tw-av', '', true, true) : ''}<b>${esc(t.author?.name)}</b>` +
       `<svg class="tw-x" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="${X_LOGO}" fill="currentColor"></path></svg><span class="handle">@${esc(t.author?.handle)}</span>` +
       `${t.at ? `<span class="handle tw-at">· ${ago(t.at * 1000)}</span>` : ''}</div>` +
       (t.text ? rich(t.text.replace(/\s*https:\/\/t\.co\/\S+$/, ''), 'text tw-text', true) : '') + (t.photos?.length ? media(t.photos) : '') +
@@ -160,7 +172,7 @@ export function body(d, version, now = Date.now()) {
     if (image && p.image === p.url) return media([image], true)
     const ico = safeUrl(p?.icon)
     return `<a class="linkcard${image ? ' big' : ''}${image && p?.button ? ' lc-app' : ''}" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${image ? img(sized(image, 'w=1200'), 'lc-img', '', true) : ''}` +
-      `<span class="lc-text"><span class="lc-site">${ico ? img(ico, '', '', true) : ''}${esc(new URL(u).hostname.replace(/^www\./, ''))}</span>` +
+      `<span class="lc-text"><span class="lc-site">${ico ? img(ico, '', '', true, true) : ''}${esc(new URL(u).hostname.replace(/^www\./, ''))}</span>` +
       `${p?.title ? `<b class="lc-title">${esc(p.title)}</b>` : !p?.description && pathOf(u) ? `<span class="lc-desc">${esc(pathOf(u))}</span>` : ''}${p?.description ? `<span class="lc-desc">${esc(p.description)}</span>` : ''}</span>${p?.button ? `<span class="lc-btn">${esc(p.button)}</span>` : ''}</a>`
   }
   const space = (id) => `<a class="space-card" href="/spaces/${esc(id)}"><span class="space-card-top">${icon(P.mic)}<small>Space</small></span><b>Live audio Space</b><small>Listen on Quilcast</small></a>`
@@ -168,9 +180,12 @@ export function body(d, version, now = Date.now()) {
     const urls = urlsOf(c)
     const spaces = [...new Set(urls.flatMap((u) => spaceOf(u) || []))]
     const links = linksOf(c)
+    // the cast's own pictures and videos are drawn first, as they come first on the page: one of them, not a card's
+    // picture, is the page's first (img's `first`)
+    const pics = media(urls)
     const cards = spaces.map(space).join('') + links.map(link).join('')
     const { strip, compact } = embedLayout(urls, spaces.length + links.length)
-    return (strip ? `<div class="strip">${media(urls)}</div>` : media(urls)) + (compact ? `<div class="cards">${cards}</div>` : cards) + quotesOf(c).map(quote).join('')
+    return (strip ? `<div class="strip">${pics}</div>` : pics) + (compact ? `<div class="cards">${cards}</div>` : cards) + quotesOf(c).map(quote).join('')
   }
   // an article: its cover, title and opening (ui.tsx ArticleCard)
   const article = (c) => {
