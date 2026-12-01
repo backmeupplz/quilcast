@@ -55,7 +55,9 @@ const userPath = (u) => `/u/${uname(u) || u.fid}`
 const plural = (x, one, many) => `${n(x)} ${x === 1 ? one : many}`
 
 /** The page's #app contents and the stylesheet for its sizes (the CSP allows no style attributes), from `d`:
- *  { casts, got: { 'u:<url>': preview, 'c:<hash>': cast }, shapes: { <url>: [w, h] } }. */
+ *  { casts, got: { 'u:<url>': preview, 'c:<hash>': cast }, shapes: { <url>: [w, h] }, dead?: [<url>] }, and `pics`, the
+ *  pictures it loads through /api/img. One in `dead` (/api/img has none for it, #1192) is drawn as the app draws it
+ *  after its onError, and the app is told to do the same (ui.tsx seed), so neither asks for it and logs a 404. */
 export function body(d, version, now = Date.now()) {
   const rules = new Map()
   // the app sets these sizes as style attributes; here they are classes in a <style> the page's CSP lets in by hash
@@ -78,8 +80,12 @@ export function body(d, version, now = Date.now()) {
   let first = true
   let lead = null
   let meta = ''
+  const dead = new Set(d.dead)
+  const pics = new Set()
   // another site's picture comes through /api/img, so it never sees who is reading (shared.ts proxied)
   const img = (src, k = '', set, low) => {
+    if (dead.has(src)) return ''
+    if (proxied(src) !== src) pics.add(src)
     src = proxied(src)
     const top = set && first && (first = false, true)
     if (top) (lead = src), (src = viaUs(src)), (set = viaUs(set)), (meta = `<meta name="quilcast:lead" content="${esc(set)}" data-sizes="${IMG_SIZES}">`)
@@ -91,19 +97,25 @@ export function body(d, version, now = Date.now()) {
   // a cast's text passes the tags Hypersnap indexed from it (ui.tsx RichText)
   const rich = (text, k = 'text', plain, tags, emojis) => `<div class="${k}" dir="auto">${plain ? linkify(text, tags) : markdown(text, tags, emojis)}</div>`
   const avatar = (u, size = 40, link = true) => {
-    const pfp = safeUrl(u.pfp_url)
+    const pfp = safeUrl(u.pfp_url) && sized(safeUrl(u.pfp_url), 'anim=false,w=144')
     // `low`: after the casts' pictures (avatars come from the CDN's own connection, and are the smallest thing here)
-    const inner = pfp ? img(sized(pfp, 'anim=false,w=144'), '', '', true) : `<span>${esc([...(u.display_name || u.username || '?')][0])}</span>`
+    const inner = pfp && !dead.has(pfp) ? img(pfp, '', '', true) : `<span>${esc([...(u.display_name || u.username || '?')][0])}</span>`
     const k = cls(`width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`)
     return link ? `<a class="avatar ${k}" href="${esc(userPath(u))}" aria-label="${esc(nameOf(u))}">${inner}</a>` : `<span class="avatar ${k}">${inner}</span>`
   }
   const media = (given, images) => {
     const urls = given.flatMap((u) => safeUrl(u) ?? [])
     const imgs = images ? urls : urls.filter(isImg)
-    const shown = imgs.slice(0, 4)
+    // a dead one is a link to it instead, as the app's Media does after its onError (ui.tsx ImgLink)
+    const lost = (u) => dead.has(sized(u, 'w=1200'))
+    const four = imgs.slice(0, 4)
+    const shown = four.filter((u) => !lost(u))
+    const last = four.length - 1 - [...four].reverse().findIndex((u) => !lost(u))
     const shape = boxOf(shown.length === 1 ? d.shapes[sized(shown[0], 'w=1200')] : null)
     const box = shape ? cls(shape) : ''
-    return (imgs.length ? `<div class="imgs n${shown.length}">${shown.map((u, i) => `<button class="img" aria-label="Open image ${i + 1} of ${imgs.length}">${img(sized(u, 'w=1200'), box, (shape || shown.length > 1) && srcsetOf(u))}${i === 3 && imgs.length > 4 ? `<span class="more-imgs">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '') +
+    return (shown.length ? `<div class="imgs n${shown.length}">${four.map((u, i) => lost(u) ? '' : `<button class="img" aria-label="Open image ${i + 1} of ${imgs.length}">${img(sized(u, 'w=1200'), box, (shape || shown.length > 1) && srcsetOf(u))}${i === last && imgs.length > 4 ? `<span class="more-imgs">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '') +
+      four.filter(lost).map((u) => `<a class="linkcard img-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site">${icon(P.image, 14)}${esc(new URL(u).hostname.replace(/^www\./, ''))}</span>` +
+        `${pathOf(u) ? `<span class="lc-desc">${esc(pathOf(u))}</span>` : ''}</span></a>`).join('') +
       // as Chrome and Safari draw it (they play HLS themselves); Firefox's app swaps in its play button
       urls.filter(isVid).map((u) => `<div class="vid${vidBoxOf(d.shapes[u]) ? ` shaped ${cls(vidBoxOf(d.shapes[u]))}` : ''}"><video src="${esc(u)}"${poster(u) ? ` data-poster="${esc(poster(u))}"` : ''} controls="" preload="none" playsinline=""></video></div>`).join('')
   }
@@ -142,7 +154,7 @@ export function body(d, version, now = Date.now()) {
     if (castOf(path)) return quote(castOf(path))
     const p = d.got[`u:${u}`]
     if (p?.tweet) return tweet(p.tweet)
-    const image = safeUrl(p?.image)
+    const image = [safeUrl(p?.image)].find((x) => x && !dead.has(sized(x, 'w=1200')))
     if (image && p.image === p.url) return media([image], true)
     const ico = safeUrl(p?.icon)
     return `<a class="linkcard${image ? ' big' : ''}${image && p?.button ? ' lc-app' : ''}" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${image ? img(sized(image, 'w=1200'), 'lc-img', '', true) : ''}` +
@@ -194,5 +206,5 @@ export function body(d, version, now = Date.now()) {
     `<div class="banner"><div><b>Farcaster without the middlemen</b><p>Quilcast talks straight to the Hypersnap network, and your keys never leave this browser.</p></div><a class="btn small" href="/join">Join</a></div>` +
     `${cards}<div></div></main></div>`
   // with no first picture to wait for, nothing waits
-  return { html: lead ? html : html.replace(/ data-(src|srcset|poster)=/g, ' $1='), css: [...rules].map(([decl, k]) => `#app .${k}{${decl}}`).join(''), lead, meta }
+  return { pics: [...pics], html: lead ? html : html.replace(/ data-(src|srcset|poster)=/g, ' $1='), css: [...rules].map(([decl, k]) => `#app .${k}{${decl}}`).join(''), lead, meta }
 }

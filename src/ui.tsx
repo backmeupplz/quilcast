@@ -239,7 +239,7 @@ export const Tabs = <T extends string>({ tabs, value, set }: { tabs: [T, string]
 /** Someone else's image: lazy, sent without a referrer, and hidden rather than broken when it fails. An http:// one is
  * asked for over https://, as Chrome would anyway, so the page never loads mixed content. `low`: a link preview's
  * pictures (other sites', often huge for their box) come after the casts' own (server/home.mjs too). */
-export const Img = ({ low, ...p }: { src?: string; class?: string; style?: string; srcset?: string; sizes?: string; low?: boolean; onError?: () => void }) => (
+export const Img = ({ low, ...p }: { src?: string; class?: string; style?: string; srcset?: string; sizes?: string; low?: boolean; onError?: () => void }) => p.src && dead.has(p.src) ? null : (
   <img alt="" loading="lazy" fetchpriority={low ? 'low' : undefined} referrerpolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} {...p} src={p.src && proxied(p.src).replace(/^http:\/\//i, 'https://')} />
 )
 
@@ -267,8 +267,8 @@ export function Menu({ close, class: cls, style, children }: { close: () => void
 
 export const Avatar = ({ u, size = 40, link = true, onClick }: { u: User; size?: number; link?: boolean; onClick?: (e: MouseEvent) => void }) => {
   const style = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` }
-  const pfp = safeUrl(u.pfp_url)
-  const inner = pfp ? <Img src={sized(pfp, 'anim=false,w=144')} /> : <span>{[...(u.display_name || u.username || '?')][0]}</span>
+  const pfp = safeUrl(u.pfp_url) && sized(safeUrl(u.pfp_url)!, 'anim=false,w=144')
+  const inner = pfp && !dead.has(pfp) ? <Img src={pfp} /> : <span>{[...(u.display_name || u.username || '?')][0]}</span>
   return link ? <a class="avatar" href={userPath(u)} style={style} onClick={stop} aria-label={nameOf(u)}>{inner}</a> : <span class="avatar" style={style} onClick={onClick}>{inner}</span>
 }
 
@@ -492,10 +492,12 @@ export function Media({ urls: given, images }: { urls: string[]; images?: boolea
   const imgs = images ? urls : urls.filter(isImg)
   // a picture that won't load (gone, or too big for /api/img) becomes a link to it instead of leaving nothing
   const [bad, setBad] = useState<string[]>([])
+  // one the server's home page found dead (seed) is a link from the start (server/home.mjs media)
+  const lost = (u: string) => bad.includes(u) || dead.has(sized(u, 'w=1200'))
   const first = imgs.slice(0, 4)
-  const shown = first.filter((u) => !bad.includes(u))
+  const shown = first.filter((u) => !lost(u))
   // the "+N" goes on the last one still shown
-  const last = first.length - 1 - [...first].reverse().findIndex((u) => !bad.includes(u))
+  const last = first.length - 1 - [...first].reverse().findIndex((u) => !lost(u))
   // a lone image keeps its own shape; when warm() learned its size, its box has that shape before it loads
   const box = boxOf(shown.length === 1 ? shapes.get(sized(shown[0], 'w=1200')) : null)
   return (
@@ -503,7 +505,7 @@ export function Media({ urls: given, images }: { urls: string[]; images?: boolea
       {stickers.map((u) => <Sticker u={u} />)}
       {shown.length > 0 && (
         <div class={`imgs n${shown.length}`} onClick={stop}>
-          {first.map((u, i) => !bad.includes(u) && (
+          {first.map((u, i) => !lost(u) && (
             <button key={i} class="img" aria-label={t('Open image {n} of {total}', { n: i + 1, total: imgs.length })} onClick={() => shell.view(imgs, i)}>
               <Img src={our(sized(u, 'w=1200'))} style={box} onError={() => setBad((b) => (b.includes(u) ? b : [...b, u]))} {...((box || shown.length > 1) && srcsetOf(u) ? { srcset: our(srcsetOf(u)!), sizes: IMG_SIZES } : {})} />
               {i === last && imgs.length > 4 && <span class="more-imgs">+{imgs.length - 4}</span>}
@@ -511,7 +513,7 @@ export function Media({ urls: given, images }: { urls: string[]; images?: boolea
           ))}
         </div>
       )}
-      {bad.filter((u) => imgs.includes(u)).map((u) => <ImgLink key={u} u={u} />)}
+      {first.filter(lost).map((u) => <ImgLink key={u} u={u} />)}
       {/* keyed: a Media handed another cast's videos (a tapped reply) starts each one fresh, its shape and player too */}
       {urls.filter(isVid).map((u) => <Video key={u} src={u} />)}
     </>
@@ -772,10 +774,14 @@ const shapes = new Map<string, [number, number] | null>()
 // so it's the picture already there rather than another download
 let lead = ''
 const our = (s: string) => (lead && s.includes(lead.replace(/w=1200$/, '')) ? viaUs(s) : s)
+// the pictures /api/img had none for when the server drew its home page (server/home.mjs `dead`): never asked for, so
+// no 404 in the console. An avatar shows its letter, a link card goes without its picture, anything else is left out
+const dead = new Set<string>()
 
 /** What the server drew its home page with (server/home.mjs): with them the app's first frame is that page. */
-export function seed(d: { got: Record<string, unknown>; shapes: Record<string, [number, number] | null>; lead?: string }) {
+export function seed(d: { got: Record<string, unknown>; shapes: Record<string, [number, number] | null>; lead?: string; dead?: string[] }) {
   lead = d.lead || ''
+  for (const u of d.dead || []) dead.add(u)
   for (const [k, v] of Object.entries(d.got)) {
     got.set(k, v)
     if (k.startsWith('u:')) unfurls.set(k.slice(2), { at: Date.now(), p: Promise.resolve(v as Unfurl) })
@@ -987,7 +993,7 @@ function PageCard({ u: given, c }: { u: string; c?: Cast }) {
   if (cast) return <QuoteCard hash={cast} />
   if (d?.tweet) return <TweetCard u={u} t={d.tweet} />
   // an image that won't load drops the card's image column too
-  const image = d?.image === bad ? undefined : safeUrl(d?.image)
+  const image = d?.image === bad ? undefined : [safeUrl(d?.image)].find((x) => x && !dead.has(sized(x, 'w=1200')))
   // a link straight to an image renders as the image
   if (image && d?.image === d?.url) return <Media urls={[image]} images />
   const icon = safeUrl(d?.icon)

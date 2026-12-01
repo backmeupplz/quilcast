@@ -623,6 +623,20 @@ const leadImg = (u) => leadImgs.get(u) || keep(leadImgs, 40, u, safeGet(u, { max
   return r
 }))
 let homeNext = null
+// the home page's pictures over 2 MB that /api/img had lately: pics doesn't keep them, so they aren't fetched again
+// each draw (a smaller one is pics' to answer, so one gone since is seen as gone)
+const homePics = new Map()
+/** Whether /api/img answers `u` with a picture. Only a miss pics keeps counts: a fetch that failed outright is tried
+ *  again by the next reader. A big one's rest isn't kept, so it's let go here. */
+async function homePicOk(u) {
+  const target = safeUrl(u)
+  if (!target || target.length > 2048) return false
+  if (homePics.get(target) > Date.now() - 86400e3) return true
+  const p = await pic(target)
+  if (p?.rest && !p.taken) (p.taken = true), p.rest.destroy()
+  if (p?.rest || p?.body?.length > 2e6) keep(homePics, 2000, target, Date.now())
+  return !!p || !pics.has(target)
+}
 async function drawHome() {
   const casts = trending((await nodeJson('/v2/farcaster/feed/trending?limit=50'))?.casts || []).slice(0, 20).map(lean)
   if (!casts.length) throw new Error('no trending casts')
@@ -636,7 +650,14 @@ async function drawHome() {
     markArticles(casts, 3000),
   ]), wait(3000)])
   const data = { casts, got: { ...got }, shapes: { ...sizes } }
-  const { html: app, css, lead, meta } = homeBody(data, VERSION)
+  // a picture /api/img has none for (a gone avatar or link preview, #1192) would log a 404 in the reader's console:
+  // the page and the app draw it as the app does after its onError. One not back within 3 s is drawn as it is; the
+  // next draw knows (pics keeps a miss ten minutes).
+  const drawn = homeBody(data, VERSION)
+  const dead = []
+  await Promise.race([Promise.allSettled(drawn.pics.map(async (u) => (await homePicOk(u)) || dead.push(u))), wait(3000)])
+  if (dead.length) data.dead = [...dead]
+  const { html: app, css, lead, meta } = dead.length ? homeBody(data, VERSION) : drawn
   if (lead) leads.add(lead), (data.lead = lead), leads.size > 20 && leads.delete(leads.values().next().value)
   // the app's stylesheet comes inline too: the page paints without a second round trip
   const style = APP_CSS + css

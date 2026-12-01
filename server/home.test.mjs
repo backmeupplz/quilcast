@@ -93,6 +93,28 @@ test("other sites' pictures load through /api/img", () => {
   assert.ok(!srcs.some((s) => /^https?:\/\/(?!imagedelivery\.net\/)/.test(s)), srcs.join(' '))
 })
 
+// #1192: a picture /api/img has none for would log a 404 (Lighthouse's errors-in-console): the page lists what it asks
+// /api/img for, and drawn again with the dead ones, an avatar is its letter and a link card goes without its picture
+test('a dead avatar or link preview picture is never asked for', () => {
+  const d = { casts: [{ ...cast('b'.repeat(40), [plain]), author: { ...author, pfp_url: 'https://i.imgur.com/gone.gif' } }], got, shapes: {} }
+  const first = body(d, '0.0.0')
+  assert.deepEqual(first.pics.sort(), ['https://example.com/og.png', 'https://i.imgur.com/gone.gif'])
+  const { html } = body({ ...d, dead: first.pics }, '0.0.0')
+  assert.ok(!html.includes('/api/img'), html)
+  assert.match(html, /<a class="avatar s\d+" href="\/u\/ada" aria-label="Ada"><span>A<\/span><\/a>/)
+  assert.ok(html.includes('<a class="linkcard" href="https://example.com/post"'))
+})
+
+// a cast's own picture that's dead is a link to it, as the app's Media does after its onError (ui.tsx ImgLink)
+test("a dead picture in a cast is a link to it", () => {
+  const live = 'https://imagedelivery.net/a/b/original'
+  const lost = 'https://i.imgur.com/gone.png'
+  const html = body({ casts: [cast('c'.repeat(40), [live, lost])], got, shapes: {}, dead: [lost] }, '0.0.0').html
+  assert.ok(!html.includes('/api/img'), html)
+  assert.match(html, /<div class="imgs n1"><button class="img" aria-label="Open image 1 of 2">/)
+  assert.match(html, /<\/div><a class="linkcard img-link" href="https:\/\/i\.imgur\.com\/gone\.png" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site"><svg[^]*?<\/svg>i\.imgur\.com<\/span><span class="lc-desc">gone\.png<\/span><\/span><\/a>/)
+})
+
 // #643: a Farcaster Article (src/article.ts, marked by server/index.mjs) is its cover, title and opening, as the app's
 // ArticleCard draws it, instead of its first cast's raw text
 test('a Farcaster Article shows its cover, title and opening', () => {
