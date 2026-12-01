@@ -86,9 +86,9 @@ test('an X article shows its cover, title and opening instead of its bare link',
 // #572: another site's picture (an avatar, a link preview's image, a tweet's photo) comes through /api/img, so its
 // host never sees who is reading; ours and Farcaster's image CDN load as they are
 test("other sites' pictures load through /api/img", () => {
-  const html = body({ casts: [{ ...cast('b'.repeat(40), [plain, tweet, 'https://imagedelivery.net/a/b/original']), author: { ...author, pfp_url: 'https://i.imgur.com/me.png' } }], got, shapes: {} }, '0.0.0', Date.parse('2026-10-28T12:00:00Z')).html
+  const html = body({ casts: [{ ...cast('b'.repeat(40), [plain, tweet, 'https://imagedelivery.net/a/b/original']), author: { ...author, pfp_url: 'https://img.example.net/me.png' } }], got, shapes: {} }, '0.0.0', Date.parse('2026-10-28T12:00:00Z')).html
   const srcs = [...html.matchAll(/<img[^>]* (?:data-)?src="([^"]*)"/g)].map((m) => m[1].replaceAll('&amp;', '&'))
-  for (const u of ['https://i.imgur.com/me.png', 'https://example.com/og.png', 'https://pbs.twimg.com/media/a.jpg']) assert.ok(srcs.includes(`/api/img?u=${encodeURIComponent(u)}`), u)
+  for (const u of ['https://img.example.net/me.png', 'https://example.com/og.png', 'https://pbs.twimg.com/media/a.jpg']) assert.ok(srcs.includes(`/api/img?u=${encodeURIComponent(u)}`), u)
   assert.ok(srcs.some((s) => s.startsWith('https://imagedelivery.net/') || s.startsWith('/i/')), 'the CDN picture loads as it is')
   assert.ok(!srcs.some((s) => /^https?:\/\/(?!imagedelivery\.net\/)/.test(s)), srcs.join(' '))
 })
@@ -96,9 +96,9 @@ test("other sites' pictures load through /api/img", () => {
 // #1192: a picture /api/img has none for would log a 404 (Lighthouse's errors-in-console): the page lists what it asks
 // /api/img for, and drawn again with the dead ones, an avatar is its letter and a link card goes without its picture
 test('a dead avatar or link preview picture is never asked for', () => {
-  const d = { casts: [{ ...cast('b'.repeat(40), [plain]), author: { ...author, pfp_url: 'https://i.imgur.com/gone.gif' } }], got, shapes: {} }
+  const d = { casts: [{ ...cast('b'.repeat(40), [plain]), author: { ...author, pfp_url: 'https://img.example.net/gone.gif' } }], got, shapes: {} }
   const first = body(d, '0.0.0')
-  assert.deepEqual(first.pics.sort(), ['https://example.com/og.png', 'https://i.imgur.com/gone.gif'])
+  assert.deepEqual(first.pics.sort(), ['https://example.com/og.png', 'https://img.example.net/gone.gif'])
   const { html } = body({ ...d, dead: first.pics }, '0.0.0')
   assert.ok(!html.includes('/api/img'), html)
   assert.match(html, /<a class="avatar s\d+" href="\/u\/ada" aria-label="Ada"><span>A<\/span><\/a>/)
@@ -108,31 +108,31 @@ test('a dead avatar or link preview picture is never asked for', () => {
 // a cast's own picture that's dead is a link to it, as the app's Media does after its onError (ui.tsx ImgLink)
 test("a dead picture in a cast is a link to it", () => {
   const live = 'https://imagedelivery.net/a/b/original'
-  const lost = 'https://i.imgur.com/gone.png'
+  const lost = 'https://img.example.net/gone.png'
   const html = body({ casts: [cast('c'.repeat(40), [live, lost])], got, shapes: {}, dead: [lost] }, '0.0.0').html
   assert.ok(!html.includes('/api/img'), html)
   assert.match(html, /<div class="imgs n1"><button class="img" aria-label="Open image 1 of 2">/)
-  assert.match(html, /<\/div><a class="linkcard img-link" href="https:\/\/i\.imgur\.com\/gone\.png" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site"><svg[^]*?<\/svg>i\.imgur\.com<\/span><span class="lc-desc">gone\.png<\/span><\/span><\/a>/)
+  assert.match(html, /<\/div><a class="linkcard img-link" href="https:\/\/img\.example\.net\/gone\.png" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site"><svg[^]*?<\/svg>img\.example\.net<\/span><span class="lc-desc">gone\.png<\/span><\/span><\/a>/)
 })
 
 // #1194: a picture in a cast's text (a custom emoji, a Markdown picture) is listed too, and a dead one is its alt text
 test('a dead custom emoji or Markdown picture in the text is never asked for', () => {
-  const emoji = 'https://i.imgur.com/check.png'
-  const c = { ...cast('d'.repeat(40), [`${emoji}#sticker=v1&emoji=check`]), text: "lfg :check: ![a chart](https://i.imgur.com/it's.png)" }
+  const emoji = 'https://img.example.net/check.png'
+  const c = { ...cast('d'.repeat(40), [`${emoji}#sticker=v1&emoji=check`]), text: "lfg :check: ![a chart](https://img.example.net/it's.png)" }
   const d = { casts: [c], got, shapes: {} }
   const first = body(d, '0.0.0')
   const asked = [...first.html.matchAll(/\/api\/img\?u=([^"]+)/g)].map((m) => decodeURIComponent(m[1].replaceAll('&#39;', "'")))
-  assert.deepEqual(asked.sort(), [emoji, "https://i.imgur.com/it's.png"])
+  assert.deepEqual(asked.sort(), [emoji, "https://img.example.net/it's.png"])
   assert.deepEqual(first.pics.sort(), asked)
   const { html } = body({ ...d, dead: first.pics }, '0.0.0')
   assert.ok(!html.includes('/api/img'), html)
   assert.ok(html.includes('lfg :check: a chart'), html)
   // an Article's opening too
-  const text = 'Title\n\nsee ![a map](https://i.imgur.com/map.png)'
+  const text = 'Title\n\nsee ![a map](https://img.example.net/map.png)'
   const a = { ...cast('d6'.repeat(20), []), text }
   const art = { ...d, casts: [{ ...a, article: { fid: 3, hash: a.hash, at: 1, text, mentions: [], positions: [], embeds: [], format: 1, chain: { index: 0, count: 2 } } }] }
-  assert.deepEqual(body(art, '0.0.0').pics, ['https://i.imgur.com/map.png'])
-  assert.match(body({ ...art, dead: ['https://i.imgur.com/map.png'] }, '0.0.0').html, /fa-open" dir="auto"><p>see a map<\/p>/)
+  assert.deepEqual(body(art, '0.0.0').pics, ['https://img.example.net/map.png'])
+  assert.match(body({ ...art, dead: ['https://img.example.net/map.png'] }, '0.0.0').html, /fa-open" dir="auto"><p>see a map<\/p>/)
 })
 
 // #643: a Farcaster Article (src/article.ts, marked by server/index.mjs) is its cover, title and opening, as the app's

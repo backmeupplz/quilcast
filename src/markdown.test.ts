@@ -382,9 +382,9 @@ test('#hashtags link to the tag\'s casts, matching what Hypersnap indexes as a t
 
 // #572: every other site's picture (avatars, link previews, embeds, mini app icons) loads through /api/img
 test('proxied sends only other sites\' pictures through /api/img', () => {
-  for (const u of ['https://i.imgur.com/a.png', 'http://example.com/a.gif', 'https://ipfs.io/ipfs/Qm/a.svg', 'https://quilcast.com.evil.com/m/a.png', 'https://imagedelivery.net.evil.com/a', 'https://imagedelivery.net@evil.com/a', '//evil.com/a.png', '/\\evil.com/a.png', '/\t/evil.com/a.png', '/\n/evil.com/a.png', 'HTTPS://tenor.com/a.gif'])
+  for (const u of ['https://i.imgur.com.evil.com/a.png', 'http://i.imgur.com/a.png', 'http://example.com/a.gif', 'https://ipfs.io/ipfs/Qm/a.svg', 'https://quilcast.com.evil.com/m/a.png', 'https://imagedelivery.net.evil.com/a', 'https://imagedelivery.net@evil.com/a', '//evil.com/a.png', '/\\evil.com/a.png', '/\t/evil.com/a.png', '/\n/evil.com/a.png', 'HTTPS://tenor.com/a.gif'])
     assert.equal(proxied(u), `/api/img?u=${encodeURIComponent(u)}`, u)
-  for (const u of ['https://imagedelivery.net/a/b/w=144', 'https://quilcast.com/m/0123456789abcdef01234567.png', 'https://media.tenor.com/x/a.webp', 'https://media1.tenor.com/x/a.gif', '/api/img?u=x', '/i/a/b/w=600.webp', 'data:image/png;base64,AA', 'blob:https://quilcast.com/1', ''])
+  for (const u of ['https://imagedelivery.net/a/b/w=144', 'https://quilcast.com/m/0123456789abcdef01234567.png', 'https://media.tenor.com/x/a.webp', 'https://media1.tenor.com/x/a.gif', 'https://i.imgur.com/R91K2uv.gif', '/api/img?u=x', '/i/a/b/w=600.webp', 'data:image/png;base64,AA', 'blob:https://quilcast.com/1', ''])
     assert.equal(proxied(u), u, u)
 })
 

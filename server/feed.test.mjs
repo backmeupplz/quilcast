@@ -18,7 +18,7 @@ test('xml escapes markup and drops what XML 1.0 cannot hold', () => {
 test("a cast's HTML: Markdown as the app shows it, links absolute, line breaks kept, pictures and quotes below", () => {
   const out = castHtml(cast({
     text: 'hi **there** @bob in /dev\nsee [docs](https://a.com/?x=1&y=2) <script>alert(1)</script>\n![pic](https://b.com/p.png)',
-    embeds: [{ url: 'https://imagedelivery.net/a/b/original' }, { url: 'https://i.imgur.com/x.png' }, { url: 'https://example.com/page' }, { url: 'javascript:alert(1)' }, { cast_id: { fid: 2, hash: '0x' + h('cd') } }, { cast_id: { hash: 'nope' } }],
+    embeds: [{ url: 'https://imagedelivery.net/a/b/original' }, { url: 'https://img.example.net/x.png' }, { url: 'https://example.com/page' }, { url: 'javascript:alert(1)' }, { cast_id: { fid: 2, hash: '0x' + h('cd') } }, { cast_id: { hash: 'nope' } }],
   }), SITE)
   assert.match(out, /<strong>there<\/strong>/)
   assert.match(out, /<a href="https:\/\/quilcast\.test\/u\/bob">@bob<\/a>/)
@@ -29,8 +29,8 @@ test("a cast's HTML: Markdown as the app shows it, links absolute, line breaks k
   assert.ok(!out.includes('<script>'), out)
   assert.match(out, /<p><img src="https:\/\/imagedelivery\.net\/a\/b\/original" alt="" referrerpolicy="no-referrer"><\/p>/)
   // another site's embed loads through our proxy, so its host never sees the reader
-  assert.ok(out.includes(`<p><img src="${SITE}/api/img?u=https%3A%2F%2Fi.imgur.com%2Fx.png" alt=""`), out)
-  assert.ok(!out.includes('src="https://i.imgur.com'), out)
+  assert.ok(out.includes(`<p><img src="${SITE}/api/img?u=https%3A%2F%2Fimg.example.net%2Fx.png" alt=""`), out)
+  assert.ok(!out.includes('src="https://img.example.net'), out)
   assert.match(out, /<p><a href="https:\/\/example\.com\/page">https:\/\/example\.com\/page<\/a><\/p>/)
   assert.match(out, new RegExp(`<a href="${SITE}/c/0x${h('cd')}">Quoted cast</a>`))
   assert.ok(!out.includes('javascript:'), out)

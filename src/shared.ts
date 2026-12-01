@@ -128,8 +128,9 @@ export const sized = (u: string, variant: string) => u.replace(/^(https:\/\/imag
 export const srcsetOf = (u: string) => (sized(u, 'w=600') === u ? undefined : `${sized(u, 'w=600')} 600w, ${sized(u, 'w=1200')} 1200w`)
 /** Where another site's picture loads from: through our /api/img (server/index.mjs), so its host never sees who is
  *  looking (no tracking pixels: an avatar, a link preview or a mini app icon can't log readers' IP addresses).
- *  Ours, Farcaster's image CDN and Tenor's GIFs, and pictures already on this page's origin or inline, load as they are. */
-const DIRECT = /^(?:https:\/\/(?:imagedelivery\.net|quilcast\.com|media1?\.tenor\.com)\/|\/(?![/\\])|data:|blob:)/i
+ *  Ours, Farcaster's image CDN, Tenor's GIFs and imgur's pictures (imgur answers every Hetzner address with 429, #1195),
+ *  and pictures already on this page's origin or inline, load as they are. */
+const DIRECT = /^(?:https:\/\/(?:imagedelivery\.net|quilcast\.com|media1?\.tenor\.com|i\.imgur\.com)\/|\/(?![/\\])|data:|blob:)/i
 export function proxied(u: string) {
   // tested as a browser reads it, without the tabs and line breaks it drops (/\t/evil.com is //evil.com)
   const bare = u.replace(/[\t\n\r]/g, '')
