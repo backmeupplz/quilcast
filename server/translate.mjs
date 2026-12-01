@@ -8,6 +8,7 @@
 // than bills.
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { castText } from '../src/shared.ts'
 import { fail, gate, keep, readJsonFile, writeAtomic } from './net.mjs'
 
 // the app's languages (src/i18n.ts)
@@ -64,7 +65,8 @@ export async function translate(body, getCast, env) {
 
   async function run() {
     const cast = await getCast(hash)
-    const text = String(cast?.text || '').trim()
+    // the node leaves @mentions out of `text`; castText puts them back, or the model reads "testing  x"
+    const text = castText(cast || {}).trim()
     if (!text) throw fail(404, 'That cast has no words to translate.')
     // free models drop a request now and then, so a failed one is asked once more (after a moment) before giving up
     const once = () => model(() => ask(text.slice(0, 2000), TO[to], env))

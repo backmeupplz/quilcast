@@ -157,6 +157,9 @@ const node = createServer(async (q, r) => {
   if (u.pathname === '/sendclap/api/v1/farcaster/77') return r.end(JSON.stringify({ supporters: [{ fid: 8, monthly_cents: 300 }, { fid: 9, monthly_cents: 0 }] }))
   if (u.pathname === '/v2/farcaster/user' && u.searchParams.get('fid') === '77')
     return r.end(JSON.stringify({ user: { fid: 77, username: 'bell', display_name: 'Bell\u0007', custody_address: address(key), profile: { bio: { text: 'ding\u0001 dong\ufffe' } } } }))
+  // a cast with mentions: the node leaves them out of its text and gives their byte offsets
+  if (u.pathname === '/v2/farcaster/cast' && u.searchParams.get('identifier') === '0d'.repeat(20))
+    return r.end(JSON.stringify({ cast: { hash: '0d'.repeat(20), text: 'probando  y  ñ', timestamp: '2026-01-01T00:00:00Z', embeds: [], author: { fid: 1, username: 'x' }, mentioned_profiles: [{ username: 'quilcast' }, { username: 'ana' }], mentioned_profiles_ranges: [{ start: 9, end: 9 }, { start: 12, end: 12 }] } }))
   if (u.pathname === '/v2/farcaster/cast')
     return r.end(JSON.stringify({ cast: { hash: u.searchParams.get('identifier'), text: evil, timestamp: '2026-01-01T00:00:00Z', embeds: [{ url: `http://127.0.0.1:${internalPort}/a.png` }], author: { fid: 1, username: 'x', display_name: evil, pfp_url: `http://127.0.0.1:${internalPort}/pfp.png` }, reactions: { likes_count: 0, recasts_count: 0 }, replies: { count: 0 } } }))
   // the signed-out home page's feed: a cast, a reply (left out) and a farcaster.xyz Space (left out)
@@ -1263,6 +1266,9 @@ test('translations: asked once per cast and language, from the node\'s words, fr
   assert.deepEqual(await (await tr({ hash, to: 'en' })).json(), { from: 'ja', text: 'Hello from Japan' })
   assert.equal(orAsked.length, 1)
   assert.deepEqual(await (await tr({ to: 'en', hashes: [hash, 'cd'.repeat(20)] }, '/api/translations')).json(), { [hash]: { from: 'ja', text: 'Hello from Japan' } })
+  // the model gets the cast's @mentions back where they were
+  await tr({ hash: '0d'.repeat(20), to: 'en' })
+  assert.equal(orAsked.at(-1).body.messages[1].content, 'probando @quilcast y @ana ñ')
 })
 
 test('deleting an account: only with its own key, and only files it alone put here go', async () => {
