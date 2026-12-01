@@ -60,6 +60,9 @@ export type CastRef = { fid: number; hash: string }
 // parent is a cast (reply) or a channel URL; embeds are URLs or a quoted cast. `format` and `chain` are an article's
 // (article.ts): format_version (field 9) and ChainCast (field 10; root absent at index 0). Nodes before the ChainedCasts
 // feature take them as unknown fields of data_bytes, which envelope() always sends.
+/** The most bytes a cast's text may take (a TEN_K_CAST). */
+export const MAX_CAST_BYTES = 10_000
+const castType = (n: number) => (n > 1024 ? 2 : n > 320 ? 1 : undefined)
 export const castBody = (c: { text: string; mentions?: number[]; positions?: number[]; embeds?: (string | CastRef)[]; parent?: CastRef | string; format?: number; chain?: { root?: CastRef; index: number; count: number } }) => {
   // the composer's stickers in the text go out as inline custom emojis (url embeds, shared.ts emojiOf), in the slots
   // left (not in an article)
@@ -74,8 +77,9 @@ export const castBody = (c: { text: string; mentions?: number[]; positions?: num
     [4, c.text],
     [5, c.positions],
     ...(c.embeds || []).map((e): Field => [6, typeof e === 'string' ? pb([1, e]) : pb([2, castId(e.fid, e.hash)])]),
-    // over 320 bytes must be marked LONG_CAST (allowed up to 1024)
-    [8, new TextEncoder().encode(c.text).length > 320 ? 1 : undefined],
+    // over 320 bytes must be marked LONG_CAST (up to 1024), over 1024 TEN_K_CAST (up to 10,000; Pro-only on Snapchain,
+    // open to every fid on Hypersnap since its V21, 2026-10-23)
+    [8, castType(new TextEncoder().encode(c.text).length)],
     // zeros left out, as protobuf writes them
     [9, c.format || undefined],
     [10, c.chain && pb([1, c.chain.root && castId(c.chain.root.fid, c.chain.root.hash)], [2, c.chain.index || undefined], [3, c.chain.count || undefined])],

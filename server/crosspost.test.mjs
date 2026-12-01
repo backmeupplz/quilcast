@@ -29,6 +29,8 @@ const stored = async (o = {}) => {
 }
 // the cast's text and parent, read back from the signed bytes
 const textOf = (b) => Buffer.from(fields(fields(fields(b).get(7)).get(5), [1, 2, 5, 6]).get(4) || []).toString()
+// 1: LONG_CAST, 2: TEN_K_CAST
+const typeOf = (b) => Number(fields(fields(fields(b).get(7)).get(5), [1, 2, 5, 6]).get(8) || 0)
 const parentOf = (b) => {
   const p = fields(fields(fields(b).get(7)).get(5), [1, 2, 5, 6]).get(3)
   return p && Buffer.from(fields(p).get(2)).toString('hex')
@@ -61,19 +63,33 @@ test('own posts, quotes and threads go over; replies to others and reposts stay 
   assert.equal(castParent(post(1, { author: { screen_name: 'other' } }), 'me', casts), null)
 })
 
-// a long X post: paragraphs, then the link it's about
-const LONG = [...Array.from({ length: 24 }, (_, i) => `paragraph ${i}: ${'words that go on '.repeat(5).trimEnd()}`), 'read more at https://blog.example/post'].join('\n\n')
+// a long X post (~2 KB, as the one that came over as a cast and a reply): paragraphs, then the link it's about; and
+// one past a 10k cast's 10,000 bytes
+const paras = (n) => [...Array.from({ length: n }, (_, i) => `paragraph ${i}: ${'words that go on '.repeat(5).trimEnd()}`), 'read more at https://blog.example/post'].join('\n\n')
+const LONG = paras(20)
+const HUGE = paras(240)
 
-test("a cast's text: the quote's link; a long post as several casts, whole, at paragraph breaks", () => {
+test("a cast's text: the quote's link; a long post as one cast; a longer one as several, whole, at paragraph breaks", () => {
   assert.deepEqual(castTexts(post(1, { text: 'look', quote: { url: 'https://x.com/a/status/1' } })), ['look\n\nhttps://x.com/a/status/1'])
-  assert.deepEqual(castTexts(post(1, { text: 'x'.repeat(1024) })), ['x'.repeat(1024)])
-  const parts = castTexts(post(1, { text: LONG }))
-  assert.ok(parts.length === 3 && parts.every((t) => Buffer.byteLength(t) <= 1024), parts.map((t) => Buffer.byteLength(t)).join())
-  assert.equal(parts.join('\n\n'), LONG)
+  assert.deepEqual(castTexts(post(1, { text: LONG })), [LONG])
+  assert.deepEqual(castTexts(post(1, { text: 'x'.repeat(10000) })), ['x'.repeat(10000)])
+  const parts = castTexts(post(1, { text: HUGE }))
+  assert.ok(parts.length === 3 && parts.every((t) => Buffer.byteLength(t) <= 10000), parts.map((t) => Buffer.byteLength(t)).join())
+  assert.equal(parts.join('\n\n'), HUGE)
   assert.ok(parts.at(-1).endsWith('https://blog.example/post') && !parts.join().includes('x.com'))
   // a paragraph longer than a cast breaks at spaces, and one long word anywhere
-  const wide = castTexts(post(1, { text: 'ж '.repeat(400) + 'y'.repeat(1500) }))
-  assert.ok(wide.every((t) => Buffer.byteLength(t) <= 1024) && wide.join('').replace(/\s/g, '') === 'ж'.repeat(400) + 'y'.repeat(1500))
+  const wide = castTexts(post(1, { text: 'ж '.repeat(4000) + 'y'.repeat(15000) }))
+  assert.ok(wide.every((t) => Buffer.byteLength(t) <= 10000) && wide.join('').replace(/\s/g, '') === 'ж'.repeat(4000) + 'y'.repeat(15000))
+})
+
+test("a quoted post's link isn't added again when the post's text has it already", () => {
+  const quote = { url: 'https://x.com/a/status/123' }
+  assert.deepEqual(castTexts(post(1, { text: 'see https://x.com/a/status/123?s=20 here', quote })), ['see https://x.com/a/status/123?s=20 here'])
+  assert.deepEqual(castTexts(post(1, { text: 'see https://twitter.com/A/status/123', quote })), ['see https://twitter.com/A/status/123'])
+  // another post whose id starts the same is another post, and a link that wouldn't show as its card doesn't count
+  assert.deepEqual(castTexts(post(1, { text: 'see https://x.com/a/status/1234', quote })), ['see https://x.com/a/status/1234\n\nhttps://x.com/a/status/123'])
+  assert.deepEqual(castTexts(post(1, { text: 'see https://x.com/i/web/status/123', quote })), ['see https://x.com/i/web/status/123\n\nhttps://x.com/a/status/123'])
+  assert.deepEqual(castTexts(post(1, { text: 'see https://s.example/?u=https://x.com/a/status/123', quote })), ['see https://s.example/?u=https://x.com/a/status/123\n\nhttps://x.com/a/status/123'])
 })
 
 test('media: photos at the large size, videos at the best quality under the upload cap', () => {
@@ -127,13 +143,19 @@ test('only posts after turning on go over, each once, threads under their first 
   assert.equal(sent.length, 2)
 })
 
-test('a long post goes over whole: the first cast, then each part replying to the one before; its thread goes on under the last', async () => {
+test('a long post goes over as one 10k cast; one past that as the first cast, then each part replying to the one before; its thread goes on under the last', async () => {
   const { sent, submit, upload } = fake()
+  const one = await stored({ fid: 20 })
+  const texts = ['x'.repeat(320), 'x'.repeat(321), 'x'.repeat(1024), 'x'.repeat(1025), LONG]
+  await step(one, { posts: async () => texts.map((text, i) => post(5 + i, { text })), upload, submit, now: T0 })
+  assert.deepEqual([sent.map(textOf), sent.map(typeOf), sent.map(parentOf)], [texts, [0, 1, 1, 2, 2], texts.map(() => undefined)])
+  sent.length = 0
   const c = await stored({ fid: 21 })
-  const long = post(10, { text: LONG, media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/C.jpg?name=orig' }] } })
+  const long = post(10, { text: HUGE, media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/C.jpg?name=orig' }] } })
   const next = post(20, { replying_to: { screen_name: 'me', status: long.id } })
   await step(c, { posts: async () => [long, next], upload, submit, now: T0 })
-  assert.deepEqual(sent.map(textOf).slice(0, 3).join('\n\n'), LONG)
+  assert.deepEqual(sent.map(textOf).slice(0, 3).join('\n\n'), HUGE)
+  assert.deepEqual(sent.map(typeOf), [2, 2, 2, 0])
   assert.equal(textOf(sent[3]), 'post 20')
   const hash = (b) => Buffer.from(fields(b).get(2)).toString('hex')
   assert.deepEqual(sent.map(parentOf), [undefined, hash(sent[0]), hash(sent[1]), hash(sent[2])])

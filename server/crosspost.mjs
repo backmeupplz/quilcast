@@ -17,9 +17,10 @@
 // quoted post's link goes in the text, which Quilcast shows as a card), and the rest of a thread it started under the
 // cast of the post before. Replies to others and reposts stay on X. Photos and videos are put on Quilcast's server
 // (/api/upload, signed with the same key) and embedded; one that can't be is replaced by a link to the post (one that
-// can't be just now, as when the node or the upload is down, holds its post for the next round, for about an hour). Text past
-// 1024 bytes (a cast's most) goes on in replies under the cast, each from a paragraph break where there's one, so a long
-// post comes over whole, its links where it put them. Only posts after it's turned on go over, never older ones.
+// can't be just now, as when the node or the upload is down, holds its post for the next round, for about an hour).
+// A long post goes over as one cast of up to 10,000 bytes (a TEN_K_CAST, fc.ts castBody); text past that goes on in
+// replies under the cast, each from a paragraph break where there's one, so a long post comes over whole, its links
+// where it put them. Only posts after it's turned on go over, never older ones.
 // Each cast is signed with its post's own time (a long post's replies a second apart each), and kept before it's sent, so a restart sends the same message again
 // and the node keeps one.
 // One JSON file per account in <data>/<fid>.json (0600, it holds the key). Only one copy of the service may run at a time
@@ -29,7 +30,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { castAt, castBody, hex, keyAddMsg, keyRemoveSelf, MT, rawEd, unhex } from '../src/fc.ts'
+import { castAt, castBody, hex, keyAddMsg, keyRemoveSelf, MAX_CAST_BYTES, MT, rawEd, unhex } from '../src/fc.ts'
 import { keysOf, keySigned } from './looks.mjs'
 import { fail, parseJson, readJsonFile, readText, safeGet, writeAtomic } from './net.mjs'
 import { submitTo } from './scheduled.mjs'
@@ -91,11 +92,15 @@ export function castParent(s, handle, casts) {
 }
 
 const bytes = (s) => Buffer.byteLength(s)
-const ROOM = 1024
-/** The cast's text: the post and its quoted post's link, as the casts it takes at 1024 bytes each, the first carrying
- *  as many whole paragraphs as fit (a paragraph longer than a cast breaks at spaces). */
+const ROOM = MAX_CAST_BYTES
+/** The cast's text: the post and its quoted post's link (unless the post has it already), as the casts it takes at
+ *  10,000 bytes each, the first carrying as many whole paragraphs as fit (a paragraph longer than a cast breaks at
+ *  spaces). */
 export function castTexts(s, tail = '') {
-  const text = [s.text || '', s.quote?.url, tail].filter(Boolean).join('\n\n')
+  // a copy in the text counts only where it's a link Quilcast draws as the post's card (unfurl.mjs tweet), ?s=20 and all
+  const id = s.quote?.url?.match(/\/status\/(\d+)/)?.[1]
+  const quote = id && new RegExp(`(?<![\\w=/])https?://(?:www\\.|mobile\\.)?(?:x|twitter)\\.com/\\w{1,15}/status(?:es)?/${id}(?!\\d)`, 'i').test(s.text || '') ? '' : s.quote?.url
+  const text = [s.text || '', quote, tail].filter(Boolean).join('\n\n')
   if (bytes(text) <= ROOM) return [text]
   const out = []
   for (const para of text.split(/\n{2,}/))
