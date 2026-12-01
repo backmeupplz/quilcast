@@ -100,7 +100,10 @@ export function castTexts(s, tail = '') {
   // a copy in the text counts only where it's a link Quilcast draws as the post's card (unfurl.mjs tweet), ?s=20 and all
   const id = s.quote?.url?.match(/\/status\/(\d+)/)?.[1]
   const quote = id && new RegExp(`(?<![\\w=/])https?://(?:www\\.|mobile\\.)?(?:x|twitter)\\.com/\\w{1,15}/status(?:es)?/${id}(?!\\d)`, 'i').test(s.text || '') ? '' : s.quote?.url
-  const text = [s.text || '', quote, tail].filter(Boolean).join('\n\n')
+  // an X article's post is only the article's link, which unfurls as X's generic page; the post's own link shows the
+  // article's card (unfurl.mjs tweet)
+  const body = s.article ? [String(s.text || '').replace(/\s*https:\/\/x\.com\/i\/article\/\d+/g, '').trim(), s.url].filter(Boolean).join('\n\n') : s.text || ''
+  const text = [body, quote, !body.includes(tail) && tail].filter(Boolean).join('\n\n')
   if (bytes(text) <= ROOM) return [text]
   const out = []
   for (const para of text.split(/\n{2,}/))

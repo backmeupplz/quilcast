@@ -82,6 +82,14 @@ test("a cast's text: the quote's link; a long post as one cast; a longer one as 
   assert.ok(wide.every((t) => Buffer.byteLength(t) <= 10000) && wide.join('').replace(/\s/g, '') === 'ж'.repeat(4000) + 'y'.repeat(15000))
 })
 
+test("an X article's post casts its own link, which shows the article's card, in place of the article's", () => {
+  const article = { id: '5', title: 'T' }
+  const p = post(1, { text: 'https://x.com/i/article/5', article })
+  assert.deepEqual(castTexts(p), [p.url])
+  assert.deepEqual(castTexts(p, p.url), [p.url])
+  assert.deepEqual(castTexts(post(1, { text: 'new piece https://x.com/i/article/5', article, url: 'https://x.com/me/status/9' })), ['new piece\n\nhttps://x.com/me/status/9'])
+})
+
 test("a quoted post's link isn't added again when the post's text has it already", () => {
   const quote = { url: 'https://x.com/a/status/123' }
   assert.deepEqual(castTexts(post(1, { text: 'see https://x.com/a/status/123?s=20 here', quote })), ['see https://x.com/a/status/123?s=20 here'])
