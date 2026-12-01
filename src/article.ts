@@ -111,6 +111,13 @@ const FARCASTER_EPOCH = Date.UTC(2021, 0, 1)
 export const partNow = (x: Part | null | undefined): Part | null | undefined =>
   isArticle(x) ? x : !isArticlePart(x) ? null : x.format === ARTICLE ? x : undefined
 
+/** The first cast's hash when `c` (a /v2 cast) says by itself that it's a later part of an article (partNow), so
+ *  likes and recasts of it count for the article (#1204); undefined otherwise. */
+export function articleRootOf(c: unknown) {
+  const p = partNow(fromV2(c))
+  return isArticlePart(p) ? p.chain.root.hash : undefined
+}
+
 /** `m` (a /v1 message) as an article's first cast or a later part, or null. A part says it's in article Markdown;
  *  one that doesn't (the FIP only says it SHOULD) is one when its first cast is an article, which `get` asks for. */
 export const classify = (get: (path: string) => Promise<any>, m: any) => classifyPart(get, fromNode(m))

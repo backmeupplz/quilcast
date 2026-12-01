@@ -57,6 +57,40 @@ const run = async (fid, now = NOW) => {
 }
 const titles = (sent) => sent.map(([, m]) => m.title)
 
+test('likes of an article and of its later parts are one push, for the article (#1204)', async () => {
+  _db({ fids: { 7: fresh([sub('https://push.example/a')]) } })
+  const root = { hash: 'a1'.repeat(20), text: 'My article\n\nIt starts here', author: { fid: 7 }, timestamp: at(30), format_version: 1, chain: { index: 0, count: 3 } }
+  const part = (hash, index) => ({ hash, text: 'more words', author: { fid: 7 }, timestamp: at(30), format_version: 1, chain: { root: { fid: 7, hash: root.hash }, index, count: 3 } })
+  const p2 = part('a2'.repeat(20), 1), p3 = part('a3'.repeat(20), 2)
+  casts[root.hash] = root
+  // someone likes the article and part 2, someone else only part 3
+  notes[7] = [like(61, 1, p2), like(61, 1.2, root), like(62, 2, p3)]
+  assert.deepEqual((await run(7)).map(([, m]) => [m.title, m.body, m.url, m.tag]), [
+    ['User 61 and 1 other liked your cast', 'My article It starts here', `/c/${root.hash}`, `7:likes:${root.hash}`],
+  ])
+  // a part liked by someone already counted isn't news; the root the node can't give leaves the part's own words
+  notes[7] = [...notes[7], like(61, 0.5, p3)]
+  assert.deepEqual(await run(7), [])
+  delete casts[root.hash]
+  notes[7] = [...notes[7], like(63, 0.4, p3)]
+  assert.deepEqual((await run(7)).map(([, m]) => [m.title, m.body, m.url, m.tag]), [['User 63 and 2 others liked your cast', 'more words', `/c/${p3.hash}`, `7:likes:${root.hash}`]])
+})
+
+test('a like of an article and a later one of its part are pushed once, however far apart (#1204)', async () => {
+  _db({ fids: { 7: fresh([sub('https://push.example/a')], NOW - 60e3) } })
+  const root = { hash: 'b1'.repeat(20), text: 'Another article', author: { fid: 7 }, format_version: 1, chain: { index: 0, count: 2 } }
+  const p2 = { hash: 'b2'.repeat(20), text: 'part two', author: { fid: 7 }, timestamp: at(30), format_version: 1, chain: { root: { fid: 7, hash: root.hash }, index: 1, count: 2 } }
+  casts[root.hash] = root
+  // looked at every minute: the article liked now, its part two minutes later, both kept on the node's list
+  const pushed = []
+  for (let min = 0; min <= 20; min++) {
+    const later = NOW + min * 60e3
+    notes[7] = [...(min >= 2 ? [{ ...like(64, 0, p2), timestamp: new Date(NOW + 2 * 60e3 - 1).toISOString() }] : []), { ...like(64, 0, root), timestamp: new Date(NOW - 1).toISOString() }]
+    pushed.push(...titles(await run(7, later)).map((x) => `${min}: ${x}`))
+  }
+  assert.deepEqual(pushed, ['0: User 64 liked your cast'])
+})
+
 test('what came after the sign-up is pushed once, grouped; what came before is not', async () => {
   _db({ fids: { 7: fresh([sub('https://push.example/a')], NOW - 2 * 60e3) } })
   // before the sign-up two minutes ago, and after it: a burst of likes on one cast, a reply, two follows

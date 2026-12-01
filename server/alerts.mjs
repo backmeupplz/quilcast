@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { castText, isTrain, mutedText, PLURALS, proxied, quotesOf, wordsRe } from '../src/shared.ts'
+import { articleRootOf } from '../src/article.ts'
 import removed from '../src/removed.json' with { type: 'json' }
 import { keySigned } from './looks.mjs'
 import { readMutes } from './mutes.mjs'
@@ -263,7 +264,10 @@ export async function pushTo(fid, make, send = (sub, data) => push(dir, sub, dat
 
 // --- watching ---
 
-const idOf = (n) => `${n.type}:${n.cast?.hash || ''}:${n.user.fid}`
+// a like or recast of a later part of an article is one of the article (#1204), so someone who liked the article and
+// a part of it is one person who liked it, pushed once
+const castOf = (n) => ((n.type === 'likes' || n.type === 'recasts') && articleRootOf(n.cast)) || n.cast?.hash || ''
+const idOf = (n) => `${n.type}:${castOf(n)}:${n.user.fid}`
 const ofCast = (n) => n.type === 'reply' || n.type === 'mention' || n.type === 'quote'
 const timeOf = (n) => Date.parse(n.timestamp) || 0
 
@@ -330,7 +334,7 @@ const gets = (sub, n, scores) => sub.kinds.includes(kindOf(n.type)) && timeOf(n)
 export function group(notes) {
   const out = new Map()
   for (const n of notes) {
-    const k = n.type === 'likes' || n.type === 'recasts' ? `${n.type}:${n.cast?.hash}` : n.type === 'follows' ? 'follows' : idOf(n)
+    const k = n.type === 'likes' || n.type === 'recasts' ? `${n.type}:${castOf(n)}` : n.type === 'follows' ? 'follows' : idOf(n)
     const g = out.get(k)
     if (g) !g.users.some((u) => u.fid === n.user.fid) && g.users.push(n.user)
     else out.set(k, { key: k, type: n.type, cast: n.cast, users: [n.user] })
@@ -439,13 +443,18 @@ export async function check(fid, { node, spamUrl, send = (sub, data) => push(dir
   const sent = kept.filter((n) => a.subs.some((s) => gets(s, n, scores)))
   const before = Object.keys(a.seen).length
   a.since = Math.max(a.since || 0, now - WINDOW)
-  for (const n of sent) a.seen[idOf(n)] = timeOf(n)
+  for (const n of sent) a.seen[idOf(n)] = Math.max(a.seen[idOf(n)] || 0, timeOf(n))
+  // a seen id lasts as long as its newest note: a like of an article and a later one of its part share one (#1204)
+  for (const n of notes) Object.hasOwn(a.seen, idOf(n)) && (a.seen[idOf(n)] = Math.max(a.seen[idOf(n)], timeOf(n)))
   for (const [id, at] of Object.entries(a.seen)) at <= a.since && delete a.seen[id]
   if (sent.length || Object.keys(a.seen).length !== before) persist()
   if (!sent.length) return
   // the browsers as they are now: one signed out (or the account deleted) while the node answered gets nothing
   const live = sync(fid)
   if (!live) return
+  // the article for a like or recast of a later part: its words in the push, its page on a tap (else the part's)
+  const roots = await castsOf(node, sent.map(castOf).filter((h, i) => h && h !== sent[i].cast?.hash))
+  for (const n of sent) n.cast = roots.get(castOf(n)) || n.cast
   await Promise.all([...live.subs].map(async (sub) => {
     const name = (shared.get(sub.endpoint) || 0) > 1 ? await usernameOf(node, fid) : undefined
     for (const m of pushesFor(sub, fid, sent, scores, name, now)) {

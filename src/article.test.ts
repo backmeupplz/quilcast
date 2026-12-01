@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 // fc.ts expects a browser here and there; this is just enough of one
 ;(globalThis as any).addEventListener = () => {}
-import { articleBody, assemble, cardOpening, classify, classifyPart, plainOpening, coverOf, fromNode, fromV2, headOf, isArticle, isArticlePart, loadArticle, maybeArticle, partNow, partText, segments, splitArticle, type Part } from './article.ts'
+import { articleBody, articleRootOf, assemble, cardOpening, classify, classifyPart, plainOpening, coverOf, fromNode, fromV2, headOf, isArticle, isArticlePart, loadArticle, maybeArticle, partNow, partText, segments, splitArticle, type Part } from './article.ts'
 import { castBody, hex, mentions } from './fc.ts'
 import { articleHtml } from './shared.ts'
 
@@ -93,6 +93,17 @@ test("a /v2 cast with its format fields reads like the /v1 one, and one without 
   assert.equal(fromV2(v2('07'.repeat(20))), undefined)
   assert.equal(fromV2(v2('08'.repeat(20), { format_version: 1, timestamp: undefined })), undefined)
   assert.equal(fromV2(v2('09', { format_version: 1 })), undefined)
+})
+
+test('likes of a later part count for the article it says it is in (#1204)', () => {
+  const part = (o: object) => v2('db'.repeat(20), { format_version: 1, chain: { root: { fid: 1, hash: 'd5'.repeat(20) }, index: 1, count: 2 }, ...o })
+  assert.equal(articleRootOf(part({})), 'd5'.repeat(20))
+  // the article itself, a plain cast, a part not in article Markdown (unknown by itself), someone else's root, nothing
+  assert.equal(articleRootOf(V2_ROOT), undefined)
+  assert.equal(articleRootOf(v2('04'.repeat(20), { format_version: 0 })), undefined)
+  assert.equal(articleRootOf(part({ format_version: 0 })), undefined)
+  assert.equal(articleRootOf(part({ author: { fid: 2 } })), undefined)
+  assert.equal(articleRootOf(null), undefined)
 })
 
 test("a /v2 part not in article Markdown asks its first cast through /v2, and through /v1 only when the node can't say", async () => {

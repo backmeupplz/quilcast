@@ -2,7 +2,8 @@ import { render, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { crashed, started } from './crash.ts'
 import { confirmSignOut, warning, type Waiting } from './signout.ts'
-import { account, accounts, amFollowing, isMe, askUser, byName, findUsers, follow, followsMe, forget, forgetFollows, get, getJson, urlOf, getUser, once, go, hydrateParents, idOf, isFollowing, loadMine, loadUsers, myUser, posting, read, removeAccount, save, saveSettings, setAccount, setAside, settings, switchAccount, updateAccount, users, USER_DATA, type Account, type Cast, type User } from './api.ts'
+import { isArticlePart } from './article.ts'
+import { account, accounts, amFollowing, articleNow, articleOf, isMe, askUser, byName, findUsers, follow, followsMe, forget, forgetFollows, get, getJson, urlOf, getUser, once, go, hydrateParents, idOf, isFollowing, loadMine, loadUsers, myUser, posting, read, removeAccount, save, saveSettings, setAccount, setAside, settings, switchAccount, updateAccount, users, USER_DATA, type Account, type Cast, type User } from './api.ts'
 import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
@@ -441,6 +442,12 @@ async function threads(casts: Cast[], shown: Set<string>, viewer = account?.fid,
   const units = await Promise.all(casts.map(async (c): Promise<Cast | null> => {
     // a recast shows on its own, whoever the cast replies to
     if (!c.parent_hash || c.recaster) return c
+    // a later part of an article shows as the article, which its card has whole; under it as a reply, the part got
+    // likes of its own from people liking the article (#1204)
+    // (only a root by the part's own author: the hash it names could be anyone's cast; else it shows as a reply)
+    const part = await articleOf(c)
+    const first = isArticlePart(part) ? await ask(() => fetchCast(part.chain.root.hash)) : null
+    if (first?.author.fid === c.author.fid) return first
     const parent = await ask(() => fetchCast(c.parent_hash!))
     if (!parent) return null
     const to = parent.author.fid
@@ -911,6 +918,11 @@ function Notifications() {
             hydrateParents(items.flatMap((n) => (n.cast ? [n.cast] : []))),
             // the people who liked, recast or followed: a like's cast is our own, so hydrateParents scores only us
             checkAccounts(items.flatMap((n) => (ACT(n.type) ? [n.user.fid] : []))),
+            // a like or recast of a later part of an article is one of the article (#1204): the row shows and opens it,
+            // and someone who liked the article and a part is one person in one row (group)
+            ...items.map((n) => ACT(n.type) && n.cast && articleOf(n.cast).then(async (p) => {
+              if (isArticlePart(p)) n.cast = (await fetchCast(p.chain.root.hash)) || n.cast
+            })),
             // the cast a reply answers, previewed in it (NoteRow), unless it's one this reader hides
             ...shown.map((c) => c.parent_hash && ask(() => fetchCast(c.parent_hash!)).then((p) => void (p && !hides(p) && (c.up = [p])))),
             // the casts they quote, which muted words look at too (hides); fetchCast never rejects
@@ -1103,7 +1115,8 @@ function Thread({ hash }: { hash: string }) {
             {account?.done && <Avatar u={myUser()!} size={32} link={false} />}
             <span>{t('Post your reply')}</span>
           </button>
-          {(c.direct_replies || []).filter((r) => !hides(r) && !parts.includes(r.hash)).map((r) => {
+          {/* an article's parts are in it, not replies to it: those that say so right away, the rest once it's read */}
+          {(c.direct_replies || []).filter((r) => !hides(r) && !parts.includes(r.hash) && articleNow(r)?.chain?.root?.hash !== c.hash).map((r) => {
             const kids = (r.direct_replies || []).filter((k) => !hides(k))
             return (
               <div class="reply-group" key={r.hash}>
