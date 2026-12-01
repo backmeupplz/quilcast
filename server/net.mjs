@@ -39,7 +39,11 @@ export function ipGroup(ip) {
   return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64'
 }
 
-export const UA = 'Mozilla/5.0 (compatible; QuilcastBot/1.0; +https://quilcast.com) facebookexternalhit/1.1'
+const BOT = 'Mozilla/5.0 (compatible; QuilcastBot/1.0; +https://quilcast.com)'
+// link previews: sites give facebookexternalhit their Open Graph tags. Pictures go as BOT, since imgur answers
+// facebookexternalhit with a redirect to an HTML page for some GIFs (#1193).
+export const UA = `${BOT} facebookexternalhit/1.1`
+export const PIC_HEADERS = { 'user-agent': BOT }
 
 /** True for loopback, private, link-local, CGNAT/Tailscale, multicast, reserved and the IPv6 forms of them. */
 export function blocked(ip) {
@@ -145,6 +149,9 @@ export function sendOn(out, head, rest, { max, ms }) {
   out.write(head)
   pipeline(rest, out, () => clearTimeout(timer))
 }
+
+/** /api/img's fetch (server/index.mjs fetchPic): kept, 8 MB and 8 s at most, as a picture fetch. */
+export const picGet = (u) => safeGet(u, { max: 8e6, timeout: 8000, keep: true, headers: PIC_HEADERS })
 
 /** /api/img's picture (server/index.mjs fetchPic) from a kept safeGet: { type, body, rest, size } when it's a 200 and
  *  picInfo's, at most `pixels` and not declared over `big`; null when it isn't. One cut short by its deadline before its

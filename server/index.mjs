@@ -11,7 +11,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, isImg, isVid, n, sized, stickerPack, urlsOf } from '../src/shared.ts'
 import { classify, classifyPart, coverOf, fromV2, headOf, isArticle, maybeArticle, partNow, plainOpening } from '../src/article.ts'
-import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, keep, lru, parseJson, proxiedPic, readJson, readJsonFile, readText, safeGet, sendOn } from './net.mjs'
+import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, keep, lru, parseJson, PIC_HEADERS, picGet, proxiedPic, readJson, readJsonFile, readText, safeGet, sendOn } from './net.mjs'
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
@@ -167,7 +167,7 @@ const picFetches = gate(24, 300)
 // held whole, never kept, at most 64 MB within 60 s. The 8 s still holds for the headers and the picture's own header.
 const BIG_PIC = 64e6
 async function fetchPic(u) {
-  return proxiedPic(await picFetches(() => safeGet(u, { max: 8e6, timeout: 8000, keep: true })), { big: BIG_PIC, pixels: 50e6 })
+  return proxiedPic(await picFetches(() => picGet(u)), { big: BIG_PIC, pixels: 50e6 })
 }
 const pic = (u) => pics.get(u, () => fetchPic(u))
 const gifCache = new Map()
@@ -179,7 +179,7 @@ const gifCache = new Map()
 /** An image from a user-supplied URL as a data URI with its size, or null; anything resvg would struggle to decode is skipped. */
 async function imageData(url, max = 4e6) {
   try {
-    const r = await safeGet(url, { max, timeout: 5000 })
+    const r = await safeGet(url, { max, timeout: 5000, headers: PIC_HEADERS })
     if (r.status !== 200 || r.truncated) return null
     const info = imageInfo(r.body)
     if (!info || info.w * info.h > 16e6 || info.w > 8192 || info.h > 8192) return null
@@ -192,7 +192,7 @@ const dataUri = (url) => imageData(url).then((i) => i?.uri ?? null)
 // An image's pixel size from its first 64 KB (the formats imageInfo reads keep it in the header), or null
 const shapes = new Map()
 async function shapeOf(url) {
-  const r = await safeGet(url, { max: 65536, timeout: 4000 })
+  const r = await safeGet(url, { max: 65536, timeout: 4000, headers: PIC_HEADERS })
   const info = r.status === 200 && imageInfo(r.body)
   return info ? [info.w, info.h] : null
 }

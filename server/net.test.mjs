@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import https from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { PassThrough } from 'node:stream'
-import { blocked, clientIp, fresh, imageInfo, ipGroup, lru, picInfo, proxiedPic, readBody, safeGet, sendOn, writeAtomic } from './net.mjs'
+import { blocked, clientIp, fresh, imageInfo, ipGroup, lru, picGet, picInfo, proxiedPic, readBody, safeGet, sendOn, writeAtomic } from './net.mjs'
 import { inlineOf, scan } from './unfurl.mjs'
 import { looksLike } from './upload.mjs'
 
@@ -21,6 +22,23 @@ test('safeGet refuses local targets however they are spelled', async () => {
   for (const u of [`http://127.0.0.1:${port}/`, 'http://localhost/', 'http://[::1]/', 'http://2130706433/', 'http://0x7f.1/', 'http://127.1/', 'ftp://example.com/', 'http://user:pw@example.com/', 'http://example.com:8080/', 'file:///etc/passwd'])
     await assert.rejects(safeGet(u), undefined, u)
   srv.close()
+})
+
+test("/api/img fetches pictures without facebookexternalhit (imgur answers it with HTML for some GIFs), link previews keep it", async () => {
+  const agents = []
+  const req = mock.method(https, 'request', (u, o) => {
+    agents.push(o.headers['user-agent'])
+    throw new Error('stop')
+  })
+  try {
+    await assert.rejects(picGet('https://i.imgur.com/R91K2uv.gif'))
+    await assert.rejects(safeGet('https://example.com/'))
+  } finally {
+    req.mock.restore()
+  }
+  assert.match(agents[0], /QuilcastBot/)
+  assert.doesNotMatch(agents[0], /facebookexternalhit/)
+  assert.match(agents[1], /facebookexternalhit/)
 })
 
 test('image headers give type and size', () => {

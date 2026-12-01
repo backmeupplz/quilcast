@@ -11,7 +11,7 @@ import { ed25519 } from '@noble/curves/ed25519.js'
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanDesign, cleanLook, lookImages } from '../src/shared.ts'
-import { fail, fetchJson, fresh, gate, imageInfo, keep, parseJson, readJsonFile, readText, safeGet, writeAtomic } from './net.mjs'
+import { fail, fetchJson, fresh, gate, imageInfo, keep, parseJson, PIC_HEADERS, readJsonFile, readText, safeGet, writeAtomic } from './net.mjs'
 import { seen } from './stats.mjs'
 import { keepHashed } from './themes.mjs'
 
@@ -80,7 +80,7 @@ const probes = gate(4)
 const checked = new Map()
 const checkImage = (url, max) => {
   const k = `${max}:${url}`
-  return checked.get(k) || keep(checked, 2000, k, probes(() => safeGet(url, { max: max + 1, timeout: 15e3, headers: { accept: 'image/webp,image/*' } })).then((r) => {
+  return checked.get(k) || keep(checked, 2000, k, probes(() => safeGet(url, { max: max + 1, timeout: 15e3, headers: { ...PIC_HEADERS, accept: 'image/webp,image/*' } })).then((r) => {
     const info = r.status === 200 && !r.truncated && imageInfo(r.body)
     // the pixel budget keeps tiny files that unpack into huge images (decompression bombs) out
     if (!info || info.w * info.h > 25e6) throw fail(400, `${r.truncated ? 'An image is too big' : "An image couldn't be loaded"} (${max / 1e6} MB at most).`)
