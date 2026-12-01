@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "Makalen hâlâ yükleniyor ya da yayımlanıyor. Birazdan tekrar dene.",
   "Replace": "Değiştir",
   "Wait for the upload to finish.": "Yüklemenin bitmesini bekle.",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Bir cast en fazla {n} özel emoji gösterir, bu yüzden sonrakiler metin olarak görünür."
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Bir cast en fazla {n} özel emoji gösterir, bu yüzden sonrakiler metin olarak görünür.",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "Gizli pencere veya kapanırken site verilerini silecek şekilde ayarlanmış bir tarayıcı, her seferinde oturumunu kapatır. Oturumun açık kalması için tarayıcının gizlilik ayarlarında {host} sitesinin verilerini saklamasına izin ver."
 }

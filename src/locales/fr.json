@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "Ton article est encore en cours d’envoi ou de publication. Réessaie dans un instant.",
   "Replace": "Remplacer",
   "Wait for the upload to finish.": "Attends la fin de l’envoi.",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Un cast affiche au plus {n} emojis personnalisés, les suivants apparaîtront donc en texte."
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "Un cast affiche au plus {n} emojis personnalisés, les suivants apparaîtront donc en texte.",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "Une fenêtre privée, ou un navigateur réglé pour supprimer les données des sites à sa fermeture, vous déconnecte à chaque fois. Pour rester connecté, autorisez {host} à garder ses données dans les paramètres de confidentialité de votre navigateur."
 }

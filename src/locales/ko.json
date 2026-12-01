@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "아티클을 아직 업로드하거나 게시하는 중입니다. 잠시 후 다시 시도하세요.",
   "Replace": "바꾸기",
   "Wait for the upload to finish.": "업로드가 끝날 때까지 기다려 주세요.",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "캐스트에는 사용자 지정 이모지가 최대 {n}개까지 표시되며, 그 뒤의 이모지는 텍스트로 표시됩니다."
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "캐스트에는 사용자 지정 이모지가 최대 {n}개까지 표시되며, 그 뒤의 이모지는 텍스트로 표시됩니다.",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "비공개 창이나 닫을 때 사이트 데이터를 삭제하도록 설정된 브라우저에서는 매번 로그아웃됩니다. 로그인 상태를 유지하려면 브라우저의 개인정보 설정에서 {host} 사이트가 데이터를 보관하도록 허용하세요."
 }

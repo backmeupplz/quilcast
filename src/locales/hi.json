@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "आपका लेख अभी अपलोड या प्रकाशित हो रहा है। थोड़ी देर में फिर कोशिश करें।",
   "Replace": "बदलें",
   "Wait for the upload to finish.": "अपलोड पूरा होने तक रुकें।",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "एक कास्ट में ज़्यादा से ज़्यादा {n} कस्टम इमोजी दिखते हैं, इसलिए उसके बाद वाले टेक्स्ट के रूप में दिखेंगे।"
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "एक कास्ट में ज़्यादा से ज़्यादा {n} कस्टम इमोजी दिखते हैं, इसलिए उसके बाद वाले टेक्स्ट के रूप में दिखेंगे।",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "प्राइवेट विंडो, या बंद होने पर साइट डेटा मिटाने के लिए सेट किया गया ब्राउज़र, आपको हर बार साइन आउट कर देता है। साइन इन रहने के लिए, अपने ब्राउज़र की प्राइवेसी सेटिंग्स में {host} को उसका डेटा रखने दें।"
 }

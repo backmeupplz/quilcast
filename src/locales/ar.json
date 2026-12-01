@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "مقالك لا يزال قيد الرفع أو النشر. حاول مرة أخرى بعد لحظة.",
   "Replace": "استبدال",
   "Wait for the upload to finish.": "انتظر حتى ينتهي الرفع.",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "يعرض البث {n} رمزًا تعبيريًا مخصصًا على الأكثر، لذا ستظهر الرموز التي تليها كنص."
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "يعرض البث {n} رمزًا تعبيريًا مخصصًا على الأكثر، لذا ستظهر الرموز التي تليها كنص.",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "النافذة الخاصة، أو المتصفح المضبوط على حذف بيانات المواقع عند إغلاقه، يسجّل خروجك في كل مرة. لتبقى مسجّلًا، اسمح لـ {host} بالاحتفاظ ببياناته في إعدادات الخصوصية في متصفحك."
 }

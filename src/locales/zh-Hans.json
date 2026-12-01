@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "你的文章仍在上传或发布中。请稍后再试。",
   "Replace": "替换",
   "Wait for the upload to finish.": "请等待上传完成。",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "一条 cast 最多显示 {n} 个自定义表情，之后的会显示为文字。"
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "一条 cast 最多显示 {n} 个自定义表情，之后的会显示为文字。",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "在无痕窗口中，或在设置为关闭时删除网站数据的浏览器中，你每次都会被退出登录。要保持登录，请在浏览器的隐私设置中允许 {host} 保留其数据。"
 }

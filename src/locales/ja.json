@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "記事はまだアップロード中か公開中です。少し待ってからもう一度お試しください。",
   "Replace": "置き換える",
   "Wait for the upload to finish.": "アップロードが終わるまでお待ちください。",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "1つのキャストに表示されるカスタム絵文字は最大{n}個までです。それ以降はテキストとして表示されます。"
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "1つのキャストに表示されるカスタム絵文字は最大{n}個までです。それ以降はテキストとして表示されます。",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "プライベートウィンドウや、閉じるときにサイトデータを削除する設定のブラウザでは、毎回サインアウトされます。サインインしたままにするには、ブラウザのプライバシー設定で {host} のデータを保持するよう許可してください。"
 }

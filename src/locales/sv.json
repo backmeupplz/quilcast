@@ -1460,5 +1460,6 @@
   "Your article is still uploading or publishing. Try again in a moment.": "Din artikel laddas fortfarande upp eller publiceras. Försök igen om en stund.",
   "Replace": "Ersätt",
   "Wait for the upload to finish.": "Vänta tills uppladdningen är klar.",
-  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "En cast visar högst {n} egna emojier, så de som kommer efter det visas som text."
+  "A cast shows at most {n} custom emoji, so the ones after that will show as text.": "En cast visar högst {n} egna emojier, så de som kommer efter det visas som text.",
+  "A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.": "Ett privat fönster, eller en webbläsare som raderar webbplatsdata när den stängs, loggar ut dig varje gång. För att förbli inloggad, låt {host} behålla sina data i webbläsarens sekretessinställningar."
 }

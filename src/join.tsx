@@ -23,12 +23,18 @@ const finish = async (a: Account, still = () => true) => {
   const saved = accounts.find((x) => idOf(x) === idOf(a)) || a
   const before = accounts.some((x) => x.done && idOf(x) !== idOf(a))
   setAccount({ ...saved, username: a.username || u?.username, done: true })
+  // a signed-in browser asks not to have its storage evicted (Firefox asks the person once); it doesn't stop a browser
+  // that clears site data on close, which KeepData tells about
+  navigator.storage?.persist?.().catch(() => {})
   // this browser's first sign-in, from a campaign's link: the campaign's count goes up by one
   const campaign = firstSignIn(before)
   if (campaign) sendSignup(campaign, saved).catch(() => {})
   go('/')
   return true
 }
+
+// a browser that clears site data when it closes signs the account out each time, and nothing is left to notice it by
+const KeepData = () => (inHost() || navigator.userAgent.includes('QuilcastApp/') ? null : <p class="hint">{t("A private window, or a browser set to delete site data when it closes, signs you out each time. To stay signed in, let {host} keep its data in your browser's privacy settings.", { host: location.host })}</p>)
 
 const Steps = ({ steps, at }: { steps: string[]; at: number }) => (
   <ol class="steps">{steps.map((s, i) => <li class={i < at ? 'done' : i === at ? 'now' : ''}>{s}</li>)}</ol>
@@ -198,6 +204,7 @@ function WalletIn({ host }: { host: User | null }) {
       )}
       <Progress {...f} steps={WALLET_IN()} />
       <button class="btn wide" disabled={f.busy} onClick={connect}>{f.busy ? t('Check your wallet…') : t('Connect wallet')}</button>
+      <KeepData />
     </div>
   )
 }
@@ -223,6 +230,7 @@ function SignIn() {
       <textarea rows={4} value={phrase} disabled={f.busy} onInput={(e) => setPhrase(e.currentTarget.value)} placeholder={t('apple banana cherry …')} autocapitalize="none" autocomplete="off" spellcheck={false} data-gramm="false" data-lt-active="false" />
       <Progress {...f} steps={SIGN_IN()} />
       <button class="btn wide" disabled={f.busy || !phrase.trim()} onClick={signIn}>{f.busy ? t('Signing in…') : t('Sign in')}</button>
+      <KeepData />
     </div>
   )
 }
