@@ -227,6 +227,19 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  test('signed out, a pointer move that stays put doesn\'t start the app, and one that goes somewhere does (#1229)', async () => {
+    // PageSpeed Insights' browser sends a single move at 0,0 that no one made
+    const { page, errors, close } = await open({})
+    await page.waitForFunction(() => document.readyState !== 'loading' && document.querySelector('.ssr-home'), null, { timeout: 30e3 })
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(500)
+    assert.equal(await page.locator('script[src*="/assets/"]').count(), 0)
+    await page.mouse.move(200, 200, { steps: 2 })
+    await drawn(page)
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
   test('signed out, a tap on a cast before the app is up opens that cast once the app has drawn the page', async () => {
     const { page, errors, close } = await open({}, { phone: true })
     const card = page.locator('#app .ssr-home article.cast').first()
