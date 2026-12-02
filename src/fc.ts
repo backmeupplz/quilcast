@@ -172,8 +172,13 @@ export const keyCustody = (priv: Uint8Array): Custody => ({
   message: async (m) => sign65(keccak_256(concat(utf8(`\x19Ethereum Signed Message:\n${m.length}`), m)), priv),
 })
 
-const KEY_ADD_DOMAIN = { name: 'Farcaster KeyAdd', version: '1', chainId: 1 }
 const n = (name: string, type: string) => ({ name, type })
+/** What Hypersnap's gasless key add signs (guard.ts keyRequest lets a mini app ask for exactly the KeyAdd, nothing more). */
+export const KEY_ADD_DOMAIN = { name: 'Farcaster KeyAdd', version: '1', chainId: 1 }
+export const KEY_ADD_TYPES: Record<string, Member[]> = {
+  SignedKeyRequest: [n('requestFid', 'uint256'), n('key', 'bytes'), n('deadline', 'uint256')],
+  KeyAdd: [n('fid', 'uint256'), n('key', 'bytes'), n('keyType', 'uint32'), n('scopes', 'uint32[]'), n('ttl', 'uint32'), n('nonce', 'uint32'), n('deadline', 'uint256')],
+}
 
 export type KeyAuth = { nonce: number; deadline: number; ttl: number; scopes: number[]; metadata: Uint8Array; custodySig: Uint8Array }
 /** KEY_ADD that registers `signer` for `fid` without an on-chain tx (Hypersnap gasless signers). */
@@ -184,19 +189,19 @@ export const keyAddMsg = (fid: number, signer: Ed, a: KeyAuth) =>
   envelope(MT.KEY_ADD, fid, pb([1, signer.pub], [2, 1], [3, a.custodySig], [4, a.deadline], [5, a.nonce], [6, a.metadata], [7, 1], [9, a.scopes], [10, a.ttl]), signer)
 /** The custody's say-so for adding `key` to `fid` with `scopes`, which a KEY_ADD carries. */
 export async function keyAddAuth(fid: number, custody: Custody, key: Uint8Array, nonce: number, scopes = SCOPES): Promise<KeyAuth> {
-  // Hypersnap checks the deadline against the message timestamp, so it counts from the same epoch
+  // Hypersnap checks the key request's deadline against the message timestamp (not the KeyAdd's), so it counts from the same epoch
   const deadline = fcNow() + 3600
   const ttl = 90 * 86400
   const skr = await custody.typed({
     domain: KEY_ADD_DOMAIN, primaryType: 'SignedKeyRequest',
-    types: { SignedKeyRequest: [n('requestFid', 'uint256'), n('key', 'bytes'), n('deadline', 'uint256')] },
+    types: { SignedKeyRequest: KEY_ADD_TYPES.SignedKeyRequest },
     message: { requestFid: fid, key: '0x' + hex(key), deadline },
   })
   // abi.encode((uint256 requestFid, address requestSigner, bytes signature, uint256 deadline))
   const metadata = concat(word(32), word(fid), word(BigInt(custody.address)), word(128), word(deadline), word(65), skr, new Uint8Array(31))
   const custodySig = await custody.typed({
     domain: KEY_ADD_DOMAIN, primaryType: 'KeyAdd',
-    types: { KeyAdd: [n('fid', 'uint256'), n('key', 'bytes'), n('keyType', 'uint32'), n('scopes', 'uint32[]'), n('ttl', 'uint32'), n('nonce', 'uint32'), n('deadline', 'uint256')] },
+    types: { KeyAdd: KEY_ADD_TYPES.KeyAdd },
     message: { fid, key: '0x' + hex(key), keyType: 1, scopes, ttl, nonce, deadline },
   })
   return { nonce, deadline, ttl, scopes, metadata, custodySig }

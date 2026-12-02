@@ -12,6 +12,9 @@ test('wallet requests that are fine get through', () => {
   checkWallet('app.example', me, 'personal_sign', [hexed('hello'), me])
   checkWallet('app.example', me, 'personal_sign', [hexed('app.example wants you to sign in with your Ethereum account:\n…'), me])
   checkWallet('app.example', me, 'eth_signTypedData_v4', [me, JSON.stringify({ domain: { name: 'USD Coin', verifyingContract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' } })])
+  // a version as a number, or a name left null, is how some apps send theirs
+  checkWallet('app.example', me, 'eth_signTypedData_v4', [me, { domain: { name: 'Mail', version: 1, chainId: 1 } }])
+  checkWallet('app.example', me, 'eth_signTypedData_v4', [me, { domain: { name: null, chainId: 1 } }])
   checkWallet('app.example', me, 'eth_sendTransaction', [{ from: me.toUpperCase().replace('0X', '0x'), to: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' }])
   checkWallet('app.example', me, 'wallet_sendCalls', [{ calls: [{ to: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' }] }])
 })
@@ -74,4 +77,78 @@ test('token calls and typed data that hand tokens over are spelled out', async (
   assert.deepEqual(typedRisk({ primaryType: 'PermitSingle', domain: { name: 'Permit2' }, message: { spender } }), { kind: 'permit', spender })
   assert.deepEqual(typedRisk({ primaryType: 'OrderComponents', domain: { name: 'Seaport' } }), { kind: 'listing' })
   assert.equal(typedRisk({ primaryType: 'Mail', domain: { name: 'Ether Mail' } }), undefined)
+})
+
+// #1237: an app may ask for the custody's KeyAdd signature of Hypersnap's gasless key add (that's how other clients
+// write), only for the signed-in account, and signed as Quilcast rebuilds it. The key request is the app's own to sign.
+test('a Hypersnap key add for the signed-in account gets through, rebuilt to the very same hash', async () => {
+  const { keyAddAuth, hashTyped } = await import('./fc.ts')
+  const { hashTypedData } = await import('viem')
+  const asked: any[] = []
+  await keyAddAuth(42, { address: me, typed: async (t) => (asked.push(t), new Uint8Array(65)), message: async () => new Uint8Array(65) }, new Uint8Array(32).fill(7), 3)
+  const [skr, add] = asked
+  const acct = { fid: 42, custody: checksum(me) }
+  // as an app's viem sends it: EIP712Domain in the types (and a shared constant's SignedKeyRequest), numbers as strings
+  const sent = { ...add, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }], ...skr.types, ...add.types }, message: JSON.parse(JSON.stringify(add.message, (_, v) => (typeof v === 'number' ? String(v) : v))) }
+  const got: any = checkWallet('app.example', me, 'eth_signTypedData_v4', [me, JSON.stringify(sent)], acct)
+  assert.equal(got.fid, 42)
+  assert.equal(got.key, '0x' + '07'.repeat(32))
+  assert.deepEqual(hashTyped(got.typed), hashTyped(add))
+  // and what a wallet gets (JSON, with EIP712Domain) hashes the same in viem
+  const { EIP712Domain: _, ...types } = JSON.parse(JSON.stringify(got.typed)).types
+  assert.equal(hashTypedData({ ...JSON.parse(JSON.stringify(got.typed)), types }), '0x' + Buffer.from(hashTyped(add)).toString('hex'))
+  // the key request for the person's own fid is refused, with no custody hint (connecting the custody wouldn't help)
+  for (const t of [skr, { ...skr, message: { ...skr.message, requestFid: '0x2a' } }, { ...skr, types: { ...skr.types, ...add.types } }]) {
+    assert.throws(() => checkWallet('app.example', me, 'eth_signTypedData_v4', [me, t], acct), (e: any) => e.code === 4100 && e.custody === undefined)
+  }
+  const k: any = checkWallet('app.example', me, 'eth_signTypedData_v4', [me, add], acct)
+  assert.deepEqual([k.scopes, k.ttl], [add.message.scopes, 90 * 86400])
+
+  const no = (t: any, a: any = acct) => assert.throws(() => checkWallet('app.example', me, 'eth_signTypedData_v4', [me, t], a), { code: 4100 })
+  const msg = (m: object) => ({ ...add, message: { ...add.message, ...m } })
+  no(add, { fid: 43, custody: me })
+  no(add, { fid: 42, custody: '0x0000000000000000000000000000000000000001' })
+  no(add, {})
+  no(msg({ keyType: 2 }))
+  no(msg({ key: '0x' + '07'.repeat(31) }))
+  no(msg({ scopes: undefined }))
+  no(msg({ scopes: [1, -1] }))
+  // what Hypersnap would refuse anyway: no scopes, too many, types it doesn't take, no ttl or over 90 days
+  no(msg({ scopes: [] }))
+  no(msg({ scopes: Array(17).fill(1) }))
+  no(msg({ scopes: [1, 16] }))
+  no(msg({ scopes: [9] }))
+  no(msg({ ttl: 0 }))
+  no(msg({ ttl: 90 * 86400 + 1 }))
+  // a key nonce far ahead would lock the account's later key adds and removals (Hypersnap takes them only rising)
+  const now = Math.floor(Date.now() / 1000)
+  no(msg({ nonce: 2 ** 32 - 1 }))
+  no(msg({ nonce: now + 3600 }))
+  const ahead: any = checkWallet('app.example', me, 'eth_signTypedData_v4', [me, msg({ nonce: now + 60 })], acct)
+  assert.deepEqual([ahead.nonce, ahead.typed.message.nonce], [now + 60, now + 60])
+  // the deadline is passed through as it is; Hypersnap only needs a non-zero u32 (and doesn't hold the add to it)
+  assert.equal(k.typed.message.deadline, add.message.deadline)
+  no(msg({ deadline: 0 }))
+  no(msg({ nonce: 0 }))
+  // a domain name as bytes reads as no Farcaster name, yet some signers hash it as the text: refused, as is any key struct
+  const bytes = [...new TextEncoder().encode('Farcaster KeyAdd')]
+  no({ ...skr, domain: { ...skr.domain, name: bytes } })
+  no({ ...add, domain: { ...add.domain, name: bytes } })
+  no({ ...skr, domain: { name: 'Other', version: '1', chainId: 1 } })
+  no({ ...add, primaryType: 'Mail', domain: { name: 'Other', version: '1', chainId: 1 } })
+  no(msg({ deadline: 2 ** 32 }))
+  assert.equal((checkWallet('app.example', me, 'eth_signTypedData_v4', [me, msg({ deadline: 2 ** 32 - 1 })], acct) as any).typed.message.deadline, 2 ** 32 - 1)
+  // a key add for the signed-in account from another wallet is flagged, so Quilcast tells the person; another account's isn't
+  assert.throws(() => checkWallet('app.example', me, 'eth_signTypedData_v4', [me, add], { fid: 42, custody: '0x0000000000000000000000000000000000000001' }), { code: 4100, custody: true })
+  assert.throws(() => checkWallet('app.example', me, 'eth_signTypedData_v4', [me, add], { fid: 43, custody: me }), { code: 4100, custody: false })
+  no(msg({ deadline: '115792089237316195423570985008687907853269984665640564039457584007913129639935' }))
+  no(msg({ fid: 42.5 }))
+  no({ ...add, primaryType: '__proto__' })
+  no({ ...add, domain: { ...add.domain, salt: '0x' + '00'.repeat(32) } })
+  no({ ...add, primaryType: 'KeyRemove', types: { KeyRemove: add.types.KeyAdd } })
+  no({ ...add, types: { KeyAdd: add.types.KeyAdd.slice(1) } })
+  no({ ...add, types: { ...add.types, Extra: [] } })
+  no({ ...add, domain: { ...add.domain, chainId: 10 } })
+  no({ ...add, domain: { ...add.domain, verifyingContract: '0x00000000fc56947c7e7183f8ca4b62398caadf0b' } })
+  no({ ...skr, domain: { name: 'Farcaster SignedKeyRequestValidator', version: '1', chainId: 10, verifyingContract: '0x00000000fc700472606ed4fa22623acf62c60553' } })
 })

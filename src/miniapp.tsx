@@ -8,11 +8,11 @@ import { render, type ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { formatUnits, parseUnits } from 'viem'
 import { arbitrum, base, baseSepolia, celo, degen, mainnet, monad, optimism, polygon, unichain, zora } from 'viem/chains'
-import { lang, t } from './i18n.ts'
-import { account, accounts as signedIn, alertsKept, getUser, go, myUser, read, safeUrl, save, setAccount, settings, type Cast, type User } from './api.ts'
-import { base58, hex } from './fc.ts'
+import { lang, t, tn } from './i18n.ts'
+import { account, accounts as signedIn, alertsKept, getUser, go, myUser, read, safeUrl, save, setAccount, settings, updateAccount, type Cast, type User } from './api.ts'
+import { base58, hex, SCOPES } from './fc.ts'
 import { choices, pair, qr, WC, wcChoice, wcLive } from './wallet.ts'
-import { checkWallet, READS, rpcError, SIGNS, signInCheck, siwf, tokenCall, typedRisk, UNLIMITED, WALLET_READS } from './guard.ts'
+import { checkWallet, READS, type KeyRequest, rpcError, SIGNS, signInCheck, siwf, tokenCall, typedRisk, UNLIMITED, WALLET_READS } from './guard.ts'
 import { LOGO, nativeFid, proxied, queue, rpc } from './shared.ts'
 import { allowance, approveTx, parseToken, quote, tokenInfo, transferTx, USDC, type Token, type TokenId } from './tokens.ts'
 import { addAppAction, APP_PUSH, askPush, castActions, Choose, pushSubscription, fetchCast, handle, Icon, Img, isPinned, Menu, P, saveActions, shell, shortAddr as short, toast, togglePin, unfurl, useOn, WalletIcon, type CastAction, type Drafting } from './ui.tsx'
@@ -390,6 +390,42 @@ async function setChain(app: App, id: number, method: string, params: unknown[])
 const confirmSite = (app: App, site: string) =>
   ask(app, { title: t('Sign in to {site}?', { site }), yes: t('Continue'), body: t('{host} wants your wallet to sign you in to {site}, which is a different site. Continue only if you trust {name} with your account there.', { host: app.host, site, name: app.name }) })
 
+/** The signed-in account a key add is for: only its custody may sign one (guard.ts checkWallet). */
+const custodian = () => ({ fid: account?.fid, custody: account?.wallet || account?.custody })
+/** checkWallet for a signature `app` asks of `address`. A key add from a wallet that isn't the custody is refused
+ *  with only a no for the app, so the person hears here how they could approve it. */
+function check(app: App, address: string, method: string, params: any[]) {
+  try {
+    return SIGNS.has(method) ? checkWallet(app.host, address, method, params, custodian()) : undefined
+  } catch (e: any) {
+    if (e?.custody) {
+      const user = handle(myUser()!)
+      toast(account?.custody && !account.wallet && !settings.custodyWallet
+        ? t('{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.', { name: app.name, user })
+        : t('{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.', { name: app.name, user, wallet: short(custodian().custody!) }))
+    }
+    throw e
+  }
+}
+/** A Hypersnap key add (guard.ts keyRequest): whoever holds the key acts as the account, so this is the loudest prompt. */
+async function confirmKey(app: App, k: KeyRequest) {
+  // what the key may sign, in words (fc.ts MT, guard.ts KEY_SCOPES)
+  const casts = t('post and delete casts'), likes = t('like and recast'), follows = t('follow and unfollow'), verified = t('add and remove verified wallets')
+  const words: Record<number, string> = { 1: casts, 2: casts, 3: likes, 4: likes, 5: follows, 6: follows, 14: t('replace your whole follow list'), 7: verified, 8: verified, 11: t('edit your profile'), 12: t('add username proofs'), 13: t('act in frames'), 15: t('lend your storage') }
+  const rows: [string, string][] = [[t('Key'), k.key], [t('Permissions'), [...new Set(k.scopes.map((s) => words[s]))].join(', ')], [t('Expires'), tn(Math.ceil(k.ttl / 86400), 'After {n} day unused', 'After {n} days unused')]]
+  const more = k.scopes.some((s) => !SCOPES.includes(s))
+  const body = t("{host} asks your custody wallet to add a key to @{user}. Whoever holds that key can do what's listed here as you, anywhere, until it's removed, and Quilcast can't remove it for you. Only approve this for an app you trust.", { host: app.host, user: handle(myUser()!) })
+  const ok = await ask(app, {
+    title: t('Let {name} act as your account?', { name: app.name }), yes: t('Add key'), body,
+    extra: () => <Preview rows={rows} warn={more ? t('This key can sign more than Quilcast lets its own keys sign.') : undefined} />,
+  })
+  // Hypersnap takes key nonces only rising, so Quilcast's own next key add goes above this one (write.ts). Kept on
+  // yes rather than once signed: a wallet can still sign after Quilcast stopped waiting, and a higher nonce costs nothing
+  const a = ok && signedIn.find((x) => x.fid === k.fid)
+  if (a && k.nonce > (a.nonce || 0)) updateAccount({ ...a, nonce: k.nonce })
+  return ok
+}
+
 async function eth(app: App, r: any): Promise<unknown> {
   const method = r?.method
   const params = Array.isArray(r?.params) ? r.params : []
@@ -406,9 +442,11 @@ async function eth(app: App, r: any): Promise<unknown> {
   if (WALLET_READS.has(method)) return serial(() => w.provider.request({ method, params }))
   // signing, sending, and reads on a chain only the wallet knows
   foreground(app)
-  const site = SIGNS.has(method) ? checkWallet(app.host, w.address!, method, params) : undefined
-  if (site && !(await confirmSite(app, site))) throw declined()
-  return waitFor(app, t('Check {wallet}: {host} asked for this', { wallet: w.name, host: app.host }), () => serial(async () => (await align(w, app.chain), w.provider.request({ method, params }))))
+  const site = check(app, w.address!, method, params)
+  if (site && !(await (typeof site === 'string' ? confirmSite(app, site) : confirmKey(app, site)))) throw declined()
+  // a key add is signed as rebuilt (what the prompt showed), on its own chain like Quilcast's own (wallet.ts)
+  const [chain, sent] = typeof site === 'object' ? [site.typed.domain.chainId, [params[0], JSON.stringify(site.typed)]] : [app.chain, params]
+  return waitFor(app, t('Check {wallet}: {host} asked for this', { wallet: w.name, host: app.host }), () => serial(async () => (await align(w, chain), w.provider.request({ method, params: sent }))))
 }
 
 // --- the Quilcast wallet (src/vault.ts): keys kept in this browser, so Quilcast asks before each signature ---
@@ -464,16 +502,21 @@ async function local(app: App, w: Wallet, method: string, params: any[]): Promis
     return { version: '2.0.0', id: params[0], chainId: toHex(c.chain), atomic: false, status: done ? (receipts.every((r: any) => r.status === '0x1') ? 200 : 500) : 100, receipts: done ? receipts : [] }
   }
   if (method === 'wallet_watchAsset') return true
-  if (!chain) throw rpcError(4901, "The Quilcast wallet doesn't work on that chain.")
   foreground(app)
-  const site = SIGNS.has(method) ? checkWallet(app.host, w.address!, method, params) : undefined
+  const site = check(app, w.address!, method, params)
+  const m = await vault()
+  if (typeof site === 'object') {
+    if (!(await confirmKey(app, site))) throw declined()
+    const { EIP712Domain: _, ...types } = site.typed.types
+    return (await m.signerOf(w.local!)).signTypedData({ ...site.typed, types } as any)
+  }
+  if (!chain) throw rpcError(4901, "The Quilcast wallet doesn't work on that chain.")
   if (site && !(await confirmSite(app, site))) throw declined()
   const wallet: [string, string] = [t('Wallet'), `${w.name} · ${short(w.address!)}`]
   const money = (v: unknown) => `${formatUnits(BigInt((v as string) || 0), chain.nativeCurrency.decimals)} ${chain.nativeCurrency.symbol}`
   const ok = (title: string, rows: [string, string][], o: { text?: string; warn?: string; yes?: string } = {}) =>
     ask(app, { title, body: t('{host} asks the Quilcast wallet for this. Only approve what you expect.', { host: app.host }), yes: o.yes || t('Sign'), extra: () => <Preview rows={[wallet, ...rows]} text={o.text} warn={o.warn} /> })
   const take = t('This lets someone else take your tokens without asking again.')
-  const m = await vault()
   if (method === 'personal_sign') {
     const msg = String(params[0] ?? '')
     const text = textOf(msg)

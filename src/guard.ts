@@ -1,8 +1,10 @@
 // What a mini app may ask of the person's wallet and Farcaster account. The wallet sees every request as
 // coming from quilcast.com, so the checks a wallet would make per site (whose sign-in is this?) happen here,
-// and nothing from a mini app may touch the Farcaster account itself (custody, keys, fname, logins).
+// and nothing from a mini app may touch the Farcaster account itself (custody, keys, fname, logins), except that an
+// app may ask, behind Quilcast's own prompt, for the custody's signature on a Hypersnap key add (keyRequest): that's
+// how other clients write.
 import { keccak_256 } from '@noble/hashes/sha3.js'
-import { hex, unhex } from './fc.ts'
+import { hex, KEY_ADD_DOMAIN, KEY_ADD_TYPES, unhex, type Typed } from './fc.ts'
 
 const utf8 = (s: string) => new TextEncoder().encode(s)
 export const rpcError = (code: number, message: string) => Object.assign(new Error(message), { code })
@@ -47,9 +49,46 @@ export function signInCheck(host: string, m: string): string | undefined {
   return site
 }
 
+const uint = (v: unknown, max = Number.MAX_SAFE_INTEGER) => {
+  const x = typeof v === 'number' ? v : typeof v === 'string' && /^(0x[0-9a-f]+|\d+)$/i.test(v) ? Number(v) : NaN
+  return Number.isSafeInteger(x) && x >= 0 && x <= max ? x : undefined
+}
+const U32 = 2 ** 32 - 1
+// what Hypersnap takes in a key add (validations/key.rs): these message types, 1 to 16 of them, for up to 90 days unused
+export const KEY_SCOPES = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15]
+const KEY_TTL = 90 * 86400
+const n = (name: string, type: string) => ({ name, type })
+export type KeyRequest = { typed: Typed; fid: number; key: string; scopes: number[]; ttl: number; nonce: number }
+/** The custody's signature on Hypersnap's gasless key add (fc.ts keyAddAuth), as an app sent it, or undefined when
+ *  it's anything else. What gets signed is rebuilt from the checked fields, so it's exactly what the prompt shows.
+ *  The key request that goes with it (SignedKeyRequest) is the app's to sign with its own account: one for the
+ *  person's fid would let the app max out the self-revoke counter Quilcast's sign-out uses, so it stays refused. */
+export function keyRequest(t: any): KeyRequest | undefined {
+  const d = t?.domain
+  if (t?.primaryType !== 'KeyAdd' || !d || typeof d !== 'object' || Object.keys(d).sort().join() !== 'chainId,name,version') return
+  if (d.name !== KEY_ADD_DOMAIN.name || String(d.version) !== KEY_ADD_DOMAIN.version || uint(d.chainId) !== KEY_ADD_DOMAIN.chainId) return
+  // a types object shared with the key request may carry its struct too; it's not signed, as this is rebuilt
+  const { EIP712Domain: _, SignedKeyRequest: __, ...types } = t.types || {}
+  const fields = (f: unknown) => (Array.isArray(f) ? JSON.stringify(f.map((x) => [x?.name, x?.type])) : '')
+  if (Object.keys(types).join() !== 'KeyAdd' || fields(types.KeyAdd) !== fields(KEY_ADD_TYPES.KeyAdd)) return
+  const m = t.message || {}
+  const key = typeof m.key === 'string' && /^0x[0-9a-f]{64}$/i.test(m.key) ? m.key.toLowerCase() : undefined
+  const scopes = Array.isArray(m.scopes) ? m.scopes.map((x: unknown) => uint(x, U32)) : []
+  // Hypersnap takes an account's key nonces only rising, so one far ahead would lock out every later key add and
+  // custody key removal; Quilcast's own are unix seconds (write.ts), and an app's may run at most minutes ahead (and
+  // above 0, which Hypersnap never takes)
+  const [fid, ttl, nonce] = [uint(m.fid), uint(m.ttl, KEY_TTL), uint(m.nonce, Math.floor(Date.now() / 1000) + 600)]
+  // Hypersnap only needs the deadline to be a non-zero u32 and never holds the key add to it, so it isn't shown
+  const deadline = uint(m.deadline, U32)
+  // keyType 1 is ed25519, the only kind there is; a key add the network would refuse isn't asked about
+  if (!key || !fid || !deadline || uint(m.keyType) !== 1 || !Array.isArray(m.scopes) || !scopes.length || scopes.length > 16 || scopes.some((x: any) => !KEY_SCOPES.includes(x)) || !ttl || !nonce) return
+  const typed: Typed = { domain: { ...KEY_ADD_DOMAIN }, types: { EIP712Domain: [n('name', 'string'), n('version', 'string'), n('chainId', 'uint256')], KeyAdd: KEY_ADD_TYPES.KeyAdd }, primaryType: 'KeyAdd', message: { fid, key, keyType: 1, scopes, ttl, nonce, deadline } }
+  return { typed, fid, key, scopes, ttl, nonce }
+}
 /** Throws (code 4100) if a wallet request from the app at `host` must not reach the wallet of `me`. Returns a
- *  site to confirm with the person (see signInCheck). */
-export function checkWallet(host: string, me: string, method: string, params: any[]): string | undefined {
+ *  site to confirm with the person (see signInCheck), or a key add (keyRequest) for `account`, which only its
+ *  custody may sign. */
+export function checkWallet(host: string, me: string, method: string, params: any[], account?: { fid?: number; custody?: string }): string | KeyRequest | undefined {
   const no = (why: string) => {
     throw rpcError(4100, why)
   }
@@ -65,7 +104,18 @@ export function checkWallet(host: string, me: string, method: string, params: an
       t = typeof params[1] === 'string' ? JSON.parse(params[1]) : params[1]
     } catch {}
     if (!t || typeof t !== 'object') no("The wallet can't read that request.")
-    if (/farcaster|hypersnap/i.test(String(t.domain?.name)) || FARCASTER.has(String(t.domain?.verifyingContract).toLowerCase())) no("Mini apps can't ask for Farcaster account signatures.")
+    const k = keyRequest(t)
+    if (k) {
+      if (k.fid === account?.fid && me === account.custody?.toLowerCase()) return k
+      // `custody`: the app only hears no, so Quilcast tells the person how they could approve it (miniapp.tsx)
+      throw Object.assign(rpcError(4100, "Connect this account's custody wallet to add a key to it."), { custody: k.fid === account?.fid })
+    }
+    // a name sent as bytes rather than text would read past the test below, yet some signers hash it as that text;
+    // and the struct names are hashed whatever the domain says
+    const d = t.domain || {}
+    if (['name', 'verifyingContract'].some((f) => d[f] != null && typeof d[f] !== 'string')) no("The wallet can't read that request.")
+    if ([t.primaryType, ...Object.keys(t.types || {})].some((x) => /^(KeyAdd|KeyRemove|SignedKeyRequest)$/.test(String(x)))) no("Mini apps can't ask for Farcaster account signatures.")
+    if (/farcaster|hypersnap/i.test(String(d.name)) || FARCASTER.has(String(d.verifyingContract).toLowerCase())) no("Mini apps can't ask for Farcaster account signatures.")
   } else if (method === 'eth_sendTransaction') {
     const tx = params[0]
     if (!tx || typeof tx !== 'object') no('Missing transaction.')
