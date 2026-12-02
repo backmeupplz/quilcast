@@ -192,6 +192,7 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 .cast.focus .who .spam-tag { align-self: flex-start; }
 .replying { font-size: 14px; color: var(--muted); margin-top: 1px; }
 .text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+:where(.cast) .text { margin-top: 5px; } /* a link that opens the text sits 24px from the author's name above it (Lighthouse target-size, #1228) */
 .chan-ref, .tag-ref { color: var(--accent); }
 .text.links { line-height: 1.9; } /* text that is only links (shared.ts linksOnly): each one 24px from the next and from the name above */
 .text a { text-decoration: underline; } /* a link in a line of cast text must stand out by more than its color (Lighthouse link-in-text-block) */
