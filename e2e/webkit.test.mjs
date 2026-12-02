@@ -154,7 +154,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 let gated = 0
 async function open(storage = {}, { edit, held, clock, fail, phone, path = '/' } = {}) {
   const ctx = await browser.newContext(phone ? { viewport: phone === true ? { width: 390, height: 844 } : phone, isMobile: true, hasTouch: true } : {})
-  if (clock) await ctx.clock.install()
+  // the head's script starts the app for every visitor from Oct 24 to Nov 1 and from Dec 18 to Dec 31, as it does all year
+  // once there's an account, theme or settings in storage: a page with nothing stored is opened in June, so the tests of
+  // what starts the app hold on every date (#1230)
+  const out = !Object.keys(storage).length
+  if (clock || out) await ctx.clock.install(out ? { time: new Date('2026-06-15T12:00') } : undefined)
   // nothing leaves this machine: the app's node, avatars and pictures elsewhere don't answer
   await ctx.route((u) => !['127.0.0.1', 'localhost'].includes(u.hostname), (r) => r.abort())
   if (fail) await ctx.route(fail, (r) => r.fulfill({ status: 404, body: 'gone' }))
