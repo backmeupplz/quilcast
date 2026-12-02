@@ -7,7 +7,7 @@ import { balance, keyState, reverted, sendTx } from './eth.ts'
 import { castAt, castBody, castRemoveBody, custodyKey, envelope, followBody, hex, KEY_GATEWAY, KEY_REGISTRY, keyAdd, keyAddAuth, keyCustody, keyGatewayAdd, keyRegistryRemove, keyRemoveSelf, mentions, MT, nativeOnboard, powPrefix, rawEd, reactionBody, reactionUrlBody, SCOPES_VERSION, unhex, userDataBody, type CastRef, type Custody } from './fc.ts'
 import { dropEd, edKey, kv, newEd, type Ed } from './keys.ts'
 import { search } from './pow.worker.ts'
-import { ARTICLE, type Outgoing, type Part } from './article.ts'
+import { ARTICLE, fromNode, type Outgoing, type Part } from './article.ts'
 import { waitingToPost } from './signout.ts'
 import { carMedia, castEmbeds, queue } from './shared.ts'
 
@@ -353,6 +353,18 @@ export async function postThread(posts: { text: string; media: string[] }[], o: 
   return hashes
 }
 
+/** The parts of the article whose first cast is `root` (`count` casts) that the author's newest casts have, by index. */
+async function partsOut(fid: number, root: string, count: number) {
+  const r = await get('/v1/castsByFid', { fid, reverse: 'true', pageSize: 100 }, true)
+  const out = new Map<number, { hash: string; parent: string }>()
+  for (const m of r?.messages || []) {
+    const p = fromNode(m)
+    const parent = String(m.data.castAddBody?.parentCastId?.hash || '').replace(/^0x/, '').toLowerCase()
+    if (p?.chain?.root?.hash === root && p.chain.count === count && !out.has(p.chain.index)) out.set(p.chain.index, { hash: p.hash, parent })
+  }
+  return out
+}
+
 /** Publish an article (article.ts splitArticle) as its chain of casts: the first with the title and cover, then each part
  *  replying to the one before it, all in article Markdown and placed in the chain. `sent` are the hashes of the casts an
  *  earlier try already sent (it stopped partway): those aren't sent again. `onSent` hears each cast's hash as it goes,
@@ -363,13 +375,20 @@ export async function postArticle(parts: Outgoing[], sent: string[] = [], onSent
   const count = parts.length
   const hashes = [...sent]
   const shown: Part[] = []
+  // a try that stopped may have lost the node's answer to a cast it took: that part is out already, and sent again it
+  // would be in the thread twice for other clients (#1238); a node that can't say sends it again, as before
+  const out = sent.length && sent.length < count ? await partsOut(fid, sent[0], count).catch(() => new Map()) : new Map()
   for (let i = 0; i < count; i++) {
     if (i >= hashes.length) {
-      // a node takes 10 mentions a cast: the rest stay as text
-      const m = await mentions(parts[i].text, fidByName, 10)
-      const root = i ? { fid, hash: hashes[0] } : undefined
-      const body = castBody({ ...m, embeds: parts[i].embeds, parent: i ? { fid, hash: hashes[i - 1] } : undefined, format: ARTICLE, chain: { root, index: i, count } })
-      hashes.push(await send(MT.CAST_ADD, body, as))
+      const had = out.get(i)
+      if (had && had.parent === hashes[i - 1]) hashes.push(had.hash)
+      else {
+        // a node takes 10 mentions a cast: the rest stay as text
+        const m = await mentions(parts[i].text, fidByName, 10)
+        const root = i ? { fid, hash: hashes[0] } : undefined
+        const body = castBody({ ...m, embeds: parts[i].embeds, parent: i ? { fid, hash: hashes[i - 1] } : undefined, format: ARTICLE, chain: { root, index: i, count } })
+        hashes.push(await send(MT.CAST_ADD, body, as))
+      }
       onSent([...hashes])
     }
     // as the node will have it, with the text as written, mentions in (no positions needed)

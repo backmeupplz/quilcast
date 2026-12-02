@@ -413,6 +413,21 @@ export function splitArticle(a: { title: string; cover?: string; body: string },
   return out
 }
 
+/** `body` with an uploaded picture or video at `at`, as `![](url)` on a line of its own (so it goes out as an embed),
+ *  and the caret after it. A body that has it on a line of its own already keeps it once, the caret after that line:
+ *  the same file picked again uploads to the same address, and it went in each time (#1238). */
+export function putMedia(body: string, at: number, url: string): { body: string; caret: number } {
+  let end = 0
+  for (const l of body.split('\n')) {
+    end += l.length + 1
+    if ((l.trim().match(PICTURE_LINE)?.[1] ?? l.trim()) === url) return { body, caret: Math.min(end, body.length) }
+  }
+  const before = body.slice(0, Math.min(at, body.length))
+  const after = body.slice(before.length)
+  const put = `${before && !before.endsWith('\n') ? '\n' : ''}![](${url})\n`
+  return { body: before + put + after.replace(/^\n/, ''), caret: before.length + put.length }
+}
+
 /** A cast too long to send (its posts' text and attachments, `link` for a link card) as an article body: each post a
  *  block of its own, and each attachment on a line of its own after its post's text, so it goes out as an embed. */
 export const articleBody = (posts: { text: string; media: { url: string; link?: boolean }[] }[]) =>

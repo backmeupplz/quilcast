@@ -157,3 +157,46 @@ test("a custody's FID: the node's custody index, then its native accounts; a nod
   custody = 503
   await assert.rejects(fidFor('0xac'))
 })
+
+test('an article publish that lost the answer to a cast the node took goes on from it, never sending that part again (#1238)', async () => {
+  const api = await import('./api.ts')
+  const { postArticle } = await import('./write.ts')
+  const { hex } = await import('./fc.ts')
+  await api.setAccount({ phrase: 'test test test test test test test test test test test junk', custody: '0x7', fid: 7, signer: hex(new Uint8Array(32).fill(3)), signerAt: Math.floor(Date.now() / 1000), scopes: 2, done: true })
+  // a message is its data (field 1) and then its 20-byte hash (field 2)
+  const hashOf = (m: Uint8Array) => {
+    let i = 1, len = 0, shift = 0
+    for (; m[i] & 0x80; i++, shift += 7) len |= (m[i] & 0x7f) << shift
+    len |= m[i++] << shift
+    return hex(m.subarray(i + len + 2, i + len + 22))
+  }
+  const took: string[] = []
+  let lose = false
+  ;(globalThis as any).fetch = async (url: string, o: any = {}) => {
+    const u = new URL(url, 'https://quilcast.test')
+    const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+    if (u.pathname === '/v1/submitMessage') {
+      took.push(hashOf(new Uint8Array(o.body)))
+      if (lose && took.length === 2) throw new TypeError('Failed to fetch')
+      return res(200, {})
+    }
+    if (u.pathname === '/v1/signer') return res(200, {})
+    // the node has the cast whose answer was lost: part 1, a reply to the first cast
+    if (u.pathname === '/v1/castsByFid') {
+      const [first, second] = took
+      const part = (hash: string, index: number, parent?: string) => ({ hash: `0x${hash}`, data: { type: 'MESSAGE_TYPE_CAST_ADD', fid: 7, timestamp: 1, castAddBody: { text: 'x', formatVersion: 1, ...(parent && { parentCastId: { fid: 7, hash: `0x${parent}` } }), chain: { ...(index && { root: { fid: 7, hash: `0x${first}` } }), index, count: 3 } } } })
+      return res(200, { messages: [part(second, 1, first), part(first, 0)] })
+    }
+    throw new Error(`unexpected ${url}`)
+  }
+  const parts = [{ text: 'Title', embeds: [] }, { text: 'one', embeds: ['https://quilcast.test/m/0.mp4'] }, { text: 'two', embeds: [] }]
+  let sent: string[] = []
+  lose = true
+  await assert.rejects(postArticle(parts, [], (h) => (sent = h)))
+  assert.deepEqual(sent, [took[0]])
+  lose = false
+  const hashes = await postArticle(parts, sent)
+  // only part 2 went out the second time, replying to the part 1 the node already had
+  assert.equal(took.length, 3)
+  assert.deepEqual(hashes, took)
+})

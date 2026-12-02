@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 // fc.ts expects a browser here and there; this is just enough of one
 ;(globalThis as any).addEventListener = () => {}
-import { articleBody, articleRootOf, assemble, cardOpening, classify, classifyPart, plainOpening, coverOf, fromNode, fromV2, headOf, isArticle, isArticlePart, loadArticle, maybeArticle, partNow, partText, segments, splitArticle, type Part } from './article.ts'
+import { articleBody, articleRootOf, assemble, putMedia, cardOpening, classify, classifyPart, plainOpening, coverOf, fromNode, fromV2, headOf, isArticle, isArticlePart, loadArticle, maybeArticle, partNow, partText, segments, splitArticle, type Part } from './article.ts'
 import { castBody, hex, mentions } from './fc.ts'
 import { articleHtml } from './shared.ts'
 
@@ -243,6 +243,26 @@ test('article Markdown renders block by block, safely', () => {
   assert.equal(md('hi @ann'), '<p>hi <a href="/u/ann">@ann</a></p>')
   // the private-use characters escapes use can't be typed in
   assert.equal(md('\ue000'), '<p>\ufffd</p>')
+})
+
+test('a video picked into an article goes in once, as one embed of one cast, however often it is picked (#1238)', () => {
+  const vid = 'https://quilcast.com/m/943cdc21e1c745d3d1e70489.mp4'
+  const body = 'Man, talk about it.\n\nConfirmed:\n\n- Troy Jackson\n- Ed Markey\n- Abdul El-Sayed\n\nThe rest.'
+  // where it goes: on a line of its own at the caret, the caret on the line after it
+  const at = body.indexOf('\n- Abdul')
+  const once = putMedia(body, at, vid)
+  assert.equal(once.body, body.replace('- Ed Markey\n', `- Ed Markey\n![](${vid})\n`))
+  assert.equal(once.body.slice(once.caret), '- Abdul El-Sayed\n\nThe rest.')
+  assert.deepEqual(putMedia('', 0, vid), { body: `![](${vid})\n`, caret: vid.length + 6 })
+  assert.equal(putMedia('end', 3, vid).body, `end\n![](${vid})\n`)
+  // the same file picked twice more, the caret at the end: it's there already, so the body stays as it is
+  const again = putMedia(once.body, once.body.length, vid)
+  assert.deepEqual(again, { body: once.body, caret: once.body.indexOf('- Abdul') })
+  assert.equal(putMedia(again.body, again.body.length, vid).body, once.body)
+  // a different file still goes in
+  assert.equal(putMedia(once.body, 0, 'https://quilcast.com/m/0.mp4').body, `![](https://quilcast.com/m/0.mp4)\n${once.body}`)
+  const parts = splitArticle({ title: 'Title', body: putMedia(again.body, 0, vid).body })
+  assert.deepEqual(parts.flatMap((p) => p.embeds), [vid])
 })
 
 test('an article goes out as casts that each fit, blocks whole, embeds after text and of one kind', () => {

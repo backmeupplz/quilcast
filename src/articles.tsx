@@ -3,7 +3,7 @@
 // it's typed, and so is how far a publish got, so one cut off partway goes on from there instead of starting over.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, go, myUser, read, save } from './api.ts'
-import { splitArticle, type Outgoing, type Part } from './article.ts'
+import { putMedia, splitArticle, type Outgoing, type Part } from './article.ts'
 import { t } from './i18n.ts'
 import { ArticleView, Header, Icon, Img, P, toast, w } from './ui.tsx'
 
@@ -75,13 +75,15 @@ export function ArticleEditor() {
       if (what === 'cover') set({ cover: url })
       else {
         // the picture goes on a line of its own where the caret is now (a picture on its own line is an embed), into
-        // the text as it is now, with what was typed while it uploaded
+        // the text as it is now, with what was typed while it uploaded; then the caret goes after it, in sight, or a
+        // picture put in out of view looks like it never went in and gets picked again (#1238)
+        let caret = 0
         setK((was) => {
-          const at = Math.min(box.current ? box.current.selectionEnd : was.body.length, was.body.length)
-          const before = was.body.slice(0, at)
-          const after = was.body.slice(at)
-          return { ...was, body: `${before}${before && !before.endsWith('\n') ? '\n' : ''}![](${url})${after.startsWith('\n') ? '' : '\n'}${after}` }
+          const put = putMedia(was.body, box.current ? box.current.selectionEnd : was.body.length, url)
+          caret = put.caret
+          return { ...was, body: put.body }
         })
+        requestAnimationFrame(() => box.current && (box.current.focus(), box.current.setSelectionRange(caret, caret)))
       }
     } catch (e: any) {
       toast(e.message)
