@@ -3,7 +3,7 @@
 // search engines read it. The app starts from the same casts and link previews (the JSON next to it, ui.tsx seed),
 // clears #app and draws the same page in the same frame. Keep this in step with those components.
 import { cardOpening, coverOf, headOf, isArticle } from '../src/article.ts'
-import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isImg, isVid, linkify, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
+import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isImg, isVid, linkify, linksOnly, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
 import removed from '../src/removed.json' with { type: 'json' }
 import { channelOf } from './channels.mjs'
 
@@ -99,7 +99,10 @@ export function body(d, version, now = Date.now()) {
   // a cast's text passes the tags Hypersnap indexed from it (ui.tsx RichText)
   // a picture in the text (a Markdown one, a custom emoji) is in `pics` too, and one in `dead` is its alt text (#1194)
   const textPic = (u) => dead.has(u) || (proxied(u) !== u && pics.add(u), false)
-  const rich = (text, k = 'text', plain, tags, emojis) => `<div class="${k}" dir="auto">${plain ? linkify(text, tags) : sparing(textPic, () => markdown(text, tags, emojis))}</div>`
+  const rich = (text, k = 'text', plain, tags, emojis) => {
+    const html = plain ? linkify(text, tags) : sparing(textPic, () => markdown(text, tags, emojis))
+    return `<div class="${k}${linksOnly(html) ? ' links' : ''}" dir="auto">${html}</div>`
+  }
   const avatar = (u, size = 40, link = true) => {
     const pfp = safeUrl(u.pfp_url) && sized(safeUrl(u.pfp_url), 'anim=false,w=144')
     // `low`: after the casts' pictures (avatars come from the CDN's own connection, and are the smallest thing here)
@@ -192,8 +195,9 @@ export function body(d, version, now = Date.now()) {
     const { title, opening: all } = headOf(castText(c, true))
     const cover = coverOf(c.embeds)
     const opening = cardOpening(all, c.embeds)
+    const words = opening && sparing(textPic, () => articleHtml(opening, taggable(c.text || ''), true))
     return `<div class="fc-article">${cover ? img(sized(cover, 'w=1200'), 'fa-cover', srcsetOf(cover)) : ''}<div class="fa-text"><b class="fa-title" dir="auto">${esc(title)}</b>` +
-      `${opening ? `<div class="text article-text fa-open" dir="auto">${sparing(textPic, () => articleHtml(opening, taggable(c.text || ''), true))}</div>` : ''}<span class="fa-more">Read article</span></div></div>`
+      `${opening ? `<div class="text article-text fa-open${linksOnly(words) ? ' links' : ''}" dir="auto">${words}</div>` : ''}<span class="fa-more">Read article</span></div></div>`
   }
   const count = (x) => `<span>${x ? n(x) : ''}</span>`
   const cast = (c) => {

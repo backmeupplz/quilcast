@@ -225,3 +225,13 @@ test("a quoted cast's links, mentions and tags are plain text inside its card, i
   assert.equal(card.match(/<a\b/g).length, 1, card)
   assert.match(card, /see <span>example\.com\/x<\/span> and <span>@dwr<\/span>/)
 })
+
+test("a cast whose text is only links gets the app's spaced-out lines, one with words doesn't (#1228)", () => {
+  const text = (t) => body({ casts: [{ ...cast('a'.repeat(40), []), text: t }], got, shapes: {} }, '0.0.0').html.match(/<div class="(text[^"]*)"/)[1]
+  assert.equal(text('@mizu'), 'text fold links')
+  assert.equal(text('gm @mizu'), 'text fold')
+  // an article's opening too, as the app's ArticleCard (RichText) draws it
+  const c = { ...cast('d5'.repeat(20), []), text: 'Title\n\n@mizu' }
+  const article = { fid: 3, hash: c.hash, at: 1, text: c.text, mentions: [], positions: [], embeds: [], format: 1, chain: { index: 0, count: 1 } }
+  assert.match(body({ casts: [{ ...c, article }], got, shapes: {} }, '0.0.0').html, /<div class="text article-text fa-open links" dir="auto">/)
+})

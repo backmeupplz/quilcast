@@ -1263,6 +1263,10 @@ export function styled(text: string): { text: string; marks: number[] } {
   const kept = out.trim().length
   return { text: out.slice(lead, lead + kept), marks: marks.slice(lead, lead + kept) }
 }
+/** Whether rendered text is links and nothing else ("@a @b", a lone URL). Lighthouse then takes each link as a tap target
+ *  of its own rather than a link in a line of text, so such text gets the class `links`, whose taller lines keep the links
+ *  and the author's name above 24px apart (WCAG 2.5.8 target size, #1228). */
+export const linksOnly = (html: string) => /<a\b/.test(html) && !html.replace(/<a\b[\s\S]*?<\/a>|<[^>]*>/g, '').trim()
 /** Cast text as it reads, without its Markdown, for meta tags (see styled). */
 export const unmarkdown = (text: string) => styled(text).text.replaceAll(CELL, ' · ')
 

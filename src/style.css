@@ -193,6 +193,7 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 .replying { font-size: 14px; color: var(--muted); margin-top: 1px; }
 .text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chan-ref, .tag-ref { color: var(--accent); }
+.text.links { line-height: 1.9; } /* text that is only links (shared.ts linksOnly): each one 24px from the next and from the name above */
 .text a { text-decoration: underline; } /* a link in a line of cast text must stand out by more than its color (Lighthouse link-in-text-block) */
 /* Markdown in cast text (shared.ts markdown): the text around these keeps pre-wrap, they carry the spacing */
 .text :is(h1, h2, h3, h4, h5, h6) { margin: 6px 0 2px; font-size: 1.05em; line-height: 1.3; }
@@ -2081,6 +2082,7 @@ body:has(.lk-edit) .q-wallet { z-index: 29; }
   & .cast header { gap: 6px; }
   & .name { font-weight: 600; color: var(--ink); }
   & .cast .text { font-size: 15px; line-height: 22px; }
+  & .cast .text.links { line-height: 28px; } /* text that is only links: 24px tap targets, as .text.links above */
   & .cast.focus .text { font-size: 16px; line-height: 24px; }
   & .cast footer { display: flex; justify-content: flex-start; gap: 16px; max-width: none; margin: 6px 0 -6px -8px; }
   & .cast footer > :last-child { margin-inline-start: auto; }

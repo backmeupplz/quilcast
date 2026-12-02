@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { castText, LINK_RE, linkify, markdown as md, MENTION_END, proxied, styled } from './shared.ts'
+import { castText, LINK_RE, linkify, linksOnly, markdown as md, MENTION_END, proxied, styled } from './shared.ts'
 
 test('plain casts render as before: text, line breaks, links, mentions, channels', () => {
   assert.equal(md('gm\n\nhi @dwr see quilcast.com on /base'), 'gm\n\nhi <a href="/u/dwr">@dwr</a> see <a href="https://quilcast.com/" target="_blank" rel="noopener noreferrer nofollow">quilcast.com</a> on <a class="chan-ref" href="/channel/base">/base</a>')
@@ -406,4 +406,10 @@ test('a sticker in the text sits in the line, reads as its alt text, and is no e
   assert.match(md(`![](${st})`), / src="\/st\/abcd1234\/0123456789abcdef01234567\.webp"/)
   assert.deepEqual(castEmbeds(text, []), [])
   assert.deepEqual(urlsOf({ text, embeds: [{ url: st }] }), [])
+})
+
+test('text that is only links is marked as such (#1228): each is a tap target of its own', () => {
+  for (const t of ['@mizu', '@alice @bob', '@alice\n@bob\nquilcast.com', '[docs](https://a.com/d)']) assert.equal(linksOnly(md(t)), true, t)
+  for (const t of ['gm @mizu', '@mizu 🎉', 'gm', '', '**@mizu** hi']) assert.equal(linksOnly(md(t)), false, t)
+  assert.equal(linksOnly(linkify('@a https://b.com')), true)
 })
