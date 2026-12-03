@@ -7,7 +7,7 @@ os.environ.setdefault("ASC_KEY_ID", "KEY")
 os.environ.setdefault("ASC_ISSUER_ID", "issuer")
 sys.path.insert(0, os.path.dirname(__file__))
 import appstore, fdroid, listings, notes
-IPHONE, IPAD = listings.DISPLAYS[""][0], listings.DISPLAYS["ipad-13"][0]
+IPHONE, IPAD = listings.DISPLAYS["IOS"][""][0], listings.DISPLAYS["IOS"]["ipad-13"][0]
 
 
 class FakeStore:

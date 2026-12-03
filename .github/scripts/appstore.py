@@ -5,7 +5,7 @@ A submission of an app version still waiting or in review is cancelled, and its 
 one holding only other items, such as custom product pages (todorant's appstore/cpp.py), is left to its review unless
 such submissions take all of Apple's review slots.
   appstore.py <version> <build number> <notes file> [--dry-run]   (--dry-run prints the plan and changes nothing)
-  env: APP_STORE_APP_ID, ASC_KEY_ID, ASC_ISSUER_ID; the key is AuthKey_<ASC_KEY_ID>.p8 in API_PRIVATE_KEYS_DIR
+  env: APP_STORE_APP_ID, ASC_KEY_ID, ASC_ISSUER_ID, optional ASC_PLATFORM (IOS, or MAC_OS for the Mac app); the key is AuthKey_<ASC_KEY_ID>.p8 in API_PRIVATE_KEYS_DIR
        (default ~/.appstoreconnect/private_keys), the folder altool reads too; optional SUBMIT_UNTIL, the Unix time
        after which it stops waiting for the build (before cancelling anything)"""
 import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
@@ -13,12 +13,13 @@ import notes
 from urllib.parse import urlencode
 
 APP, KEY_ID, ISSUER = os.environ["APP_STORE_APP_ID"], os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"]
+PLATFORM = os.environ.get("ASC_PLATFORM") or "IOS"
 KEY = os.path.join(os.path.expanduser(os.environ.get("API_PRIVATE_KEYS_DIR", "~/.appstoreconnect/private_keys")), f"AuthKey_{KEY_ID}.p8")
 # States where a version can still take a new build and number
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 OPEN = ["WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"]
 REVIEWING = {"WAITING_FOR_REVIEW", "IN_REVIEW"}
-SLOTS = 2  # "maximum limit of 2 in-flight reviewSubmissions for platform=IOS" (Apple's 409; undocumented)
+SLOTS = 2  # "maximum limit of 2 in-flight reviewSubmissions for platform=IOS" (Apple's 409; undocumented), per platform
 
 
 def b64(raw):
@@ -69,8 +70,14 @@ def resource(kind, id=None, attributes=None, **relationships):
     return {"data": d}
 
 
+def build_query(version, build_number):
+    """iPhone and Mac builds of a version share their build number"""
+    return {"filter[app]": APP, "filter[version]": build_number, "filter[preReleaseVersion.version]": version,
+            "filter[preReleaseVersion.platform]": PLATFORM}
+
+
 def versions():
-    return data("GET", f"/v1/apps/{APP}/appStoreVersions", {"filter[platform]": "IOS", "limit": 10})
+    return data("GET", f"/v1/apps/{APP}/appStoreVersions", {"filter[platform]": PLATFORM, "limit": 10})
 
 
 def holds_version(submission):
@@ -84,7 +91,7 @@ def cancel_for_release(say, dry, why=""):
     cancelling would restart, unless such submissions fill Apple's in-flight slots: then the one Apple is least far
     along with makes room (appstore/cpp.py sends it again)."""
     replaced, others = [], []
-    for submission in data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": "IOS", "filter[state]": ",".join(OPEN)}):
+    for submission in data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": PLATFORM, "filter[state]": ",".join(OPEN)}):
         (replaced if holds_version(submission) else others).append(submission)
     # rejected first, then waiting (the last submitted first), then in review
     others.sort(key=lambda s: s["attributes"].get("submittedDate") or "", reverse=True)
@@ -116,7 +123,7 @@ def main():
     say = (lambda text: print("Would " + text[0].lower() + text[1:])) if dry else print
 
     # Processing takes a few minutes to half an hour after the upload
-    query = {"filter[app]": APP, "filter[version]": build_number, "filter[preReleaseVersion.version]": version}
+    query = build_query(version, build_number)
     for attempt in range(120):
         builds = data("GET", "/v1/builds", query)
         state = builds[0]["attributes"]["processingState"] if builds else "NOT_FOUND"
@@ -159,7 +166,7 @@ def main():
         say(f"Create version {version} with build {build_number}")
         if not dry:
             current = data("POST", "/v1/appStoreVersions", body=resource(
-                "appStoreVersions", attributes={"platform": "IOS", "versionString": version, "releaseType": "AFTER_APPROVAL"},
+                "appStoreVersions", attributes={"platform": PLATFORM, "versionString": version, "releaseType": "AFTER_APPROVAL"},
                 app={"type": "apps", "id": APP}, build=build))
 
     # Each language gets its own notes (notes.py), or the English ones
@@ -180,9 +187,9 @@ def main():
         return
     # A draft submission (never sent) is reused; adding a version it already holds is a 409. A custom product page that
     # cpp.py left in it goes along, and the next release cancels it with the version (cpp.py sends it again)
-    drafts = data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": "IOS", "filter[state]": "READY_FOR_REVIEW"})
+    drafts = data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": PLATFORM, "filter[state]": "READY_FOR_REVIEW"})
     submission = drafts[0] if drafts else data("POST", "/v1/reviewSubmissions", body=resource(
-        "reviewSubmissions", attributes={"platform": "IOS"}, app={"type": "apps", "id": APP}))
+        "reviewSubmissions", attributes={"platform": PLATFORM}, app={"type": "apps", "id": APP}))
     data("POST", "/v1/reviewSubmissionItems", body=resource(
         "reviewSubmissionItems", reviewSubmission={"type": "reviewSubmissions", "id": submission["id"]},
         appStoreVersion={"type": "appStoreVersions", "id": current["id"]}), ok=(409,))

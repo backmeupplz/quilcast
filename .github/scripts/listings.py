@@ -19,7 +19,8 @@ Play: fastlane/metadata/android/<Play language>/title.txt, short_description.txt
   images/featureGraphic.{png,jpg}, images/{phone,sevenInch,tenInch}Screenshots/*.{png,jpg}
 App Store: appstore/<locale>/listing.md (en-US: appstore/listing.md), sections "## Name", "## Subtitle", "## Keywords",
   "## Promotional text" and "## Description" (a "(max N)" after the title is fine), and appstore/screenshots/<locale>/*.{png,jpg}
-  (6.9" iPhone) and appstore/screenshots/<locale>/ipad-13/*.{png,jpg} (13" iPad); a set with no files is left as it is
+  (6.9" iPhone) and appstore/screenshots/<locale>/ipad-13/*.{png,jpg} (13" iPad); with ASC_PLATFORM=MAC_OS the Mac app's
+  version gets the same texts and appstore/screenshots/<locale>/mac/*.{png,jpg}; a set with no files is left as it is
 --dry-run prints the changes and sends nothing (Play validates them in an edit it then discards). Only what differs
 from the store is sent, so running it again is safe.
 env: as for play.py and appstore.py."""
@@ -32,8 +33,9 @@ PLAY_IMAGES = {"featureGraphic": "featureGraphic", "phoneScreenshots": "phoneScr
 VERSION_TEXTS = {"description": "Description", "keywords": "Keywords", "promotionalText": "Promotional text"}
 INFO_TEXTS = {"name": "Name", "subtitle": "Subtitle"}
 # appstore/screenshots/<locale>/<folder> -> its screenshot set; Apple scales each down for the smaller devices
-DISPLAYS = {"": ("APP_IPHONE_67", '6.9" iPhone'),  # 1320x2868
-            "ipad-13": ("APP_IPAD_PRO_3GEN_129", '13" iPad')}  # 2064x2752
+DISPLAYS = {"IOS": {"": ("APP_IPHONE_67", '6.9" iPhone'),  # 1320x2868
+                    "ipad-13": ("APP_IPAD_PRO_3GEN_129", '13" iPad')},  # 2064x2752
+            "MAC_OS": {"mac": ("APP_DESKTOP", "Mac")}}  # 2880x1800
 TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 SHOT_MINUTES = 15  # left before a locale's screenshot set goes: its upload, then 10 minutes or more for Apple to process it
 PROCESS_MINUTES = 30  # without --until: how long the sets sent may take to process, all together, after the last one went
@@ -249,7 +251,7 @@ def cancel_review(a, version, build, say, dry):
     """What appstore.py does before it submits: once the new build has processed, cancel the version's submission waiting
     or in review, which hands the version back for editing (appstore.cancel_for_release). Returns the versions afterwards (in a dry run, as they are)."""
     # as appstore.py: nothing is cancelled for a build that won't make it to review
-    query = {"filter[app]": a.APP, "filter[version]": build, "filter[preReleaseVersion.version]": version}
+    query = a.build_query(version, build)
     for attempt in range(120):
         builds = a.data("GET", "/v1/builds", query)
         state = builds[0]["attributes"]["processingState"] if builds else "NOT_FOUND"
@@ -296,7 +298,7 @@ def appstore(version_string, dry, release=None):
         if dry:
             return
         version = a.data("POST", "/v1/appStoreVersions", body=a.resource(
-            "appStoreVersions", attributes={"platform": "IOS", "versionString": version_string, "releaseType": "AFTER_APPROVAL"},
+            "appStoreVersions", attributes={"platform": a.PLATFORM, "versionString": version_string, "releaseType": "AFTER_APPROVAL"},
             app={"type": "apps", "id": a.APP}))
     print(f"Version {version['attributes']['versionString']} ({version['attributes']['appStoreState']})")
     # The app info being edited is the one that isn't live yet
@@ -333,7 +335,7 @@ def appstore(version_string, dry, release=None):
     # goes before the iPad ones
     processing = []
     try:
-        for folder, (display, device) in DISPLAYS.items():
+        for folder, (display, device) in DISPLAYS[a.PLATFORM].items():
             for locale in listings:
                 files = images(os.path.join(SHOTS_ROOT, locale, folder, "*"))
                 if not files:
