@@ -234,6 +234,10 @@ const PRE_NAME = `${'6'.repeat(24)}.png`
 await writeFile(join(media, PRE_NAME), OLD_PNG)
 await mkdir(join(media, 'owners'))
 await writeFile(join(media, 'owners', '7'), PRE_NAME + '\n')
+// one of our lists (server/lists.mjs), as it was saved
+const LIST = '0f0e0d0c-0b0a-4908-8706-050403020100'
+await mkdir(join(media, 'lists'))
+await writeFile(join(media, 'lists', `${LIST}.json`), JSON.stringify({ list: { format: 'caster-list', version: 1, id: LIST, revision: 3, name: 'Builders', emoji: '🛠️', network: 'combined', accounts: [1, 2], curator: { network: 'farcaster', fid: 1 } }, listed: true, at: 1 }))
 const port = 40000 + Math.floor(Math.random() * 20000)
 const base = `http://127.0.0.1:${port}`
 let srv
@@ -1566,4 +1570,20 @@ test("Remind me's one-click taps count toward the same 200-a-day cap as /api/rem
   }
   assert.ok(capped)
   assert.deepEqual(await call('/api/remind'), { status: 429, body: { error: 'too many reminders' } })
+})
+
+test("a list's link shows its card, at a new address each revision, and its mini app embed opens the list", async () => {
+  const html = await (await fetch(`${base}/l/${LIST}`)).text()
+  const tag = (re) => (html.match(re)?.[1] ?? '').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&amp;/g, '&')
+  assert.equal(tag(/<meta property="og:image" content="([^"]*)"/), `https://quilcast.test/og/l/${LIST}.png?v=3`)
+  const embed = JSON.parse(tag(/<meta name="fc:miniapp" content="([^"]*)"/))
+  assert.equal(embed.imageUrl, `https://quilcast.test/og/l/${LIST}.3x2.png?v=3`)
+  assert.deepEqual([embed.button.title, embed.button.action.url], ['Open list', `https://quilcast.test/l/${LIST}`])
+  for (const [file, h] of [['png', 630], ['3x2.png', 800]]) {
+    const r = await fetch(`${base}/og/l/${LIST}.${file}`)
+    assert.equal(r.headers.get('content-type'), 'image/png')
+    // the PNG's height, from its header
+    assert.equal(Buffer.from(await r.arrayBuffer()).readUInt32BE(20), h)
+  }
+  assert.equal((await fetch(`${base}/og/l/00000000-0000-0000-0000-000000000000.png`)).status, 404)
 })

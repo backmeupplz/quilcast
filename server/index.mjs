@@ -41,7 +41,7 @@ import { rss, shown } from './feed.mjs'
 import { body as homeBody, FOLD, lean, trending, wants } from './home.mjs'
 import { purge } from './purge.mjs'
 import { channels, search } from './channels.mjs'
-import { cardArt, cardMeta, castSvg, designSvg, nftMeta, nftSvg, ownerName, packSvg, profileSvg, shareSvg, tall, themeSvg, tierOf } from './cards.mjs'
+import { cardArt, cardMeta, castSvg, designSvg, listSvg, nftMeta, nftSvg, ownerName, packSvg, profileSvg, shareSvg, tall, themeSvg, tierOf } from './cards.mjs'
 import { cut, esc, FONTS, pictures } from './text.mjs'
 
 const NODE = process.env.NODE_URL || 'https://haatz.quilibrium.com'
@@ -273,6 +273,23 @@ async function packCard(p, tall = false) {
   const stills = (await Promise.all(p.stickers.slice(0, 24).map((s) => stickerStill(s.h)))).filter(Boolean).slice(0, (tall ? 4 : 3) * 3)
   const owner = await userByFid(p.fid).catch(() => null)
   return packSvg(p, tall, stills, owner)
+}
+
+/** One of our lists' share card (listSvg), with its first members' faces and its curator (its proof was checked when
+ *  it was saved). */
+async function listCard(l, tall = false) {
+  const fids = l.accounts.slice(0, tall ? 12 : 9)
+  const [found, curator] = await Promise.all([
+    // a node that fails fails the card, so a card missing its faces or curator isn't kept for this revision
+    fids.length ? nodeJson(`/v2/farcaster/user/bulk?fids=${fids.join(',')}`).then((r) => r?.users || []) : [],
+    nodeJson(`/v2/farcaster/user?fid=${l.curator.fid}`).then((r) => r?.user || null),
+  ])
+  const byFid = new Map(found.map((u) => [u.fid, u]))
+  const faces = await Promise.all(fids.map(async (fid) => {
+    const u = byFid.get(fid) || { fid }
+    return { u, pfp: u.pfp_url ? await dataUri(sized(u.pfp_url, 'w=176')).catch(() => null) : null }
+  }))
+  return listSvg({ ...l, words: l.words || [] }, tall, faces, curator)
 }
 
 // a design never changes, so neither does its card; called inside a render slot already (renders() isn't reentrant)
@@ -1421,8 +1438,19 @@ const server = createServer(async (req, res) => {
       if (listPage[2]) return res.writeHead(rec ? 200 : 404, { 'content-type': 'application/caster-list+json; charset=utf-8', 'cache-control': 'no-cache', 'access-control-allow-origin': '*' }).end(JSON.stringify(rec ? served(rec) : { error: 'no list here' }))
       if (!rec) return app()
       const l = rec.list
-      const desc = cut(l.description || `A list of ${l.accounts.length} Farcaster accounts on Quilcast.`, 280)
-      return html(page({ title: `${l.emoji ? `${l.emoji} ` : ''}${l.name} · Quilcast`, desc, path }).replace('</head>', () => `<link rel="alternate" type="application/caster-list+json" href="${esc(`${SITE}/l/${l.id}.json`)}" />\n</head>`))
+      const desc = cut(l.description || (l.accounts.length ? `A list of ${l.accounts.length === 1 ? '1 Farcaster account' : `${l.accounts.length} Farcaster accounts`} on Quilcast.` : `Every Farcaster cast with ${l.words.join(', ')}, on Quilcast.`), 280)
+      // ?v=<revision>: an edited list gets a new picture address (Farcaster clients keep an embed's picture for good)
+      const og = `${SITE}/og/l/${l.id}`
+      return html(page({ title: `${l.emoji ? `${l.emoji} ` : ''}${l.name} · Quilcast`, desc, path, image: `${og}.png?v=${l.revision}`, embed: `${og}.3x2.png?v=${l.revision}`, alt: `${l.name}, a list on Quilcast`, launch: { title: 'Open list', url: SITE + path } }).replace('</head>', () => `<link rel="alternate" type="application/caster-list+json" href="${esc(`${SITE}/l/${l.id}.json`)}" />\n</head>`))
+    }
+
+    const ogList = path.match(/^\/og\/l\/([0-9a-f-]{36})(\.3x2)?\.png$/)
+    if (ogList) {
+      const rec = ownList(ogList[1])
+      if (!rec) return res.writeHead(404).end()
+      const k = `list:${ogList[1]}${ogList[2] || ''}:${rec.list.revision}`
+      if (!pngs.has(k) && limited(`og:${ip}`, 30)) return res.writeHead(429).end()
+      return res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=600' }).end(await png(k, () => listCard(rec.list, !!ogList[2])))
     }
 
     const designPage = path.match(/^\/design\/([\w-]{10})$/)

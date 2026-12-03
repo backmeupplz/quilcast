@@ -268,6 +268,73 @@ export function packSvg(p, tall, stills, owner) {
 </svg>`
 }
 
+/** A list's share card, 1200×630 (or 1200×800, `tall`, for mini app embeds): its emoji, name, description, size and
+ *  curator on the left; on the right its first members' faces (`faces`: [{ u, pfp }], pfp a data URI or null), the
+ *  last one "+N" when there are more, or a word list's words. `curator` the account that signed it, or null. */
+export function listSvg(l, tall, faces, curator) {
+  const H = tall ? 800 : 630
+  const rows = tall ? 4 : 3
+  const cell = 150, gap = 18
+  const gx = 1200 - 64 - 3 * cell - 2 * gap
+  const words = !l.accounts.length
+  const slots = rows * 3
+  const more = l.accounts.length - (l.accounts.length > slots ? slots - 1 : slots)
+  const shown = more > 0 ? faces.slice(0, slots - 1) : faces.slice(0, slots)
+  // the faces fill the space whatever their number: one large, two by two, or three across
+  const k = Math.min(l.accounts.length, slots)
+  const cols = k <= 1 ? 1 : k <= 4 ? 2 : 3
+  const c = [0, 280, 210, cell][cols]
+  const mid = gx + (3 * cell + 2 * gap) / 2
+  const right = words
+    // the last pill reads "+N" when there are more words than fit
+    ? (l.words.length > rows + 2 ? [...l.words.slice(0, rows + 1), `+${l.words.length - rows - 1}`] : l.words).map((w, i, all) => {
+      const t = wrap(w, 34, 1200 - 64 - gx - 64, 1)[0], y = H / 2 - (all.length * 84 - 18) / 2 + i * 84, pw = Math.min(width(t, 34) + 64, 1200 - 64 - gx)
+      return `<rect x="${1136 - pw}" y="${y}" width="${pw}" height="66" rx="33" fill="#fff" fill-opacity="0.07"/>${textSvg([t], { x: 1136 - pw + 32, y: y + 45, size: 34, fill: '#edebf3' })}`
+    }).join('')
+    : Array.from({ length: k }, (_, i) => {
+      const row = Math.floor(i / cols), inRow = Math.min(cols, k - row * cols)
+      const cx = mid + (i % cols - (inRow - 1) / 2) * (c + gap), cy = H / 2 + (row - (Math.ceil(k / cols) - 1) / 2) * (c + gap)
+      const f = shown[i], rr = c * 0.44
+      if (more > 0 && i === k - 1) return `<circle cx="${cx}" cy="${cy}" r="${rr}" fill="#6447f5" fill-opacity="0.25"/><text x="${cx}" y="${cy + 12}" font-family="Inter" font-weight="800" font-size="34" fill="#e3dcff" text-anchor="middle">+${n(more)}</text>`
+      return `<clipPath id="f${i}"><circle cx="${cx}" cy="${cy}" r="${rr}"/></clipPath><circle cx="${cx}" cy="${cy}" r="${rr + 4}" fill="#2a2735"/>` +
+        // an account the node didn't know is a plain circle
+        (f?.pfp ? `<image href="${f.pfp}" x="${cx - rr}" y="${cy - rr}" width="${2 * rr}" height="${2 * rr}" preserveAspectRatio="xMidYMid slice" clip-path="url(#f${i})"/>` : f?.u?.display_name || f?.u?.username ? initial(nameOf(f.u), cx, cy + rr * 0.3, rr * 0.85, '#9893a5') : '')
+    }).join('')
+  const max = gx - 64 - 56
+  // a name too long for two lines takes three, smaller
+  const named = l.emoji ? `${cut(l.emoji, 8)} ${l.name}` : l.name
+  const fits = wrap(named, 58, max, 3, { bold: true }).length <= 2
+  const ts = fits ? 58 : 46, tl = fits ? 66 : 54
+  const title = wrap(named, ts, max, fits ? 2 : 3, { bold: true })
+  const desc = l.description ? wrap(l.description, 28, max, tall || title.length < 3 ? 2 : 1) : []
+  const count = words ? (l.words.length === 1 ? '1 word' : `${l.words.length} words`) : l.accounts.length === 1 ? '1 account' : `${n(l.accounts.length)} accounts`
+  const by = curator && fname(curator)
+  const meta = by ? `${count} · by @${by}` : count
+  // the block (name, description, count) centered between the logo and the button
+  const block = 26 + title.length * tl + (desc.length ? 14 + desc.length * 38 : 0) + 50
+  let y = Math.max(140, (H - block) / 2 - 10)
+  const out = [`<text x="64" y="${y}" font-family="Inter" font-weight="800" font-size="22" letter-spacing="3" fill="#a594ff">${words ? 'WORD LIST' : 'LIST'}</text>`]
+  y += 26 + 52
+  out.push(textSvg(title, { x: 64, y, lh: tl, size: ts, bold: true, weight: 800, fill: '#f4f2fa' }))
+  y += (title.length - 1) * tl
+  if (desc.length) out.push(textSvg(desc, { x: 64, y: y + 52, lh: 38, size: 28, fill: '#c9c4d8' })), (y += 14 + desc.length * 38)
+  out.push(textSvg([meta], { x: 64, y: y + 50, size: 26, fill: '#a7a2b8' }))
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${H}" viewBox="0 0 1200 ${H}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d1540"/><stop offset="0.6" stop-color="#110e1f"/><stop offset="1" stop-color="#0d0c11"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#6447f5" stop-opacity="0.35"/><stop offset="1" stop-color="#6447f5" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="${H}" fill="url(#bg)"/>
+  <circle cx="${gx + 1.5 * cell + gap}" cy="${H / 2}" r="${H * 0.62}" fill="url(#glow)"/>
+  ${logoTile(64, 60, 1.5)}
+  <text x="124" y="95" font-family="Inter" font-weight="800" font-size="30" fill="#edebf3">Quilcast</text>
+  ${out.join('\n  ')}
+  <rect x="64" y="${H - 124}" width="272" height="60" rx="30" fill="#6447f5"/>
+  <text x="200" y="${H - 85}" font-family="Inter" font-weight="700" font-size="24" fill="#fff" text-anchor="middle">Open in Quilcast</text>
+  ${right}
+</svg>`
+}
+
 // the same random spread every time a theme's card is drawn
 // the feed's icons (ui.tsx P)
 const ICONS = {
