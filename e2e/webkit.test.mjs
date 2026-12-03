@@ -1126,6 +1126,26 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  // #1303: Train adds the train embed to the first post, so it's off once that post's attachments fill it: past
+  // MAX_EMBEDS the train (or an attachment after it) would be dropped while the button showed on
+  test('Train is off once the first post has no room left for the train embed (#1303)', async () => {
+    const { page, ctx, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify(nodeAt) })
+    const gif = (i) => ({ url: `https://media.tenor.com/g${i}/a.gif`, cast: `https://media.tenor.com/g${i}/a.gif`, preview: `https://media.tenor.com/g${i}/p.gif`, title: `GIF ${i}` })
+    await ctx.route('**/api/gifs?*', (r) => r.fulfill({ json: [0, 1, 2, 3].map(gif) }))
+    await drawn(page)
+    await page.locator('#app .cast-btn').click()
+    const toolbar = page.locator('.modal .toolbar'), train = toolbar.getByRole('button', { name: 'Train', exact: true })
+    for (let i = 0; i < 4; i++) {
+      assert.ok(await train.isEnabled(), `Train with ${i} attachments`)
+      await toolbar.getByRole('button', { name: 'Add a GIF' }).click()
+      await page.getByRole('button', { name: `GIF ${i}`, exact: true }).click()
+      await page.locator('.modal .lk-gifs').waitFor({ state: 'detached' })
+    }
+    assert.ok(await train.isDisabled(), 'Train with 4 attachments')
+    assert.ok(await toolbar.getByRole('button', { name: 'Add a GIF' }).isDisabled())
+    await close()
+  })
+
   // #930: a cast past 1024 bytes offers to become an article, which replaces the article draft only when that's agreed to,
   // also with the article editor under the composer
   test('a cast too long to send becomes an article, asked first over an unfinished one (#930)', async () => {

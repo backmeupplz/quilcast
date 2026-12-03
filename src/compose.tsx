@@ -327,6 +327,7 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
   // cast starts over.
   const [cont, setCont] = useState<{ next: ThreadStart; root: string }>()
   // train mode (shared.ts TRAIN): the first post carries the train embed, so it gets a train button
+  // and only when that post has room for it: past MAX_EMBEDS castEmbeds would drop it (or a quote or photo after it)
   const [train, setTrain] = useState(false)
   // a mini app's links and the train embed went out with the first post
   const embeds = cont ? [] : train ? [...given, TRAIN] : given
@@ -411,12 +412,13 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
   const edit = async (s: Scheduled) => {
     if (!s.draft) return
     // a failed thread whose first posts went out opens with only the rest, replying to the last one out, so they go
-    // out once; one whose posts can't be told apart opens whole, with a warning
+    // out once; one whose posts can't be told apart opens whole, with a warning. The quote and the train embed went
+    // out with the first post, so the rest carries neither
     const rest = s.status === 'failed' ? (await w()).unsent(s) : null
     if (rest) {
       const hash = `0x${rest.parent}`
       const author = userOf(accounts.find((a) => a.done && a.fid === s.draft!.as) || as)
-      await open({ ...s.draft, parts: rest.parts, parent: hash, channel: undefined, quote: undefined, id: '', at: s.at }, standIn(hash, rest.last, author, s.at))
+      await open({ ...s.draft, parts: rest.parts, parent: hash, channel: undefined, quote: undefined, train: undefined, id: '', at: s.at }, standIn(hash, rest.last, author, s.at))
     } else await open({ ...s.draft, id: '', at: s.at })
     setGone(s.status === 'failed' && s.posted > 0 ? { posted: s.posted, total: s.hashes.length, again: !rest } : undefined)
     setDraft(undefined)
@@ -814,7 +816,7 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
           <button class="icon-btn" aria-label={t('Add an emoji')} title={t('Add an emoji')} onMouseDown={grabCaret} onClick={(e) => (keyed(e), openEmoji())}><Icon d={P.smile} /></button>
           <button class={`icon-btn${md ? ' on' : ''}`} aria-label={t('Markdown')} title={t('Markdown')} aria-pressed={md} onClick={() => setMd(!md)}><Icon d={P.markdown} /></button>
           {canDraft && <button class={`icon-btn${timing ? ' on' : ''}`} aria-label={t('Schedule')} title={t('Schedule')} aria-pressed={timing} disabled={busy} onClick={() => (timing ? (setTiming(false), setWhen(undefined)) : (setTiming(true), setWhen((x) => x || Math.ceil((Date.now() + 3600e3) / 300e3) * 300e3)))}><Icon d={P.clock} /></button>}
-          {!cont && <button class={`icon-btn${train ? ' on' : ''}`} aria-label={t('Train')} title={t('Train: anyone can tap the train button to quote this cast with the same text')} aria-pressed={train} disabled={busy} onClick={() => (train ? setTrain(false) : trainOk('start').then((ok) => ok && setTrain(true)))}><Icon d={P.train} /></button>}
+          {!cont && <button class={`icon-btn${train ? ' on' : ''}`} aria-label={t('Train')} title={t('Train: anyone can tap the train button to quote this cast with the same text')} aria-pressed={train} disabled={busy || (!train && !embedRoom(parts[0].files.length, fixed(0)))} onClick={() => (train ? setTrain(false) : trainOk('start').then((ok) => ok && setTrain(true)))}><Icon d={P.train} /></button>}
           <span class="wrap-menu">
             <button class={`icon-btn${actions ? ' on' : ''}`} aria-label={t('Composer actions')} title={t('Composer actions')} aria-haspopup="menu" disabled={busy || uploading} onClick={() => setActions(!actions)}><Icon d={P.apps} /></button>
             {actions && (

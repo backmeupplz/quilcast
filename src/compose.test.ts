@@ -272,6 +272,20 @@ test('a train link in the text (a composer action\'s, say) starts no train: only
   assert.deepEqual(castEmbeds('all aboard', ['https://quilcast.com/train']), ['https://quilcast.com/train'])
 })
 
+test('the Train button is on only while the first post has room, so the train embed always goes out (#1303)', () => {
+  const q = { fid: 1, hash: '0x1' }
+  for (let given = 0; given <= MAX_EMBEDS + 1; given++)
+    for (let files = 0; files <= MAX_EMBEDS; files++)
+      for (const quote of [undefined, q]) {
+        const app = Array.from({ length: given }, (_, i) => `https://app.example/${i}`), fs = Array.from({ length: files }, (_, i) => photo(i))
+        // compose.tsx: the Train button is off when embedRoom leaves nothing for TRAIN
+        if (!embedRoom(fs.length, +!!quote + app.length)) continue
+        const out = castEmbeds('all aboard', postMedia([...app, TRAIN], fs), quote)
+        assert.equal(out.length, given + files + 1 + +!!quote, `${given} ${files} ${!!quote}`)
+        assert.ok(out.includes(TRAIN))
+      }
+})
+
 test('a compose link fills the composer with checked parts only', () => {
   const hash = '0x' + 'AB'.repeat(20)
   const q = `?text=${encodeURIComponent('hello & bye')}&embeds[]=https://quilcast.com&embeds[]=javascript:alert(1)&embeds[]=https://a.example/&embeds[]=https://b.example/&channelKey=dev&parentCastHash=${hash}`
