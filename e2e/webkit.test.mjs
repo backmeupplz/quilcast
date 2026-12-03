@@ -1218,4 +1218,15 @@ describe('the app in WebKit', { concurrency: true }, () => {
     assert.deepEqual(errors, [])
     await close()
   })
+
+  test("Make it my own starts a new list with someone else's list in it", async () => {
+    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
+    // (the fake node has no notifications or direct casts for the account: not this test's)
+    const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) }, { path: `/l/${LIST}` })
+    await page.getByRole('link', { name: 'Make it my own' }).click()
+    await until(async () => (await page.getByLabel('Name').inputValue()) === 'Lookers')
+    assert.equal(await page.getByRole('button', { name: 'Delete' }).count(), 0)
+    assert.equal(await page.locator('.list-editor .row').count(), 1)
+    await close()
+  })
 })

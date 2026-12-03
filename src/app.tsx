@@ -8,7 +8,7 @@ import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
 import { castText, composeLink, imagesIn, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
-import { ago, AppIcon, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
+import { ago, AppIcon, copyText, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
 import { lang, LANGS, loadLang, t, tn } from './i18n.ts'
@@ -1659,7 +1659,9 @@ function ListView({ link }: { link: string }) {
         <div class="row-top">
           <span class="list-emoji" aria-hidden="true">{l.emoji || '📋'}</span>
           <span class="btns">
-            {mine && <a class="btn ghost small" href={`/l/${l.id}/edit`}>{t('Edit')}</a>}
+            {mine ? <a class="btn ghost small" href={`/l/${l.id}/edit`}>{t('Edit')}</a> : account?.done && <a class="btn ghost small" href={`/l/new?${new URLSearchParams({ url: link })}`}>{t('Make it my own')}</a>}
+            <button class="btn ghost small" onClick={() => copyText(Promise.resolve(link), 'Link copied', "Couldn't copy the link.")}>{t('Copy link')}</button>
+            <button class="btn ghost small" onClick={() => requireAccount() && shell.compose({ embeds: [link] })}>{t('Share')}</button>
             <button class={`btn small${on ? ' ghost' : ''}`} aria-pressed={on} onClick={() => keepList({ link, name: l.name, emoji: l.emoji, id: l.id, revision: l.revision }, !on)}>{on ? t('Remove from Home') : t('Add to Home')}</button>
           </span>
         </div>
@@ -1732,7 +1734,9 @@ function MyLists() {
 }
 
 /** /l/new and /l/<id>/edit: one of the account's lists, made or changed here and signed by this browser's key. Words
- *  with accounts keep only casts that have one; words alone make a list of every cast that has one. */
+ *  with accounts keep only casts that have one; words alone make a list of every cast that has one. /l/new?url=<link>
+ *  starts from another app's list (TabbyCats', say): a new list of ours with its contents, its own id, so the two
+ *  don't pass for versions of each other. Editing it where it lives is that app's to allow. */
 function ListEditor({ id }: { id?: string }) {
   const [old, setOld] = useState<CasterList | null>(null)
   const [name, setName] = useState('')
@@ -1746,9 +1750,10 @@ function ListEditor({ id }: { id?: string }) {
   const [dropping, setDropping] = useState(false)
   const [, force] = useState(0)
   useEffect(() => {
-    if (!id) return
-    loadList(ownLink(id)).then((l) => {
-      setOld(l)
+    const from = id ? ownLink(id) : new URLSearchParams(location.search).get('url')
+    if (!from) return
+    loadList(from).then((l) => {
+      if (id) setOld(l)
       setName(l.name), setEmoji(l.emoji), setDesc(l.description), setFids(l.accounts), setWords((l.accounts.length ? l.only : l.words).join(', ')), setListed(l.listed !== false)
       loadUsers(l.accounts.slice(0, 200)).then(() => force((x) => x + 1))
     }, (e) => toast(t(e.message)))

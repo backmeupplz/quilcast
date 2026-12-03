@@ -130,6 +130,7 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 /* a portable list's page (app.tsx ListView) */
 .caster-list .list-emoji { font-size: 48px; line-height: 72px; }
 .caster-list .list-signed { color: var(--accent); font-weight: 700; }
+.caster-list .row-top .btns { flex-wrap: wrap; justify-content: flex-end; }
 .list-row .list-emoji { font-size: 28px; width: 40px; text-align: center; flex: none; }
 .list-row .muted { font-size: 14px; }
 .list-editor { display: flex; flex-direction: column; gap: 10px; }
