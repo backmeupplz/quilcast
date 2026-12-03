@@ -594,8 +594,9 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
   // which takes no embed slot (castEmbeds). Its alt text is the sticker's own emoji, less anything Markdown would read.
   // With SEND_EMOJIS, the alt text is a :label: named after that emoji instead, and the cast sends the sticker as an
   // inline custom emoji while it has a free embed slot (fc.ts castBody).
-  const sticker = (url: string, e: string) =>
-    !md ? gif(url)
+  // an attached one keeps the picker's marker (shared.ts markedSticker); one in the text is the bare address
+  const sticker = (marked: string, e: string, url = marked.split('#')[0]) =>
+    !md ? gif(marked)
     : SEND_EMOJIS ? (setGifs(false), import('./emoji.tsx').then((m) => insert(`![:${m.shortcode(e)}:](${url})`), () => toast('Something went wrong and Quilcast stopped. Reloading the page usually fixes it.')))
     : (setGifs(false), insert(`![${e.replace(/[[\]\n`*_~|\\]/g, '').trim() || 'sticker'}](${url})`))
   // every attachment counts here, even one the text shows inline (not sent, see slots): the author may take that picture

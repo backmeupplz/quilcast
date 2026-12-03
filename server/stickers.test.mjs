@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { renderAsync } from '@resvg/resvg-js'
-import { loadStickers, pruning, stickerFile, stickerStill } from './stickers.mjs'
+import { createHash } from 'node:crypto'
+import * as stickers from './stickers.mjs'
+import { loadStickers, manifest, pruning, stickerFile, stickerStill } from './stickers.mjs'
 
 const svgPng = async (w, h, body) => (await renderAsync(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)).asPng()
 // stickerStill's data URI as PNG bytes
@@ -86,4 +88,31 @@ test('stills kept of a cropped first frame (smaller than the canvas) go when the
   assert.ok(!existsSync(join(files, `${bad}.png`)))
   assert.ok(existsSync(join(files, `${good}.png`)) && existsSync(join(files, `${plain}.png`)))
   assert.deepEqual(size(await still(bad)), [320, 320])
+})
+
+test("stickers made before manifests get their SHA-256 and size at load; a big pack's manifest comes in parts of 100", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'stickers-test-'))
+  await loadStickers(tmp)
+  const [png] = await frameFiles(tmp, 200, 120, ['<rect width="200" height="120" fill="#f00"/>'])
+  const h = 'c'.repeat(24)
+  execFileSync('img2webp', ['-lossless', png, '-o', stickerFile(h)], { stdio: 'ignore' })
+  // as the files were before: a WebP alone, which the next load backfills
+  await loadStickers(tmp)
+  assert.equal(await stickers.backfill, 1)
+  const facts = JSON.parse(readFileSync(join(tmp, 'stickers', 'files', `${h}.json`), 'utf8'))
+  assert.deepEqual(facts, { sha256: createHash('sha256').update(readFileSync(stickerFile(h))).digest('hex'), width: 200, height: 120 })
+  await loadStickers(tmp)
+  assert.equal(await stickers.backfill, 0)
+  // 230 stickers (the same file): parts 1 and 2 hold 100, part 3 the last 30, and there's no part 4
+  const p = { id: 'Ab_-0123', fid: 7, title: 'Big', stickers: Array.from({ length: 230 }, (_, i) => ({ h, e: i ? '' : '🔥' })) }
+  const parts = await Promise.all([1, 2, 3, 4].map((n) => manifest(p, n, { username: 'ada', display_name: 'Ada' })))
+  assert.deepEqual(parts.map((m) => m?.stickers.length), [100, 100, 30, undefined])
+  assert.deepEqual(parts.slice(0, 3).map((m) => [m.id, m.name]), [['quilcast-01bffed35db7', 'Big'], ['quilcast-01bffed35db7-2', 'Big (2)'], ['quilcast-01bffed35db7-3', 'Big (3)']])
+  assert.deepEqual(parts[0].author, { name: 'Ada', url: 'https://quilcast.com/u/ada' })
+  assert.deepEqual(parts.slice(0, 3).map((m) => m.description), [100, 100, 30].map((n) => `${n} stickers, made on Quilcast: https://stickers.quilcast.com/Ab_-0123`))
+  assert.deepEqual(parts[0].stickers[0], { id: h, name: '🔥', alt: '🔥', url: `https://quilcast.com/st/Ab_-0123/${h}.webp`, mimeType: 'image/webp', ...facts, tags: ['🔥'], emojis: ['🔥'] })
+  assert.deepEqual([parts[0].stickers[1].name, parts[0].stickers[1].tags, 'emojis' in parts[0].stickers[1]], ['Sticker', [], false])
+  // an account with no username is named by its fid, and an empty pack has no manifest
+  assert.deepEqual((await manifest(p)).author, { name: 'fid:7' })
+  assert.equal(await manifest({ ...p, stickers: [] }), null)
 })

@@ -249,6 +249,30 @@ pub struct Sticker {
 pub fn sticker_url(pack: &str, h: &str) -> String {
     format!("https://quilcast.com/st/{pack}/{h}.webp")
 }
+/// A sticker as an attached embed: its address with Vibeshift's draft 0.2 marker naming its pack's manifest (the part
+/// its place `at` in the pack falls in) and its id (src/shared.ts markedSticker).
+pub fn marked_sticker(pack: &str, h: &str, at: usize) -> String {
+    let part = at / 100 + 1;
+    let manifest = format!("https://quilcast.com/stickers/{pack}/pack{}.json", if part > 1 { format!("-{part}") } else { String::new() });
+    format!("{}#sticker=v1&pack={}&id={h}", sticker_url(pack, h), manifest.replace(':', "%3A").replace('/', "%2F"))
+}
+/// Whether an embed is another client's sticker by that marker (src/shared.ts markedOther): an https .webp, .png or
+/// .gif of at most 256 bytes whose fragment says sticker=v1, with pack and id together or neither, none of them twice,
+/// and no inline custom emoji label.
+pub fn marked_other(u: &str) -> bool {
+    let Some((addr, frag)) = u.strip_prefix("https://").and_then(|r| r.split_once('#')) else { return false };
+    let path = addr.split('?').next().unwrap_or("").to_ascii_lowercase();
+    let Some((_, path)) = path.split_once('/') else { return false };
+    if u.len() > 256 || ![".webp", ".png", ".gif"].iter().any(|e| path.ends_with(e)) {
+        return false;
+    }
+    let all = |k: &str| frag.split('&').filter_map(|p| p.split_once('=').filter(|(x, _)| *x == k).map(|(_, v)| v)).collect::<Vec<_>>();
+    all("sticker") == ["v1"] && all("emoji").is_empty() && all("pack").len() == all("id").len() && all("id").len() <= 1
+}
+/// Whether a picture is drawn as a sticker: Quilcast's, marked or not, or another client's marked one.
+pub fn is_sticker(u: &str) -> bool {
+    sticker_pack(u).is_some() || marked_other(u)
+}
 /// The pack a sticker's address names, or None for any other picture (src/shared.ts stickerPack).
 pub fn sticker_pack(u: &str) -> Option<&str> {
     let rest = u.strip_prefix("https://quilcast.com/st/")?;
@@ -718,11 +742,11 @@ impl App {
         self.add_ready(url, text::safe_url(&g.preview));
     }
     /// A sticker from the picker goes on the post being written, as a GIF does.
-    pub fn pick_sticker(&mut self, pack: &str, h: &str) {
+    pub fn pick_sticker(&mut self, pack: &str, h: &str, at: usize) {
         if self.room() == 0 {
             return self.say(format!("A cast holds {MAX_EMBEDS} pictures or videos at most."));
         }
-        self.add_ready(sticker_url(pack, h), None);
+        self.add_ready(marked_sticker(pack, h, at), None);
     }
     fn add_ready(&mut self, url: String, preview: Option<String>) {
         self.attach_seq += 1;

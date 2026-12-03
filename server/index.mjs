@@ -33,7 +33,7 @@ import { addPoll, getPoll, loadPolls, no, pollCard, tally, vote } from './poll.m
 import { cancelScheduled, getScheduled, loadScheduled, putScheduled, watchScheduled } from './scheduled.mjs'
 import { getPrefs, loadPrefs, putPrefs } from './prefs.mjs'
 import { getPin, loadPins, putPin } from './pins.mjs'
-import { getJob, getPack, isSticker, listPacks, loadStickers, postStickers, stickerFile, stickerStill } from './stickers.mjs'
+import { getJob, getPack, isSticker, listPacks, loadStickers, manifest, postStickers, stickerFile, stickerStill } from './stickers.mjs'
 import { gallery, getTheme, importSkin, loadThemes, putTheme, quorumSkin } from './themes.mjs'
 import { body as profileBody, clip, describe, fname, hidden, ld, nameOf, pathOf } from './profile.mjs'
 import { rss, shown } from './feed.mjs'
@@ -1414,6 +1414,16 @@ const server = createServer(async (req, res) => {
       return res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' }).end(p)
     }
 
+    // a pack for other clients, as Terminus and Vibeshift read packs (server/stickers.mjs manifest)
+    const packFile = path.match(/^\/stickers\/([\w-]{8})\/pack(?:-([2-9]|[1-9]\d{1,3}))?\.json$/)
+    if (packFile) {
+      if (limited(`look:${ip}`, 300)) return json(429, null)
+      const p = await getPack(packFile[1])
+      const m = p && (await manifest(p, Number(packFile[2] || 1), await userByFid(p.fid).catch(() => null)))
+      if (!m) return json(404, { error: 'not found' })
+      res.setHeader('access-control-allow-origin', '*')
+      return json(200, m, 'public, max-age=300')
+    }
     const packPage = path.match(/^\/stickers\/([\w-]{8})$/)
     if (packPage) {
       const p = await getPack(packPage[1])

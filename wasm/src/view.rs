@@ -373,11 +373,14 @@ fn embeds(app: &App, c: &Cast) -> Option<V> {
         return None;
     }
     let mut box_ = el("div").class("embeds");
-    // a sticker is drawn as it is, with no frame, and opens its pack on quilcast.com (src/ui.tsx Sticker)
-    let (stickers, urls): (Vec<&String>, Vec<&String>) = urls.iter().partition(|u| crate::compose::sticker_pack(u).is_some());
+    // a sticker is drawn as it is, with no frame, and opens its pack on quilcast.com (src/ui.tsx Sticker); another
+    // client's marked one comes through our proxy and opens nothing
+    let (stickers, urls): (Vec<&String>, Vec<&String>) = urls.iter().partition(|u| crate::compose::is_sticker(u));
     for u in stickers {
-        let pack = crate::compose::sticker_pack(u).unwrap_or_default();
-        box_ = box_.kid(external(format!("https://quilcast.com/stickers/{pack}")).class("sticker").attr("aria-label", "Sticker").kid(el("img").attr("src", u.clone()).attr("alt", "").attr("loading", "lazy")));
+        box_ = box_.kid(match crate::compose::sticker_pack(u) {
+            Some(pack) => external(format!("https://quilcast.com/stickers/{pack}")).class("sticker").attr("aria-label", "Sticker").kid(el("img").attr("src", u.clone()).attr("alt", "").attr("loading", "lazy")),
+            None => el("span").class("sticker").attr("role", "img").attr("aria-label", "Sticker").kid(el("img").attr("src", text::proxied(u.split('#').next().unwrap_or(u))).attr("alt", "").attr("loading", "lazy").attr("referrerpolicy", "no-referrer")),
+        });
     }
     let imgs: Vec<&String> = urls.iter().copied().filter(|u| text::is_img(u)).collect();
     if !imgs.is_empty() {
@@ -1541,11 +1544,11 @@ fn stickers_pane(app: &App, tab: usize) -> V {
             }
             let pack = &packs[at];
             let mut grid = el("div").class("stk-grid");
-            for s in &pack.stickers {
+            for (i, s) in pack.stickers.iter().enumerate() {
                 let (id, h) = (pack.id.clone(), s.h.clone());
                 grid = grid.kid(button("").attr("aria-label", if s.e.is_empty() { "Sticker".to_string() } else { s.e.clone() }).attr("title", s.e.clone()).key(s.h.clone())
                     .kid(el("img").attr("src", crate::compose::sticker_url(&pack.id, &s.h)).attr("alt", "").attr("loading", "lazy"))
-                    .click(move |a| a.pick_sticker(&id, &h)));
+                    .click(move |a| a.pick_sticker(&id, &h, i)));
             }
             p.kid(head(Some(tabs.into()))).kid(grid).into()
         }

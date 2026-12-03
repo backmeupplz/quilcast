@@ -18,6 +18,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { address, ecSign, rawEd } from '../src/fc.ts'
 import { verify } from '../scripts/verify.mjs'
+import { imageInfo } from './net.mjs'
 import { embedOf, hostGet, pngStub, signed, sizeOf, thread, until, uploaded } from './testkit.mjs'
 
 const listen = (srv) => new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv.address().port)))
@@ -933,6 +934,33 @@ test('sticker packs: made, filled from a picture and from Telegram, shared, adde
   assert.equal((await fetch(`${base}/og/stickers/${pack.id}.png`)).headers.get('content-type'), 'image/png')
   const short = await new Promise((ok) => request(`${base}/${pack.id}`, { headers: { host: 'stickers.quilcast.com' } }, (r) => ok(r.resume().headers.location)).end())
   assert.equal(short, `https://quilcast.test/stickers/${pack.id}`)
+  // the pack for other clients: a farcaster-sticker-pack v1 manifest as Terminus checks it, its stickers at the
+  // addresses casts embed, each with the SHA-256 and size of the bytes served there
+  const mr = await fetch(`${base}/stickers/${pack.id}/pack.json`)
+  assert.equal(mr.headers.get('access-control-allow-origin'), '*')
+  const text = await mr.text()
+  const m = JSON.parse(text)
+  assert.ok(text.length < 128e3)
+  assert.deepEqual([m.format, m.version, m.name], ['farcaster-sticker-pack', 1, 'My pack'])
+  const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/
+  assert.match(m.id, ID)
+  assert.equal(m.id, `quilcast-${Buffer.from(pack.id, 'base64url').toString('hex')}`)
+  assert.ok(m.stickers.length >= 1 && m.stickers.length <= 100)
+  assert.equal(new Set(m.stickers.map((x) => x.id)).size, m.stickers.length)
+  assert.deepEqual(m.stickers.slice(0, 3).map((x) => [x.id, x.alt, x.tags]), full.stickers.map((x) => [x.h, x.e, [x.e]]))
+  for (const x of m.stickers) {
+    assert.match(x.id, ID)
+    assert.equal(x.url, `https://quilcast.com/st/${pack.id}/${x.id}.webp`)
+    assert.equal(x.mimeType, 'image/webp')
+    const bytes = Buffer.from(await (await fetch(`${base}/st/${pack.id}/${x.id}.webp`)).arrayBuffer())
+    assert.equal(x.sha256, createHash('sha256').update(bytes).digest('hex'))
+    const { w, h } = imageInfo(bytes)
+    assert.deepEqual([x.width, x.height], [w, h])
+    assert.ok(w > 0 && w <= 512 && h > 0 && h <= 512)
+  }
+  // there's no second part of a pack this small, and no pack that isn't there
+  assert.equal((await fetch(`${base}/stickers/${pack.id}/pack-2.json`)).status, 404)
+  assert.equal((await fetch(`${base}/stickers/zzzzzzzz/pack.json`)).status, 404)
   // someone else adds it, but can't change it
   assert.equal((await call(9, { op: 'save', pack: pack.id })).status, 200)
   assert.deepEqual((await (await fetch(`${base}/api/stickers/9`)).json()).map((p) => p.id), [pack.id])

@@ -1,10 +1,11 @@
 // Sticker packs, Telegram style (server/stickers.mjs): the picker in the composer and in messages, and the pages at
 // /stickers (your packs, a new one, a Telegram import) and /stickers/<id> (a pack: add it, share it, change your own).
-// A sticker goes out as a picture at quilcast.com/st/<pack>/<hash>.webp; ui.tsx draws those as stickers.
+// A sticker goes out as a picture at quilcast.com/st/<pack>/<hash>.webp, attached with Vibeshift's sticker marker
+// (shared.ts markedSticker); ui.tsx draws those as stickers.
 import { useEffect, useState } from 'preact/hooks'
 import { account, getJson, getUser, go, type User } from './api.ts'
 import { t, tn } from './i18n.ts'
-import { stickerUrl } from './shared.ts'
+import { markedSticker } from './shared.ts'
 import { handle, Header, Icon, P, shell, stop, toast, useOn, userPath } from './ui.tsx'
 import { stickerOp } from './write.ts'
 
@@ -66,7 +67,7 @@ export function StickerPicker({ pick, close, manage = () => (close(), go('/stick
         <button class="btn ghost small" onClick={close}>{t('Back')}</button>
       </div>
       {!packs ? <div class="spinner" /> : !p ? <Empty go={manage} /> : (
-        <div class="stk-grid">{p.stickers.map((s) => <button aria-label={s.e || t('Sticker')} title={s.e} onClick={() => pick(stickerUrl(p.id, s.h), s.e)}><img src={src(p.id, s.h)} alt="" loading="lazy" /></button>)}</div>
+        <div class="stk-grid">{p.stickers.map((s, i) => <button aria-label={s.e || t('Sticker')} title={s.e} onClick={() => pick(markedSticker(p.id, s.h, i), s.e)}><img src={src(p.id, s.h)} alt="" loading="lazy" /></button>)}</div>
       )}
     </div>
   )

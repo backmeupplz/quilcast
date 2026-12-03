@@ -2903,13 +2903,22 @@ mod tests {
         };
         assert_eq!(packs.len(), 1, "an empty pack gets no tab");
         assert_eq!(packs[0].stickers.len(), 1, "only stickers an address can hold");
-        app.pick_sticker("Pack_1-x", h);
+        app.pick_sticker("Pack_1-x", h, 0);
         let c = app.compose.as_ref().unwrap();
-        let url = format!("https://quilcast.com/st/Pack_1-x/{h}.webp");
+        // attached with Vibeshift's draft 0.2 marker, as src/shared.ts markedSticker writes it
+        let url = format!("https://quilcast.com/st/Pack_1-x/{h}.webp#sticker=v1&pack=https%3A%2F%2Fquilcast.com%2Fstickers%2FPack_1-x%2Fpack.json&id={h}");
         assert_eq!(c.posts[0].media[0].url.as_deref(), Some(url.as_str()));
         assert_eq!(crate::compose::sticker_pack(&url), Some("Pack_1-x"));
         assert_eq!(crate::compose::sticker_pack("https://quilcast.com/st/Pack_1-x/zz.webp"), None);
         assert_eq!(crate::compose::sticker_pack("https://evil.com/st/Pack_1-x/0123456789abcdef01234567.webp"), None);
+        assert!(crate::compose::marked_sticker("Pack_1-x", h, 100).contains("%2Fpack-2.json&id="));
+        // another client's marked sticker is one too; an unmarked or malformed one, or an inline emoji, isn't
+        use crate::compose::is_sticker;
+        assert!(is_sticker("https://a.b/wave.webp#sticker=v1"));
+        assert!(is_sticker("https://a.b/wave.png?v=2#sticker=v1&pack=https%3A%2F%2Fa.b%2Fp.json&id=wave"));
+        for u in ["https://a.b/wave.webp", "https://a.b/wave.jpg#sticker=v1", "https://a.b/wave.webp#sticker=v2", "https://a.b/wave.webp#sticker=v1&pack=x", "https://a.b/wave.webp#sticker=v1&emoji=wave", "http://a.b/wave.webp#sticker=v1"] {
+            assert!(!is_sticker(u), "{u}");
+        }
     }
 
     #[test]

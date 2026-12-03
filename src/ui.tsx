@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, ALERTS, articleNow, articleOf, back, follow, get, getJson, go, read, readArticle, save, mine, mineVersion, taps, tapped, myUser, got, posting, safeUrl, settings, users, type ArticleRead, type Cast, type User } from './api.ts'
 import { ARTICLE, cardOpening, coverOf, headOf, isArticle, segments, type Embed, type Part } from './article.ts'
-import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, packLink, isTrain, themeId, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
+import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
 export { spaceOf }
 import type { AppMeta } from './miniapp.tsx'
 import { legacy } from './channels.ts'
@@ -464,10 +464,13 @@ export function Video({ src }: { src: string }) {
 
 /** Images (up to four in a grid, opening the viewer) and videos from a list of URLs. */
 // `images`: every url is an image, whatever it looks like (an unfurl found the type)
-/** A sticker (src/stickers.tsx) as it is, with no frame, opening its pack; served by whichever server this app is on. */
-export const Sticker = ({ u }: { u: string }) => (
-  <a class="sticker" href={`/stickers/${stickerPack(u)}`} onClick={stop} aria-label={t('Sticker')}><img src={new URL(u).pathname} alt="" /></a>
-)
+/** A sticker (src/stickers.tsx) as it is, with no frame, opening its pack; served by whichever server this app is on.
+ *  Another client's marked one (shared.ts markedOther) comes through our proxy, without its marker, and opens nothing. */
+export const Sticker = ({ u }: { u: string }) => {
+  const pack = stickerPack(u)
+  if (!pack) return <span class="sticker" role="img" onClick={stop} aria-label={t('Sticker')}><img src={proxied(u.split('#')[0])} alt="" referrerpolicy="no-referrer" /></span>
+  return <a class="sticker" href={`/stickers/${pack}`} onClick={stop} aria-label={t('Sticker')}><img src={new URL(u).pathname} alt="" /></a>
+}
 
 /** A picture that couldn't be shown, as a link to it: its host and file name. */
 function ImgLink({ u }: { u: string }) {
@@ -488,8 +491,8 @@ function ImgLink({ u }: { u: string }) {
 
 export function Media({ urls: given, images }: { urls: string[]; images?: boolean }) {
   const all = given.flatMap((u) => safeUrl(u) ?? [])
-  const stickers = all.filter(stickerPack)
-  const urls = all.filter((u) => !stickerPack(u))
+  const stickers = all.filter(isStickerUrl)
+  const urls = all.filter((u) => !isStickerUrl(u))
   const imgs = images ? urls : urls.filter(isImg)
   // a picture that won't load (gone, or too big for /api/img) becomes a link to it instead of leaving nothing
   const [bad, setBad] = useState<string[]>([])

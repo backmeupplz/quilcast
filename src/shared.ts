@@ -9,6 +9,25 @@ export const isImg = (u: string) => /\.(png|jpe?g|gif|webp|avif)([?#]|$)/i.test(
  *  quilcast.com, as other Farcaster clients show it from there; sent as an inline custom emoji, it carries a fragment. */
 export const stickerPack = (u: string) => u.match(/^https:\/\/quilcast\.com\/st\/([\w-]{8})\/[0-9a-f]{24}\.webp(?:#.*)?$/)?.[1] || null
 export const stickerUrl = (pack: string, h: string) => `https://quilcast.com/st/${pack}/${h}.webp`
+/** A pack's manifest for other clients (server/stickers.mjs manifest), 100 stickers to each part. */
+export const packManifest = (pack: string, part = 1) => `https://quilcast.com/stickers/${pack}/pack${part > 1 ? `-${part}` : ''}.json`
+/** A sticker as an attached embed: its address with Vibeshift's draft 0.2 marker naming its pack's manifest (the part
+ *  its place `at` in the pack falls in) and its id, so other clients draw it as a sticker and can offer the pack. */
+// ponytail: the part is the sticker's place when it's sent, so reordering a pack past 100 can leave an old cast naming
+// a part that no longer has it (it still draws, the pack claim fails); a per-sticker part kept on the server if that bites
+export const markedSticker = (pack: string, h: string, at = 0) =>
+  `${stickerUrl(pack, h)}#${new URLSearchParams({ sticker: 'v1', pack: packManifest(pack, Math.floor(at / 100) + 1), id: h })}`
+/** Whether an embed is another client's sticker by that marker: an https .webp, .png or .gif of at most EMBED_BYTES
+ *  whose fragment says sticker=v1, with pack and id together or neither, none of them twice. One with an inline custom
+ *  emoji's label is that instead (emojiOf). */
+export function markedOther(u: string) {
+  const m = u.match(/^https:\/\/[^/?#]+\/[^?#]*\.(?:webp|png|gif)(?:\?[^#]*)?#(.*)$/i)
+  if (!m || new TextEncoder().encode(u).length > EMBED_BYTES) return false
+  const q = new URLSearchParams(m[1]), n = (k: string) => q.getAll(k).length
+  return q.get('sticker') === 'v1' && n('sticker') === 1 && !q.has('emoji') && n('pack') === n('id') && n('id') <= 1
+}
+/** Whether a picture is drawn as a sticker: Quilcast's, marked or not, or another client's marked one. */
+export const isStickerUrl = (u: string) => !!stickerPack(u) || markedOther(u)
 /** Inline custom emojis, per the FIP draft "Inline Custom Emoji" in its url-fragment form (farcasterorg/protocol
  *  discussion #28, comment 19866410, with the cap of comments 19978929 and 20000068): a url embed whose fragment is a
  *  sticker marker (Vibeshift's sticker draft 0.2) plus `emoji=<label>` is drawn in the line wherever the text says

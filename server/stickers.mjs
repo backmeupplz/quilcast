@@ -3,10 +3,13 @@
 // embed that every Farcaster client shows; Quilcast draws it as a sticker.
 //   <data>/stickers/packs/<id>.json    { id, fid (the owner), title, stickers: [{ h, e }] } (h = file hash, e = emoji)
 //   <data>/stickers/files/<h>.webp     each sticker once; kept after a pack drops it, since casts still show it
+//   <data>/stickers/files/<h>.json     its { sha256, width, height }, for manifests (made with it, or backfilled at load)
 //   <data>/stickers/saved/<fid>.json   the account's packs (the picker's tabs), newest first, its own included
 //   GET  /st/<pack>/<h>.webp           a sticker
 //   GET  /api/stickers/<fid>           the account's packs
 //   GET  /api/stickers/pack/<id>       one pack
+//   GET  /stickers/<id>/pack.json      the pack for other clients (manifest): Vibeshift's farcaster-sticker-pack v1,
+//                                      as Terminus reads it; past 100 stickers, pack-2.json and so on
 //   POST /api/stickers/<fid>           a change, signed by the account's Farcaster key ("quilcast-stickers"): { op, … }
 //   GET  /api/stickers/job/<id>        how a Telegram import is going
 // Telegram packs come through the Bot API (TELEGRAM_BOT_TOKEN, the one reports use): still stickers are kept as they
@@ -20,6 +23,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { fail, gate, imageInfo, keep, parseJson, readJsonFile, readText, writeAtomic } from './net.mjs'
 import { keySigned } from './looks.mjs'
+import { stickerUrl } from '../src/shared.ts'
 import { renderAsync } from '@resvg/resvg-js'
 
 const run = promisify(execFile)
@@ -39,8 +43,10 @@ export async function loadStickers(dataDir) {
   dir = join(dataDir, 'stickers')
   await Promise.all(['packs', 'files', 'saved'].map((d) => mkdir(join(dir, d), { recursive: true })))
   pruning = pruneCroppedStills()
+  backfill = backfillFacts()
 }
 export let pruning = Promise.resolve(0)
+export let backfill = Promise.resolve(0)
 const packFile = (id) => join(dir, 'packs', `${id}.json`)
 const savedFile = (fid) => join(dir, 'saved', `${fid}.json`)
 export const stickerFile = (h) => join(dir, 'files', `${h}.webp`)
@@ -98,12 +104,73 @@ export const toWebp = (buf, kind) =>
     }
   })
 
-/** Keep a sticker's WebP (and its still); its name is its hash. */
+/** Keep a sticker's WebP (and its still, and its facts); its name is its hash. */
 async function keepFile({ webp, still }) {
-  const h = createHash('sha256').update(webp).digest('hex').slice(0, 24)
+  const f = factsOf(webp)
+  const h = f.sha256.slice(0, 24)
   if (still) await writeAtomic(stillFile(h), still)
   if (!(await stat(stickerFile(h)).catch(() => null))) await writeAtomic(stickerFile(h), webp)
+  await writeAtomic(factsFile(h), JSON.stringify(f))
   return h
+}
+
+// what a manifest says of a sticker's file: its whole SHA-256 (its name is the start of it) and its size
+const factsFile = (h) => join(dir, 'files', `${h}.json`)
+const factsOf = (webp) => {
+  const i = imageInfo(webp)
+  return { sha256: createHash('sha256').update(webp).digest('hex'), width: i?.w || 0, height: i?.h || 0 }
+}
+/** A sticker file's facts, made from it the first time they're asked for; null when there's no such file. */
+async function facts(h) {
+  const kept = await readJsonFile(factsFile(h), null)
+  if (kept?.sha256) return kept
+  const webp = await readFile(stickerFile(h)).catch(() => null)
+  if (!webp) return null
+  const f = factsOf(webp)
+  await writeAtomic(factsFile(h), JSON.stringify(f))
+  return f
+}
+/** Stickers made before manifests get their facts once, when the stickers load. */
+async function backfillFacts() {
+  let n = 0
+  try {
+    const names = new Set(await readdir(join(dir, 'files')))
+    for (const f of names) {
+      const h = f.slice(0, -5)
+      if (!f.endsWith('.webp') || !HASH.test(h) || names.has(`${h}.json`)) continue
+      if (await facts(h)) n++
+    }
+  } catch (e) {
+    console.error('sticker facts', e.message)
+  }
+  if (n) console.log(`sticker facts: ${n} stickers backfilled for manifests`)
+  return n
+}
+
+/** A manifest holds 100 stickers at most (Terminus refuses more), so a bigger pack is several, 100 to each `part`. */
+export const PART = 100
+/** One part of a pack as Vibeshift's portable farcaster-sticker-pack v1 manifest (public/developers/stickers.html),
+ *  or null when it has no stickers. Its stickers keep their addresses (casts embed them) and their hash as their id.
+ *  The id has to be lowercase, so it's the pack's id as hex; nothing the pack doesn't say is made up. */
+export async function manifest(p, part = 1, owner = null) {
+  const list = p.stickers.slice((part - 1) * PART, part * PART)
+  if (!list.length) return null
+  const stickers = await Promise.all(list.map(async (s) => {
+    const f = await facts(s.h)
+    return f && { id: s.h, name: s.e || 'Sticker', alt: s.e || 'Sticker', url: stickerUrl(p.id, s.h), mimeType: 'image/webp', ...f, tags: s.e ? [s.e] : [], ...(s.e && { emojis: [s.e] }) }
+  }))
+  const who = owner?.username
+  const out = stickers.filter(Boolean)
+  if (!out.length) return null
+  return {
+    format: 'farcaster-sticker-pack',
+    version: 1,
+    id: `quilcast-${Buffer.from(p.id, 'base64url').toString('hex')}${part > 1 ? `-${part}` : ''}`,
+    name: part > 1 ? `${p.title} (${part})` : p.title,
+    description: `${out.length === 1 ? '1 sticker' : `${out.length} stickers`}, made on Quilcast: https://stickers.quilcast.com/${p.id}`,
+    author: who ? { name: owner.display_name || who, url: `https://quilcast.com/u/${who}` } : { name: `fid:${p.fid}` },
+    stickers: out,
+  }
 }
 const stillFile = (h) => join(dir, 'files', `${h}.png`)
 /** A sticker's first frame as a PNG data URI for a share card or NFT (resvg draws no WebP), or null. */
