@@ -228,8 +228,9 @@ const top = (el: Element) => {
   const pane = el.closest('.q-dm-list')
   pane && getComputedStyle(pane).overflowY !== 'visible' ? pane.scrollTo(0, 0) : el.closest('.phead') && scrollTo(0, 0)
 }
-export const Tabs = <T extends string>({ tabs, value, set }: { tabs: [T, string][]; value: T; set: (t: T) => void }) => (
-  <nav class="tabs" role="tablist">
+// `many`: more tabs than fit side by side (Home's lists), so they keep their width and scroll
+export const Tabs = <T extends string>({ tabs, value, set, many }: { tabs: [T, string][]; value: T; set: (t: T) => void; many?: boolean }) => (
+  <nav class={`tabs${many ? ' many' : ''}`} role="tablist">
     {/* a list under tabs in the sticky header starts at its top, not wherever the previous one was scrolled to (in
         Quorum mode's Messages the list scrolls in its own pane, and the page beside it is the open conversation) */}
     {tabs.map(([k, label]) => <button type="button" role="tab" aria-selected={value === k} class={value === k ? 'on' : ''} onClick={(e) => (top(e.currentTarget), set(k))}>{label}</button>)}
@@ -731,7 +732,7 @@ export function Lightbox({ urls, index, close }: { urls: string[]; index: number
 }
 
 type Tweet = { text: string; author: { name?: string; handle?: string; avatar?: string }; at?: number; photos: string[]; video?: string; likes?: number; replies?: number; reposts?: number; quote?: { name?: string; handle?: string; text?: string }; article?: { title: string; text?: string; cover?: string } }
-type Unfurl = { url: string; title?: string; description?: string; image?: string; button?: string; icon?: string; tweet?: Tweet; app?: AppMeta; inline?: { url: string; height: number } } | null
+type Unfurl = { url: string; title?: string; description?: string; image?: string; button?: string; icon?: string; tweet?: Tweet; app?: AppMeta; inline?: { url: string; height: number }; list?: boolean } | null
 
 function TweetCard({ u, t }: { u: string; t: Tweet }) {
   const video = safeUrl(t.video)
@@ -1005,6 +1006,8 @@ function PageCard({ u: given, c }: { u: string; c?: Cast }) {
   const app = c && d?.app
   const click = (e: MouseEvent) => {
     e.stopPropagation()
+    // a portable list's page opens here as a list (src/app.tsx ListView)
+    if (c && d?.list && /^https:\/\//.test(u) && !e.metaKey && !e.ctrlKey && !e.shiftKey && !lookalike(u)) return e.preventDefault(), go(`/list?${new URLSearchParams({ url: u })}`)
     // the preview as it is now: one drawn hours ago may launch an address the app has since corrected
     const launch = app && !e.metaKey && !e.ctrlKey && !e.shiftKey ? () => void unfurl(u).then((f) => void launchApp({ ...(f?.app || app), icon: safeUrl(f?.icon) || icon }, { cast: c, embed: u })) : undefined
     // a look-alike host first shows where it really goes, a mini app's too

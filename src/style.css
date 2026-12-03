@@ -124,6 +124,20 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 .tabs button { flex: 1; border: 0; background: none; padding: 12px 0; font-weight: 600; color: var(--muted); position: relative; }
 .tabs button.on { color: var(--ink); }
 .tabs button.on::after { content: ''; position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: 56px; height: 3px; border-radius: calc(3px * var(--rs, 1)); background: var(--accent); }
+.tabs.many { overflow-x: auto; scrollbar-width: none; }
+.tabs.many::-webkit-scrollbar { display: none; }
+.tabs.many button { flex: 1 0 auto; padding: 12px 16px; white-space: nowrap; max-width: 15em; overflow: hidden; text-overflow: ellipsis; }
+/* a portable list's page (app.tsx ListView) */
+.caster-list .list-emoji { font-size: 48px; line-height: 72px; }
+.caster-list .list-signed { color: var(--accent); font-weight: 700; }
+.list-row .list-emoji { font-size: 28px; width: 40px; text-align: center; flex: none; }
+.list-row .muted { font-size: 14px; }
+.list-editor { display: flex; flex-direction: column; gap: 10px; }
+.list-editor h3 { margin: 8px 0 0; font-size: 15px; }
+.list-editor .row { padding-inline: 0; }
+.list-name { display: flex; gap: 8px; }
+.list-name .list-emoji-in { width: 3.5em; flex: none; text-align: center; }
+.list-name input:last-child { flex: 1; min-width: 0; }
 
 /* ---------- buttons ---------- */
 .btn {

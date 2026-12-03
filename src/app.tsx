@@ -24,7 +24,7 @@ import { LightDark, QuorumAside, QuorumCompose, setWalletOpen, useWalletOpen } f
 import './style.css'
 import './viewport.ts'
 import { keepCampaign } from './campaign.ts'
-import { addLocal, answered, exportLocal, IMPORT_MAX, localFollows, localSources, merger, ofAccount, parseImport, pool, removeLocal, room, setLocal, stillFollowed, toOffer, within, type Local } from './local.ts'
+import { addLocal, answered, exportLocal, IMPORT_MAX, localFollows, localSources, merger, ofAccount, parseImport, pool, removeLocal, room, setLocal, stillFollowed, toOffer, within, type Local, type Source } from './local.ts'
 import { asOf, browsePath, recentsOf, remember, repliesFit } from './browse.ts'
 import { useHost } from './host.ts'
 import { SupportTab } from './support.tsx'
@@ -674,10 +674,17 @@ function Home() {
   const anon = !account?.done
   const host = useHost()
   const local = useLocalFollows()
-  type Tab = 'following' | 'trending'
+  // a list added to Home is a tab too: `list:<link>`
+  type Tab = string
+  const lists = useLists()
+  const listTabs = lists.map((l): [Tab, string] => [`list:${l.link}`, `${l.emoji || '📋'} ${l.name}`])
+  const first = () => (account?.done || as || local.length ? 'following' : 'trending')
   // Back comes back to the tab it was on (restore.ts)
-  const tabOf = (as: string | null | undefined) => stateOf<Tab>(`home:${as || ''}`) || (account?.done || as || local.length ? 'following' : 'trending')
-  const [tab, setTab] = useState<Tab>(() => tabOf(as))
+  const tabOf = (as: string | null | undefined) => stateOf<Tab>(`home:${as || ''}`) || first()
+  const [picked, setTab] = useState<Tab>(() => tabOf(as))
+  // a list taken off Home while its tab was on
+  const tab = picked.startsWith('list:') && !listTabs.some(([k]) => k === picked) ? first() : picked
+  const listLink = tab.startsWith('list:') ? tab.slice(5) : ''
   // the tab on screen when the page is left, picked or not, is the one Back comes back to
   const tabNow = useRef(tab)
   tabNow.current = tab
@@ -722,14 +729,14 @@ function Home() {
         // Quorum's feed: Discover first, a refresh button, the composer, and a line saying what the feed holds
         <>
           <Header title={t('Home')} back={false} action={<button class="icon-btn" aria-label={t('Refresh')} title={t('Refresh')} onClick={reload}><Icon d={P.refresh} /></button>}>
-            <Tabs tabs={[['trending', `${t('Discover')} 🌐`], ['following', t('Following')]]} value={tab} set={pick} />
+            <Tabs tabs={[['trending', `${t('Discover')} 🌐`], ['following', t('Following')], ...listTabs]} value={tab} set={pick} many={listTabs.length > 0} />
           </Header>
           {!as && <QuorumCompose />}
-          <div class="q-sub">{!following ? <><span>🌐 {t('Public posts')}</span><span class="muted">{t('Trending on the network')}</span></> : <><span>{t('Following')}</span><span class="muted">{as ? t('From people @{name} follows', { name: name! }) : t('From people you follow')}</span></>}</div>
+          {!listLink && <div class="q-sub">{!following ? <><span>🌐 {t('Public posts')}</span><span class="muted">{t('Trending on the network')}</span></> : <><span>{t('Following')}</span><span class="muted">{as ? t('From people @{name} follows', { name: name! }) : t('From people you follow')}</span></>}</div>}
         </>
       ) : (
         <Header title={t('Home')} back={false}>
-          <Tabs tabs={[['following', t('Following')], ['trending', t('Trending')]]} value={tab} set={pick} />
+          <Tabs tabs={[['following', t('Following')], ['trending', t('Trending')], ...listTabs]} value={tab} set={pick} many={listTabs.length > 0} />
         </Header>
       )}
       {as ? (
@@ -763,7 +770,7 @@ function Home() {
         </div>
       )}
       {/* replies show in Following with their conversation (threads()); Trending keeps top-level casts */}
-      {as && !target && following ? (
+      {listLink ? <ListView key={`${listLink}:${round}`} link={listLink} /> : as && !target && following ? (
         err ? <div class="note">{err.status === 404 ? t('No one goes by that name.') : <>{t('Couldn\'t load: {error}', { error: err.message })} <button class="link-btn" onClick={() => setTries((x) => x + 1)}>{t('Retry')}</button></>}</div> : <div class="spinner" />
       ) : localMode ? (
         <Feed k={`local:${round}:${fids}`} cacheKey="local:following" local empty={t('Follow people from their profiles and their casts will show up here.')} thread load={loadLocal} />
@@ -1141,7 +1148,7 @@ function Profile({ id }: { id: string }) {
   const [err, setErr] = useState<(Error & { status?: number }) | null>(null)
   const [tries, setTries] = useState(0)
   // Back comes back to the tab it was on (restore.ts); a shared support cast links to ?tab=supporters (support.tsx)
-  const firstTab = () => stateOf<'casts' | 'replies' | 'supporters'>(`profile:${id}`) || (new URLSearchParams(location.search).get('tab') === 'supporters' ? 'supporters' : 'casts')
+  const firstTab = () => stateOf<'casts' | 'replies' | 'supporters' | 'lists'>(`profile:${id}`) || (new URLSearchParams(location.search).get('tab') === 'supporters' ? 'supporters' : 'casts')
   const [tab, setTab] = useState(firstTab)
   const tabNow = useRef(tab)
   tabNow.current = tab
@@ -1354,7 +1361,7 @@ function Profile({ id }: { id: string }) {
                     placeholder={t('Search @{name}\'s casts', { name: handle(u) })} aria-label={t('Search @{name}\'s casts', { name: handle(u) })} />
                 </div>
               )}
-              {!term && <Tabs tabs={[['casts', t('Casts')], ['replies', t('Replies')], ['supporters', t('Supporters')]]} value={tab} set={(t) => ((tabNow.current = t), setTab(t))} />}
+              {!term && <Tabs tabs={[['casts', t('Casts')], ['replies', t('Replies')], ['supporters', t('Supporters')], ['lists', t('Lists')]]} many value={tab} set={(t) => ((tabNow.current = t), setTab(t))} />}
               {!self && blockOf(u.fid) ? (
                 <div class="note">{t('You blocked @{name}, so their casts are hidden.', { name: handle(u) })} <button class="link-btn" onClick={() => setMute('blocks', u.fid, false).catch((e) => toast(e.message))}>{t('Unblock')}</button></div>
               ) : term ? (
@@ -1368,6 +1375,8 @@ function Profile({ id }: { id: string }) {
                   }} />
               ) : tab === 'supporters' ? (
                 <SupportTab u={u} self={self} />
+              ) : tab === 'lists' ? (
+                <ProfileLists fid={u.fid} />
               ) : (
                 <>
                   {tab === 'casts' && pin && <PinnedCast key={pin} hash={pin} owner={u.fid} settle={setSettled} />}
@@ -1548,6 +1557,271 @@ function ChannelPage({ id }: { id: string }) {
           <Feed k={`channel:${c.url}:${round}`} empty={t('No casts in this channel yet.')} load={load} live="top" />
         </>
       )}
+    </>
+  )
+}
+
+// --- portable lists (caster-list v1, server/lists.mjs) ---
+
+type CasterList = { url: string; id?: string; revision?: number; name: string; description: string; emoji: string; accounts: number[]; words: string[]; only: string[]; curator: { fid: number } | null; verified: boolean; own?: boolean; listed?: boolean }
+// the lists added to Home, each a tab there, by the link it was added from, with the version last seen (a list's id
+// and revision): an older one served later (a mirror's stale copy, still validly signed) isn't taken for it
+type SavedList = { link: string; name: string; emoji: string; id?: string; revision?: number }
+const LISTS = 'quilcast:lists'
+const savedLists = () => read<SavedList[]>(LISTS, []).filter((l) => typeof l?.link === 'string')
+/** Adds a list to Home (or updates the one there, in its place) or, `on` false, takes it off. */
+function keepList(l: SavedList, on: boolean) {
+  const list = savedLists()
+  const i = list.findIndex((x) => x.link === l.link)
+  try {
+    save(LISTS, !on ? list.filter((x) => x.link !== l.link) : i < 0 ? [...list, l] : list.map((x, j) => (j === i ? l : x)))
+  } catch {
+    return toast(t("Couldn't save that on this device. Its storage may be full or blocked."))
+  }
+  dispatchEvent(new Event('lists'))
+}
+function useLists() {
+  const [l, setL] = useState(savedLists)
+  useOn('lists', () => setL(savedLists()))
+  return l
+}
+const listPath = (link: string) => `/list?${new URLSearchParams({ url: link })}`
+// ours (server/lists.mjs) at this address, so dev and tests read them from their own server
+const ownLink = (id: string) => `${location.origin}/l/${id}`
+const listKey = (link: string) => `list:${link}`
+const loadList = (link: string) => once(listKey(link), async () => {
+  const r = await fetch(`/api/list?${new URLSearchParams({ url: link })}`)
+  const b = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(b?.error || "Couldn't read that list. Try again.")
+  return b as CasterList
+})
+
+/** A list's casts, newest first: up to IMPORT_MAX accounts merged exactly as Home's device list is (local.ts); more by
+ *  Hypersnap's feed of up to 100 accounts a request; a word list's by cast search, one stream a word. */
+function listFeed(l: CasterList, status: (s: LocalStatus) => void) {
+  if (l.accounts.length && l.accounts.length <= IMPORT_MAX) return localFeed(l.accounts.map((fid) => ({ fid })), status)
+  const items = (casts: Cast[] | undefined) => (casts || []).map((c) => ({ ts: Date.parse(c.timestamp) || 0, v: c }))
+  const chunks: number[][] = []
+  for (let i = 0; i < l.accounts.length; i += 100) chunks.push(l.accounts.slice(i, i + 100))
+  // ponytail: that feed has no recasts, and reads only each account's newest casts a page, so far down a busy
+  // account's older casts thin out; the exact merge costs two or three requests an account
+  const sources: Source<Cast>[] = l.accounts.length
+    ? chunks.map((fids) => async (cursor) => {
+      const r = await localGet('/v2/farcaster/feed', { feed_type: 'filter', filter_type: 'fids', fids: fids.join(), limit: 50, cursor })
+      return { items: items(r.casts), cursor: r.next?.cursor || null }
+    })
+    : l.words.map((w) => async (cursor) => {
+      const r = await searchPage(localGet, w, 'recent', cursor)
+      return { items: items(r.casts), cursor: r.next.cursor }
+    })
+  let next: ReturnType<typeof merger<Cast>> | null = null
+  let page = 0
+  // a cast with two of the words comes once
+  let seen = new Set<string>()
+  return async (cursor?: string): Promise<Page> => {
+    if (!cursor || !next) (next = merger(sources)), (page = 0), (seen = new Set())
+    const r = await next(25)
+    return { casts: r.items.filter((c) => !seen.has(c.hash) && !!seen.add(c.hash)), next: { cursor: r.more ? String(++page) : null } }
+  }
+}
+
+/** A list: who made it (only once their key signed it as it is), and its casts. */
+function ListView({ link }: { link: string }) {
+  const [l, setL] = useState<CasterList | null>(null)
+  const [err, setErr] = useState('')
+  const on = useLists().some((x) => x.link === link)
+  const [status, setStatus] = useState<LocalStatus>({ loading: null, skipped: [] })
+  useEffect(() => {
+    setL(null)
+    setErr('')
+    let live = true
+    loadList(link).then((x) => {
+      const kept = savedLists().find((s) => s.link === link)
+      if (kept?.id && kept.id === x.id && (x.revision || 0) < (kept.revision || 0)) return live && setErr(t("This is an older copy of the list than you've seen."))
+      // Home's tab follows the list's name, and remembers the version it's seen
+      if (kept && (kept.revision !== x.revision || kept.id !== x.id || kept.name !== x.name || kept.emoji !== x.emoji)) keepList({ link, name: x.name, emoji: x.emoji, id: x.id, revision: x.revision }, true)
+      // the curator named as the node knows that fid, before the list shows
+      return Promise.resolve(x.curator && x.verified && within(loadUsers([x.curator.fid]), 15000).catch(() => {})).then(() => live && setL(x))
+    }, (e) => live && setErr(e.message))
+    return () => void (live = false)
+  }, [link])
+  const load = useMemo(() => l && listFeed(l, setStatus), [l])
+  if (err) return <div class="note">{t(err)}</div>
+  if (!l || !load) return <div class="spinner" />
+  // a curator only once their key signed it: anyone can type a fid into a list
+  const by = l.curator && l.verified ? users.get(l.curator.fid) || { fid: l.curator.fid } : null
+  const mine = !!l.own && !!l.id && !!account?.done && account.fid === l.curator?.fid
+  // top-level casts, and with the list's `only` words just those that have one
+  const keep = (c: Cast) => !c.parent_hash && (!l.only.length || l.only.some((w) => castText(c).toLowerCase().includes(w)))
+  return (
+    <>
+      <section class="profile caster-list">
+        <div class="row-top">
+          <span class="list-emoji" aria-hidden="true">{l.emoji || '📋'}</span>
+          <span class="btns">
+            {mine && <a class="btn ghost small" href={`/l/${l.id}/edit`}>{t('Edit')}</a>}
+            <button class={`btn small${on ? ' ghost' : ''}`} aria-pressed={on} onClick={() => keepList({ link, name: l.name, emoji: l.emoji, id: l.id, revision: l.revision }, !on)}>{on ? t('Remove from Home') : t('Add to Home')}</button>
+          </span>
+        </div>
+        <h2>{l.name}</h2>
+        {by && <div class="handle"><a href={userPath(by)}>{t('By @{name}', { name: handle(by) })}</a><span class="list-signed" title={t('Signed by the curator')} aria-label={t('Signed by the curator')}> ✓</span></div>}
+        {l.description && <RichText text={l.description} plain />}
+        <div class="counts">{l.accounts.length ? <span><b>{n(l.accounts.length)}</b> {tn(l.accounts.length, 'account', 'accounts')}</span> : <span>{l.words.join(', ')}</span>}</div>
+        {status.loading && status.loading[1] > 10 && <p class="hint">{t('Loading casts from {n} of {all} accounts…', { n: status.loading[0], all: status.loading[1] })}</p>}
+      </section>
+      <Feed k={`list:${link}`} keep={keep} load={load} empty={t('No casts yet.')} />
+    </>
+  )
+}
+
+/** A box to paste a list's link into, which opens it. */
+function ListPaste() {
+  const [q, setQ] = useState('')
+  const ok = /^https:\/\/\S+$/.test(q.trim())
+  return (
+    <form class="mute-add" onSubmit={(e) => (e.preventDefault(), ok && go(listPath(q.trim())))}>
+      <input type="url" value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder={t('Paste a list link')} aria-label={t('Paste a list link')} autocapitalize="none" spellcheck={false} />
+      <button class="btn small" disabled={!ok}>{t('Open')}</button>
+    </form>
+  )
+}
+
+/** /list?url=<link>: a list from any app, or the box to paste one's link; /l/<id>: one of ours (`link`). */
+const listLinkOf = () => new URLSearchParams(location.search).get('url') || ''
+function ListPage({ fixed }: { fixed?: string }) {
+  // one list's page to another's (or from the paste box) keeps the path: the route doesn't redraw for that
+  const [asked, setAsked] = useState(listLinkOf)
+  useOn('popstate', () => setAsked(listLinkOf()))
+  const link = fixed || asked
+  return (
+    <>
+      <Header title={t('List')} />
+      {/^https?:\/\//.test(link) ? <ListView key={link} link={link} /> : <div class="profile"><ListPaste /></div>}
+    </>
+  )
+}
+
+type ListRow = { link: string; id?: string; name: string; emoji: string; count: number; words?: boolean; listed?: boolean; by?: string }
+/** Lists by an account (server/lists.mjs listsOf): ours, then TabbyCats' it proved are its own. `rows` null: loading. */
+const ListRows = ({ rows, empty }: { rows: ListRow[] | null; empty: string }) => rows === null ? <div class="spinner" /> : !rows.length ? <div class="note">{empty}</div> : (
+  <>
+    {rows.map((r) => (
+      <a class="row list-row" key={r.link} href={r.id ? `/l/${r.id}` : listPath(r.link)}>
+        <span class="list-emoji" aria-hidden="true">{r.emoji || '📋'}</span>
+        <div><b>{r.name}</b><div class="muted">{r.words ? t('Words') : `${n(r.count)} ${tn(r.count, 'account', 'accounts')}`}{r.by ? ` · ${r.by}` : ''}{r.listed === false ? ` · ${t('Only you see it here')}` : ''}</div></div>
+      </a>
+    ))}
+  </>
+)
+/** A profile's Lists tab: the account's lists it shows, from here and TabbyCats. */
+function ProfileLists({ fid }: { fid: number }) {
+  const [rows, setRows] = useState<ListRow[] | null>(null)
+  useEffect(() => void getJson(`/api/lists/${fid}`).then((r) => setRows(Array.isArray(r) ? r : [])), [fid])
+  return <ListRows rows={rows} empty={t('No lists yet.')} />
+}
+/** Settings → Lists, signed in: the account's own lists (those it doesn't show too) and New list. */
+function MyLists() {
+  const [rows, setRows] = useState<ListRow[] | null>(null)
+  useEffect(() => void w().then((m) => m.myCasterLists()).then((r) => setRows(Array.isArray(r) ? r : []), () => setRows([])), [])
+  return (
+    <>
+      <ListRows rows={rows} empty={t('No lists yet.')} />
+      <div class="sheet-btns"><a class="btn small" href="/l/new">{t('New list')}</a></div>
+    </>
+  )
+}
+
+/** /l/new and /l/<id>/edit: one of the account's lists, made or changed here and signed by this browser's key. Words
+ *  with accounts keep only casts that have one; words alone make a list of every cast that has one. */
+function ListEditor({ id }: { id?: string }) {
+  const [old, setOld] = useState<CasterList | null>(null)
+  const [name, setName] = useState('')
+  const [emoji, setEmoji] = useState('')
+  const [desc, setDesc] = useState('')
+  const [fids, setFids] = useState<number[]>([])
+  const [words, setWords] = useState('')
+  const [listed, setListed] = useState(true)
+  const [who, setWho] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dropping, setDropping] = useState(false)
+  const [, force] = useState(0)
+  useEffect(() => {
+    if (!id) return
+    loadList(ownLink(id)).then((l) => {
+      setOld(l)
+      setName(l.name), setEmoji(l.emoji), setDesc(l.description), setFids(l.accounts), setWords((l.accounts.length ? l.only : l.words).join(', ')), setListed(l.listed !== false)
+      loadUsers(l.accounts.slice(0, 200)).then(() => force((x) => x + 1))
+    }, (e) => toast(t(e.message)))
+  }, [id])
+  if (!account?.done) return <><Header title={t('List')} /><Join /></>
+  if (id && !old) return <><Header title={t('List')} /><div class="spinner" /></>
+  const ws = [...new Set(words.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))].slice(0, 10).map((x) => x.slice(0, 40))
+  const ok = !!name.trim() && (fids.length > 0 || ws.length > 0) && !busy
+  const add = async (e: Event) => {
+    e.preventDefault()
+    const q = who.trim().replace(/^@/, '')
+    if (!q) return
+    try {
+      const u = await getUser(q)
+      if (!fids.includes(u.fid)) setFids([...fids, u.fid].slice(0, 1000))
+      setWho('')
+    } catch {
+      toast(t('No one goes by that name.'))
+    }
+  }
+  const submit = async () => {
+    setBusy(true)
+    const lid = old?.id || crypto.randomUUID()
+    try {
+      await w().then((m) => m.saveCasterList({ id: lid, revision: (old?.revision || 0) + 1, name: name.trim().slice(0, 60), description: desc.trim().slice(0, 200), emoji: emoji.trim().slice(0, 8), accounts: fids, words: fids.length ? [] : ws, only: fids.length ? ws : [] }, listed))
+      forget(listKey(ownLink(lid)))
+      go(`/l/${lid}`, true)
+    } catch (e: any) {
+      toast(e.message)
+      setBusy(false)
+    }
+  }
+  const drop = async () => {
+    if (!dropping) return setDropping(true)
+    setBusy(true)
+    try {
+      await w().then((m) => m.dropCasterList(old!.id!))
+      keepList({ link: ownLink(old!.id!), name: '', emoji: '' }, false)
+      forget(listKey(ownLink(old!.id!)))
+      go('/settings#lists', true)
+    } catch (e: any) {
+      toast(e.message)
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Header title={id ? t('Edit') : t('New list')} />
+      <div class="profile list-editor">
+        <div class="list-name">
+          <input class="list-emoji-in" value={emoji} maxLength={8} onInput={(e) => setEmoji(e.currentTarget.value)} placeholder="📋" aria-label={t('Emoji')} />
+          <input value={name} maxLength={60} onInput={(e) => setName(e.currentTarget.value)} placeholder={t('Name')} aria-label={t('Name')} />
+        </div>
+        <textarea rows={2} value={desc} maxLength={200} onInput={(e) => setDesc(e.currentTarget.value)} placeholder={t('Description')} aria-label={t('Description')} />
+        <h3>{t('Accounts')} <span class="muted">{n(fids.length)}</span></h3>
+        <form class="mute-add" onSubmit={add}>
+          <input value={who} onInput={(e) => setWho(e.currentTarget.value)} placeholder="@username" aria-label={t('Accounts')} autocapitalize="none" spellcheck={false} />
+          <button class="btn small" disabled={!who.trim() || fids.length >= 1000}>{t('Add')}</button>
+        </form>
+        {fids.map((f) => {
+          const u = users.get(f) || { fid: f }
+          return <div class="row" key={f}><Avatar u={u} size={32} /><span class="row-main">@{handle(u)}</span><button class="icon-btn" aria-label={t('Remove')} title={t('Remove')} onClick={() => setFids(fids.filter((x) => x !== f))}>×</button></div>
+        })}
+        <h3>{t('Words')}</h3>
+        <input value={words} onInput={(e) => setWords(e.currentTarget.value)} placeholder="base, music" aria-label={t('Words')} autocapitalize="none" />
+        <p class="hint">{t('Separated by commas, 10 at most. With accounts, only their casts that have one of the words show. Without accounts, every cast that has one does.')}</p>
+        <label class="check"><input type="checkbox" checked={listed} onChange={(e) => setListed(e.currentTarget.checked)} /> {t('Show on my profile')}</label>
+        <p class="hint">{t('Your Farcaster key signs the list, so any app can check that you made it. Anyone with its link can open it.')}</p>
+        <div class="sheet-btns">
+          {old && <button class={`btn ghost small${dropping ? ' danger' : ''}`} disabled={busy} onClick={drop}>{dropping ? t('Tap again to delete') : t('Delete')}</button>}
+          <button class="btn small" disabled={!ok} onClick={submit}>{t('Save')}</button>
+        </div>
+      </div>
     </>
   )
 }
@@ -2396,6 +2670,12 @@ function Settings() {
             <LocalFollowSettings />
           </section>
         )}
+        <section id="lists">
+          <h2>{t('Lists')}</h2>
+          <p class="hint">{t('Lists of accounts made in TabbyCats or any app that shares them. Open one to see its casts, and add it to Home as a tab.')}</p>
+          {account?.done && <MyLists />}
+          <ListPaste />
+        </section>
         <section>
           <h2>{t('Muted and blocked')}</h2>
           <MuteSettings />
@@ -2788,6 +3068,8 @@ function App() {
       : r0 === 'u' ? (Object.hasOwn(FOLLOWS, r2) ? <Follows id={decode(r1)} kind={r2 as keyof typeof FOLLOWS} /> : <Profile id={decode(r1)} />)
         : r0 === 'search' ? <Search />
           : r0 === 'channel' ? (r1 ? <ChannelPage id={decode(r1).toLowerCase()} /> : <Channels />)
+          : r0 === 'list' ? <ListPage />
+          : r0 === 'l' ? (r1 === 'new' ? <ListEditor key="new" /> : r2 === 'edit' ? <ListEditor key={r1} id={r1} /> : <ListPage key={r1} fixed={ownLink(r1)} />)
           : r0 === 'notifications' ? <Notifications />
           : r0 === 'messages' ? <Messages id={r1 && decode(r1)} />
           : r0 === 'settings' ? <Settings />

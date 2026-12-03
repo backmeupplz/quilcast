@@ -20,7 +20,7 @@ const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)
 /** meta tags, the icon link and the title from the page's head, in one linear pass */
 export function scan(html) {
   const meta = Object.create(null)
-  let icon, title
+  let icon, title, list
   for (let i = html.indexOf('<'); i !== -1; ) {
     const j = html.indexOf('>', i)
     if (j === -1) break
@@ -31,20 +31,22 @@ export function scan(html) {
       const val = attr(tag, 'content')
       if (key && val !== undefined && !(key in meta)) meta[key] = decode(val)
     } else if (name.startsWith('link') && !icon && /\brel\s*=\s*["']?(?:shortcut\s+)?icon\b/i.test(tag)) icon = attr(tag, 'href')
+    // a portable list's page (server/lists.mjs): its JSON's address, and the card opens it as a list
+    else if (name.startsWith('link') && !list && attr(tag, 'type') === 'application/caster-list+json' && /\balternate\b/i.test(attr(tag, 'rel') || '')) list = decode(attr(tag, 'href') || '')
     else if (name.startsWith('title') && title === undefined) {
       const end = html.indexOf('<', j)
       title = decode(html.slice(j + 1, end === -1 ? j + 1 : Math.min(end, j + 1000)).trim())
     } else if (name.startsWith('/head') || name.startsWith('body')) break
     i = html.indexOf('<', j)
   }
-  return { meta, icon, title }
+  return { meta, icon, title, list }
 }
 
 async function read(url) {
   const r = await safeGet(url, { max: 1.5e6, headers: { accept: 'text/html,*/*;q=0.5' } })
   if (r.type.startsWith('image/')) return { url: r.url, image: r.url }
   if (r.status !== 200 || !r.type.includes('html')) return null
-  const { meta, icon, title } = scan(r.body.toString('utf8'))
+  const { meta, icon, title, list } = scan(r.body.toString('utf8'))
   // Farcaster mini apps and frames carry a 3:2 image and a button label
   let app
   try {
@@ -72,6 +74,7 @@ async function read(url) {
     button: clip(app?.button?.title, 40),
     icon: abs(icon || '/favicon.ico'),
     app: launch?.url ? launch : undefined,
+    list: list ? true : undefined,
   }
 }
 

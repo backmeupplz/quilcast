@@ -1,5 +1,6 @@
 // Signed writes: everything here needs the account's keys.
 import { ed25519 } from '@noble/curves/ed25519.js'
+import { sha256 } from '@noble/hashes/sha2.js'
 import { account, accounts, askUser, byName, forget, get, idOf, myUser, posting, publishedArticle, read, save, setAccount, settings, updateAccount, users, type Account, type Cast } from './api.ts'
 import { dm } from './dms.ts'
 import { t } from './i18n.ts'
@@ -9,7 +10,7 @@ import { dropEd, edKey, kv, newEd, type Ed } from './keys.ts'
 import { search } from './pow.worker.ts'
 import { ARTICLE, fromNode, type Outgoing, type Part } from './article.ts'
 import { waitingToPost } from './signout.ts'
-import { carMedia, castEmbeds, queue } from './shared.ts'
+import { carMedia, castEmbeds, keptList, listContent, queue } from './shared.ts'
 
 /** The custody key of a phrase account: from the phrase in the vault, or, when this browser doesn't keep it (Settings
  *  can remove it), from one the person types in for this one action, which isn't kept, not even in memory. */
@@ -802,6 +803,29 @@ export const saveLook = (look: object | null) => keyFetch(`/api/look/${account!.
  *  whichever account is selected meanwhile. Answers the pinned hash, or null. */
 export const savePin = (hash: string | null, a = account!) =>
   keyFetch(`/api/pin/${a.fid}`, 'quilcast-pin', 'PUT', JSON.stringify(hash && { hash }), 3, a).then((j) => (j?.hash as string | undefined) || null)
+
+// --- portable lists (server/lists.mjs) ---
+
+export type ListDraft = { id: string; revision: number; name: string; description: string; emoji: string; accounts: number[]; words: string[]; only: string[] }
+/** Saves one of the account's lists on our server, as caster-list v1 with its proof: this browser's key signs exactly
+ *  what's kept (the server keeps it only so), and the request too. `listed`: shown on the profile, to any app. */
+export async function saveCasterList(l: ListDraft, listed: boolean, a = account!) {
+  await ensureSigner(fresh(a))
+  const key = await signerOf(fresh(a))
+  // cleaned as the server keeps it, so what's signed is what's kept
+  const list = keptList(l, a.fid!)
+  const hash = hex(sha256(new TextEncoder().encode(listContent(list))))
+  const signedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+  const message = `caster-list v1\ncurator fid: ${a.fid}\ncontent: sha256:${hash}\nsigned at: ${signedAt}`
+  const proof = { alg: 'ed25519', fid: a.fid, signer: '0x' + hex(key.pub), signedAt, contentHash: `sha256:${hash}`, message, signature: '0x' + hex(await key.sign(new TextEncoder().encode(message))) }
+  // ponytail: a key replaced on a retry (keyFetch) leaves the proof signed by the one before, which the server then
+  // refuses; saving again signs with the new one
+  return keyFetch(`/api/lists/${a.fid}`, 'quilcast-list', 'POST', JSON.stringify({ list: { ...list, proof }, listed }), 3, a)
+}
+export const dropCasterList = (id: string, a = account!) => keyFetch(`/api/lists/${a.fid}`, 'quilcast-list', 'POST', JSON.stringify({ drop: id }), 3, a)
+/** The account's lists, those it doesn't show on its profile too: signed with the key this browser has (none: just the
+ *  shown ones). */
+export const myCasterLists = (a = account!) => (hasKey(fresh(a)) ? keyFetch(`/api/lists/${a.fid}`, 'quilcast-lists', 'GET', '', 1, a, {}, false) : fetch(`/api/lists/${a.fid}`).then((r) => r.json()))
 
 /** Tells our server this browser's first sign-in came through `campaign`'s link (src/campaign.ts); it counts sign-ups
  *  per campaign and keeps nothing about the account. A new key can take a moment to reach the node, so it asks again a

@@ -17,6 +17,7 @@ import { loadTranslations, lookup as translations, translate } from './translate
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
 import { cached, unfurl } from './unfurl.mjs'
+import { listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
 import { crosspost, deleteAccount } from './account.mjs'
 import { load, route as notifyRoute } from './notify.mjs'
@@ -86,6 +87,7 @@ loadRemind(DATA, SITE).then(() => watchRemind(Number(process.env.REMIND_EVERY_MS
 loadPolls(DATA)
 loadPrefs(DATA)
 loadPins(DATA)
+loadLists(DATA, SITE)
 loadStickers(DATA)
 loadThemes(DATA)
 loadStats(DATA)
@@ -1169,6 +1171,44 @@ const server = createServer(async (req, res) => {
       return json(200, await previews(() => unfurl(target)), 'public, max-age=3600')
     }
 
+    // a portable list (server/lists.mjs)
+    if (path === '/api/list') {
+      const target = url.searchParams.get('url') || ''
+      const own = ownId(target, req.headers.host)
+      if ((!own && !/^https:\/\//i.test(target)) || target.length > 2048) return json(400, { error: "That link isn't a list." })
+      if (limited(`list:${ip}`, 30)) return json(429, { error: 'Slow down a little.' })
+      try {
+        // ours are as they are now: an edit shows at once
+        return json(200, await readList(target, NODE, req.headers.host), own ? 'no-store' : 'public, max-age=300')
+      } catch (e) {
+        // a full queue's 'busy' isn't for people
+        return json(e.status || 502, { error: e.status && e.status !== 503 ? e.message : "Couldn't read that list. Try again." })
+      }
+    }
+
+    // lists by an account: the spec's, for any site, and the app's (server/lists.mjs)
+    if (path === '/api/lists') {
+      const fid = Number(url.searchParams.get('curator'))
+      const cors = { 'content-type': 'application/json', 'cache-control': 'no-cache', 'access-control-allow-origin': '*' }
+      if (!Number.isSafeInteger(fid) || fid <= 0) return res.writeHead(400, cors).end(JSON.stringify({ error: 'add ?curator=<fid>' }))
+      return res.writeHead(200, cors).end(JSON.stringify(shownBy(fid)))
+    }
+    const listsFor = path.match(/^\/api\/lists\/(\d{1,15})$/)
+    if (listsFor) {
+      const fid = Number(listsFor[1])
+      if (limited(`lists:${ip}`, 60)) return json(429, { error: 'Slow down a little.' })
+      if (req.method === 'POST') {
+        return answer('lists', (async () => {
+          const body = await readText(req, 64e3)
+          await keySigned(req, 'quilcast-list', fid, body, NODE, () => fail(401, 'Sign in again to save a list.'))
+          return saveList(fid, body, NODE)
+        })(), "Couldn't save the list. Try again.")
+      }
+      // signed by the account, its lists it doesn't show too
+      const all = !!req.headers['x-sig'] && (await keySigned(req, 'quilcast-lists', fid, '', NODE).then(() => true, () => false))
+      return answer('lists', listsOf(fid, all, NODE), "Couldn't load lists.")
+    }
+
     // up to 8 images' (or videos') sizes: the feed draws a lone image or a video at its final size before it loads, so
     // nothing below it jumps when it arrives (src/ui.tsx warm)
     if (path === '/api/shapes') {
@@ -1395,6 +1435,17 @@ const server = createServer(async (req, res) => {
       if (!c) return app()
       const desc = cut(c.desc || `Casts in /${c.id} on Farcaster.`, 280)
       return html(page({ title: `${c.name} (/${c.id}) on Farcaster · Quilcast`, desc, path, image: c.image, alt: c.name, feed: { title: `${c.name} (/${c.id}) on Quilcast`, path: `/channel/${c.id}/rss` } }))
+    }
+
+    // one of our lists (server/lists.mjs): its JSON for any site, and its page, which names that JSON for other apps
+    const listPage = path.match(/^\/l\/([0-9a-f-]{36})(\.json)?$/)
+    if (listPage) {
+      const rec = ownList(listPage[1])
+      if (listPage[2]) return res.writeHead(rec ? 200 : 404, { 'content-type': 'application/caster-list+json; charset=utf-8', 'cache-control': 'no-cache', 'access-control-allow-origin': '*' }).end(JSON.stringify(rec ? served(rec) : { error: 'no list here' }))
+      if (!rec) return app()
+      const l = rec.list
+      const desc = cut(l.description || `A list of ${l.accounts.length} Farcaster accounts on Quilcast.`, 280)
+      return html(page({ title: `${l.emoji ? `${l.emoji} ` : ''}${l.name} · Quilcast`, desc, path }).replace('</head>', () => `<link rel="alternate" type="application/caster-list+json" href="${esc(`${SITE}/l/${l.id}.json`)}" />\n</head>`))
     }
 
     const designPage = path.match(/^\/design\/([\w-]{10})$/)

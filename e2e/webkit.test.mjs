@@ -4,7 +4,7 @@
 // Needs a build (dist/) and WebKit for Playwright: npm run build && npx playwright install webkit && npm run test:e2e
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -136,8 +136,13 @@ const proxy = createServer((q, r) => {
 })
 const proxyPort = await listen(proxy)
 let srv, browser
+// one of our portable lists (server/lists.mjs), kept before the server starts: looky's casts
+const LIST = '0c0ffee0-1111-4222-8333-444455556666'
 before(async () => {
-  srv = spawn(process.execPath, [new URL('../server/index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, FC_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: await mkdtemp(join(tmpdir(), 'qc-')), SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}` }, stdio: 'ignore' })
+  const media = await mkdtemp(join(tmpdir(), 'qc-'))
+  await mkdir(join(media, 'lists'))
+  await writeFile(join(media, 'lists', `${LIST}.json`), JSON.stringify({ list: { format: 'caster-list', version: 1, id: LIST, revision: 1, name: 'Lookers', emoji: '👀', network: 'combined', accounts: [looky.fid], curator: { network: 'farcaster', fid: looky.fid } }, listed: true, at: 1 }))
+  srv = spawn(process.execPath, [new URL('../server/index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, FC_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: media, SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}` }, stdio: 'ignore' })
   // the server draws the home page in the background: wait until it serves it
   await until(async () => (await fetch(`http://127.0.0.1:${port}/`).then((r) => r.text(), () => '')).includes('id="app-js"'))
   browser = await webkit.launch()
@@ -1196,6 +1201,21 @@ describe('the app in WebKit', { concurrency: true }, () => {
     assert.equal(await body.inputValue(), 'second ' + 'y'.repeat(1100))
     assert.deepEqual(dialogs, [])
     assert.equal(new URL(page.url()).pathname, '/write')
+    await close()
+  })
+
+  test('a list of ours opens at /l/<id> with its accounts\' casts, and Add to Home makes it a tab there (#1357)', async () => {
+    const { page, errors, close } = await open({ 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) }, { path: `/l/${LIST}` })
+    await page.locator('.caster-list h2', { hasText: 'Lookers' }).waitFor({ timeout: 30e3 })
+    await page.getByText('looky cast 1', { exact: true }).waitFor()
+    // unsigned: no curator is named
+    assert.equal(await page.locator('.caster-list .list-signed').count(), 0)
+    await page.getByRole('button', { name: 'Add to Home' }).click()
+    await link(page, '/')
+    await page.getByRole('tab', { name: '👀 Lookers' }).click()
+    await page.locator('.caster-list h2', { hasText: 'Lookers' }).waitFor()
+    await page.getByText('looky cast 1', { exact: true }).waitFor()
+    assert.deepEqual(errors, [])
     await close()
   })
 })
