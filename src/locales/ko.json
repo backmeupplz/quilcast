@@ -1,4 +1,7 @@
 {
+  "Yours": "내 리스트",
+  "On Home": "홈에 추가됨",
+  "Lists you add to Home show up here, each a tab there.": "홈에 추가한 리스트가 여기에 표시되며, 각각 홈의 탭이 됩니다.",
   "0x…, name.eth or @username": "0x…, name.eth 또는 @사용자명",
   "1. Save your recovery phrase": "1. 복구 문구 저장하기",
   "@{name} has no verified Ethereum address.": "@{name} 님은 인증된 Ethereum 주소가 없어요.",

@@ -1,4 +1,7 @@
 {
+  "Yours": "Ваші",
+  "On Home": "На головній",
+  "Lists you add to Home show up here, each a tab there.": "Тут з’являються списки, додані на головну, кожен — вкладка там.",
   "1. Save your recovery phrase": "1. Збережіть фразу відновлення",
   "@{name} has no verified Ethereum address.": "@{name} не має підтвердженої адреси Ethereum.",
   "A line or two about you": "Кілька слів про вас",

@@ -1,4 +1,7 @@
 {
+  "Yours": "आपकी",
+  "On Home": "होम पर",
+  "Lists you add to Home show up here, each a tab there.": "होम में जोड़ी गई सूचियाँ यहाँ दिखती हैं, हर एक वहाँ एक टैब के रूप में।",
   "0x…, name.eth or @username": "0x…, name.eth या @username",
   "1. Save your recovery phrase": "1. अपनी रिकवरी फ़्रेज़ सेव करें",
   "@{name} has no verified Ethereum address.": "@{name} का कोई वेरिफ़ाइड Ethereum एड्रेस नहीं है।",

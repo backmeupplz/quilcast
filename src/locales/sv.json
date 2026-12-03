@@ -1,4 +1,7 @@
 {
+  "Yours": "Dina",
+  "On Home": "På Hem",
+  "Lists you add to Home show up here, each a tab there.": "Listor du lägger till på Hem visas här, var och en som en flik där.",
   "0x…, name.eth or @username": "0x…, namn.eth eller @användarnamn",
   "1. Save your recovery phrase": "1. Spara din återställningsfras",
   "@{name} has no verified Ethereum address.": "@{name} har ingen verifierad Ethereum-adress.",

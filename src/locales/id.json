@@ -1,4 +1,7 @@
 {
+  "Yours": "Milik Anda",
+  "On Home": "Di Beranda",
+  "Lists you add to Home show up here, each a tab there.": "Daftar yang Anda tambahkan ke Beranda muncul di sini, masing-masing jadi tab di sana.",
   "0x…, name.eth or @username": "0x…, nama.eth atau @namapengguna",
   "1. Save your recovery phrase": "1. Simpan frasa pemulihanmu",
   "@{name} has no verified Ethereum address.": "@{name} tidak punya alamat Ethereum terverifikasi.",

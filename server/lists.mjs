@@ -6,6 +6,7 @@
 //                                  here: what the list says about itself (its own `verified`, `proof.message`) isn't believed
 //   GET  /l/<id>.json              one of ours, as published, for any site; /l/<id> is its page, with that tag
 //   GET  /api/lists?curator=<fid>  the account's lists it chose to show on its profile, as the spec has it, for any site
+//   GET  /api/lists/explore        the lists accounts show on their profiles, the latest saved first (Lists → Explore)
 //   GET  /api/lists/<fid>          the account's lists for the app: ours it shows, and TabbyCats' it proved are its own
 //                                  (signed by the account, x-key/x-ts/x-sig over "quilcast-lists:<fid>:<ts>:", ours it
 //                                  doesn't show too)
@@ -208,8 +209,17 @@ const tabbyBy = (fid, node) => fresh(theirs, 2000, 300e3, fid, async () => {
   }))
   return rows.filter(Boolean)
 })
-/** The account's lists for its profile and Settings: ours (`all`: those it doesn't show too), then TabbyCats'. */
+const row = (r) => ({ link: `${SITE}/l/${r.list.id}`, id: r.list.id, name: r.list.name, emoji: r.list.emoji || '', count: r.list.accounts.length, words: !!r.list.words, listed: r.listed })
+/** The account's lists for its profile and the Lists page: ours (`all`: those it doesn't show too), then TabbyCats'. */
 export async function listsOf(fid, all, node) {
-  const ours = ofFid(fid).filter((r) => all || r.listed).map((r) => ({ link: `${SITE}/l/${r.list.id}`, id: r.list.id, name: r.list.name, emoji: r.list.emoji || '', count: r.list.accounts.length, words: !!r.list.words, listed: r.listed }))
-  return [...ours, ...(await tabbyBy(fid, node).catch(() => []))]
+  return [...ofFid(fid).filter((r) => all || r.listed).map(row), ...(await tabbyBy(fid, node).catch(() => []))]
+}
+/** Lists → Explore: the lists accounts show on their profiles, the latest saved first, with who made each; `each` at
+ *  most from one account, so no one account fills it. */
+// ponytail: newest first is the only order; one by how many follow a list needs adds counted
+export function exploreLists(n = 100, each = 3) {
+  const per = new Map()
+  return [...mine.values()].filter((r) => r.listed).sort((a, b) => b.at - a.at)
+    .filter((r) => per.set(r.list.curator.fid, (per.get(r.list.curator.fid) || 0) + 1).get(r.list.curator.fid) <= each)
+    .slice(0, n).map((r) => ({ ...row(r), curator: r.list.curator.fid }))
 }

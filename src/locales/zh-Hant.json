@@ -1,4 +1,7 @@
 {
+  "Yours": "我的",
+  "On Home": "已加到首頁",
+  "Lists you add to Home show up here, each a tab there.": "你加到首頁的列表會顯示在這裡，每個都是首頁的一個分頁。",
   "1. Save your recovery phrase": "1. 儲存你的復原詞組",
   "@{name} has no verified Ethereum address.": "@{name} 沒有已驗證的 Ethereum 地址。",
   "A line or two about you": "用一兩句話介紹自己",

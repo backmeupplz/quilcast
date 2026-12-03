@@ -1,4 +1,7 @@
 {
+  "Yours": "Của bạn",
+  "On Home": "Trên Trang chủ",
+  "Lists you add to Home show up here, each a tab there.": "Các danh sách bạn thêm vào Trang chủ hiện ở đây, mỗi danh sách là một thẻ ở đó.",
   "0x…, name.eth or @username": "0x…, ten.eth hoặc @tênngườidùng",
   "1. Save your recovery phrase": "1. Lưu cụm từ khôi phục",
   "@{name} has no verified Ethereum address.": "@{name} chưa có địa chỉ Ethereum đã xác minh.",

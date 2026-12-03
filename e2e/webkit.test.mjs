@@ -1219,12 +1219,30 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  test('Lists in the sidebar: Explore has the lists accounts show, and On Home takes one off Home', async () => {
+    const { page, errors, close } = await open({ 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) })
+    await page.locator('nav.side').getByRole('link', { name: 'Lists' }).click()
+    await page.getByRole('tab', { name: 'Explore' }).waitFor({ timeout: 30e3 })
+    await page.locator('.list-row', { hasText: 'Lookers' }).click()
+    await page.getByRole('button', { name: 'Add to Home' }).click()
+    await link(page, '/lists')
+    await page.getByRole('tab', { name: 'On Home' }).click()
+    await page.getByRole('button', { name: 'Remove from Home' }).click()
+    await page.getByText('Lists you add to Home show up here, each a tab there.').waitFor()
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('quilcast:lists'))), [])
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
   test("Make it my own starts a new list with someone else's list in it", async () => {
     const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
     // (the fake node has no notifications or direct casts for the account: not this test's)
     const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) }, { path: `/l/${LIST}` })
     await page.getByRole('link', { name: 'Make it my own' }).click()
     await until(async () => (await page.getByLabel('Name').inputValue()) === 'Lookers')
+    // the name gets the row, the emoji a small box beside it (the global input rule once made the emoji's box full width)
+    const [emoji, name] = [await page.getByLabel('Emoji').boundingBox(), await page.getByLabel('Name').boundingBox()]
+    assert.ok(emoji.width < 80 && name.width > 300 && Math.abs(emoji.y - name.y) < 2, JSON.stringify({ emoji, name }))
     assert.equal(await page.getByRole('button', { name: 'Delete' }).count(), 0)
     assert.equal(await page.locator('.list-editor .row').count(), 1)
     await close()

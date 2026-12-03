@@ -1,4 +1,7 @@
 {
+  "Yours": "我的",
+  "On Home": "已加到首页",
+  "Lists you add to Home show up here, each a tab there.": "你加到首页的列表会显示在这里，每个都是首页的一个标签。",
   "1. Save your recovery phrase": "1. 保存你的助记词",
   "@{name} has no verified Ethereum address.": "@{name} 没有已验证的以太坊地址。",
   "A line or two about you": "用一两句话介绍一下自己",

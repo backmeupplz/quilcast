@@ -1,4 +1,7 @@
 {
+  "Yours": "自分の",
+  "On Home": "ホームに追加済み",
+  "Lists you add to Home show up here, each a tab there.": "ホームに追加したリストはここに表示され、それぞれホームのタブになります。",
   "1. Save your recovery phrase": "1. リカバリーフレーズを保存",
   "@{name} has no verified Ethereum address.": "@{name} には認証済みの Ethereum アドレスがありません。",
   "A line or two about you": "あなたについて一言二言",

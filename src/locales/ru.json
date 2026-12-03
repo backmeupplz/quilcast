@@ -1,4 +1,7 @@
 {
+  "Yours": "Ваши",
+  "On Home": "На главной",
+  "Lists you add to Home show up here, each a tab there.": "Здесь появляются списки, добавленные на главную, каждый — вкладка там.",
   "1. Save your recovery phrase": "1. Сохраните фразу восстановления",
   "@{name} has no verified Ethereum address.": "У @{name} нет подтверждённого адреса Ethereum.",
   "A line or two about you": "Пара строк о себе",

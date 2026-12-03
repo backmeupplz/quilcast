@@ -1,4 +1,7 @@
 {
+  "Yours": "Twoje",
+  "On Home": "Na stronie głównej",
+  "Lists you add to Home show up here, each a tab there.": "Listy dodane do strony głównej pojawiają się tutaj, każda jako karta tam.",
   "0x…, name.eth or @username": "0x…, nazwa.eth lub @nazwa",
   "1. Save your recovery phrase": "1. Zapisz frazę odzyskiwania",
   "@{name} has no verified Ethereum address.": "@{name} nie ma zweryfikowanego adresu Ethereum.",

@@ -1,4 +1,7 @@
 {
+  "Yours": "Les vôtres",
+  "On Home": "Sur l'accueil",
+  "Lists you add to Home show up here, each a tab there.": "Les listes que vous ajoutez à l'accueil apparaissent ici, chacune comme un onglet là-bas.",
   "0x…, name.eth or @username": "0x…, nom.eth ou @utilisateur",
   "1. Save your recovery phrase": "1. Enregistrez votre phrase de récupération",
   "@{name} has no verified Ethereum address.": "@{name} n’a pas d’adresse Ethereum vérifiée.",

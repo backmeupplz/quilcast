@@ -17,7 +17,7 @@ import { loadTranslations, lookup as translations, translate } from './translate
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
 import { cached, unfurl } from './unfurl.mjs'
-import { listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
+import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
 import { crosspost, deleteAccount } from './account.mjs'
 import { load, route as notifyRoute } from './notify.mjs'
@@ -1187,6 +1187,7 @@ const server = createServer(async (req, res) => {
       if (!Number.isSafeInteger(fid) || fid <= 0) return res.writeHead(400, cors).end(JSON.stringify({ error: 'add ?curator=<fid>' }))
       return res.writeHead(200, cors).end(JSON.stringify(shownBy(fid)))
     }
+    if (path === '/api/lists/explore') return json(200, exploreLists(), 'public, max-age=60')
     const listsFor = path.match(/^\/api\/lists\/(\d{1,15})$/)
     if (listsFor) {
       const fid = Number(listsFor[1])

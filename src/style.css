@@ -133,12 +133,14 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 .caster-list .row-top .btns { flex-wrap: wrap; justify-content: flex-end; }
 .list-row .list-emoji { font-size: 28px; width: 40px; text-align: center; flex: none; }
 .list-row .muted { font-size: 14px; }
+.list-row .row-main { flex-direction: row; align-items: center; gap: 12px; color: inherit; }
 .list-editor { display: flex; flex-direction: column; gap: 10px; }
 .list-editor h3 { margin: 8px 0 0; font-size: 15px; }
 .list-editor .row { padding-inline: 0; }
 .list-name { display: flex; gap: 8px; }
-.list-name .list-emoji-in { width: 3.5em; flex: none; text-align: center; }
-.list-name input:last-child { flex: 1; min-width: 0; }
+/* sized by flex-basis: the global input rule's width: 100% outranks a class here */
+.list-name .list-emoji-in { flex: 0 0 3.5em; min-width: 0; text-align: center; }
+.list-name input:last-child { flex: 1 1 0; min-width: 0; }
 
 /* ---------- buttons ---------- */
 .btn {

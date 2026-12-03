@@ -1,4 +1,7 @@
 {
+  "Yours": "ของคุณ",
+  "On Home": "ในหน้าหลัก",
+  "Lists you add to Home show up here, each a tab there.": "รายการที่คุณเพิ่มในหน้าหลักจะแสดงที่นี่ แต่ละรายการเป็นแท็บที่นั่น",
   "0x…, name.eth or @username": "0x…, name.eth หรือ @ชื่อผู้ใช้",
   "1. Save your recovery phrase": "1. บันทึกวลีกู้คืน",
   "@{name} has no verified Ethereum address.": "@{name} ไม่มีที่อยู่ Ethereum ที่ยืนยันแล้ว",

@@ -1,4 +1,7 @@
 {
+  "Yours": "قوائمك",
+  "On Home": "في الرئيسية",
+  "Lists you add to Home show up here, each a tab there.": "تظهر هنا القوائم التي تضيفها إلى الرئيسية، ولكل منها تبويب هناك.",
   "0x…, name.eth or @username": "0x… أو name.eth أو @username",
   "1. Save your recovery phrase": "1. احفظ عبارة الاسترداد",
   "@{name} has no verified Ethereum address.": "ليس لدى @{name} عنوان Ethereum موثّق.",

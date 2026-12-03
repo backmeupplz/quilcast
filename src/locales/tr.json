@@ -1,4 +1,7 @@
 {
+  "Yours": "Seninkiler",
+  "On Home": "Ana sayfada",
+  "Lists you add to Home show up here, each a tab there.": "Ana sayfaya eklediğin listeler burada görünür, her biri orada bir sekme olur.",
   "0x…, name.eth or @username": "0x…, ad.eth veya @kullanıcıadı",
   "1. Save your recovery phrase": "1. Kurtarma ifadeni kaydet",
   "@{name} has no verified Ethereum address.": "@{name} kullanıcısının doğrulanmış bir Ethereum adresi yok.",

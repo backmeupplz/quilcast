@@ -1721,7 +1721,7 @@ function ProfileLists({ fid }: { fid: number }) {
   useEffect(() => void getJson(`/api/lists/${fid}`).then((r) => setRows(Array.isArray(r) ? r : [])), [fid])
   return <ListRows rows={rows} empty={t('No lists yet.')} />
 }
-/** Settings → Lists, signed in: the account's own lists (those it doesn't show too) and New list. */
+/** Lists → Yours: the account's own lists (those it doesn't show too) and New list. */
 function MyLists() {
   const [rows, setRows] = useState<ListRow[] | null>(null)
   useEffect(() => void w().then((m) => m.myCasterLists()).then((r) => setRows(Array.isArray(r) ? r : []), () => setRows([])), [])
@@ -1729,6 +1729,59 @@ function MyLists() {
     <>
       <ListRows rows={rows} empty={t('No lists yet.')} />
       <div class="sheet-btns"><a class="btn small" href="/l/new">{t('New list')}</a></div>
+    </>
+  )
+}
+
+/** Where a list opens here: one of ours by its id, any other by its link. */
+const listHref = (link: string) => {
+  const own = link.startsWith(`${location.origin}/l/`) && link.slice(location.origin.length)
+  return own || listPath(link)
+}
+/** Lists → On Home: the lists added to Home, each a tab there, and a way to take each off. */
+function HomeLists() {
+  const lists = useLists()
+  if (!lists.length) return <div class="note">{t('Lists you add to Home show up here, each a tab there.')}</div>
+  return (
+    <>
+      {lists.map((l) => (
+        <div class="row list-row" key={l.link}>
+          <a class="row-main" href={listHref(l.link)}><span class="list-emoji" aria-hidden="true">{l.emoji || '📋'}</span><b>{l.name}</b></a>
+          <button class="icon-btn" aria-label={t('Remove from Home')} title={t('Remove from Home')} onClick={() => keepList(l, false)}>×</button>
+        </div>
+      ))}
+    </>
+  )
+}
+/** Lists → Explore: the lists accounts show on their profiles here, the latest first, with who made each; none by
+ *  someone you muted or blocked, or (with spam accounts hidden) by a spam account. */
+function ExploreLists() {
+  const [rows, setRows] = useState<ListRow[] | null>(null)
+  useEffect(() => void getJson('/api/lists/explore').then(async (r: (ListRow & { curator: number })[]) => {
+    const all = Array.isArray(r) ? r : []
+    const fids = [...new Set(all.map((x) => x.curator))]
+    await within(Promise.all([loadUsers(fids), settings.spamAccounts === 'hide' && checkAccounts(fids)]), 15000).catch(() => {})
+    const list = all.filter((x) => !silenced(x.curator) && !(settings.spamAccounts === 'hide' && spamAccountOf(x.curator) != null))
+    setRows(list.map((x) => ({ ...x, listed: undefined, by: users.get(x.curator) ? `@${handle(users.get(x.curator)!)}` : undefined })))
+  }, () => setRows([])), [])
+  return <ListRows rows={rows} empty={t('No lists yet.')} />
+}
+type ListsTab = 'mine' | 'home' | 'explore'
+/** /lists: the lists you made, the ones on Home and the ones others show, and a box to open any list by its link. */
+function ListsPage() {
+  const signed = !!account?.done
+  const [tab, setTab] = useState<ListsTab>(() => stateOf<ListsTab>('lists') || (signed ? 'mine' : 'explore'))
+  const pick = (x: ListsTab) => (keepState('lists', x), setTab(x))
+  const shown = !signed && tab === 'mine' ? 'explore' : tab
+  return (
+    <>
+      <Header title={t('Lists')} />
+      <div class="profile">
+        <p class="hint">{t('Lists of accounts made in TabbyCats or any app that shares them. Open one to see its casts, and add it to Home as a tab.')}</p>
+        <ListPaste />
+      </div>
+      <Tabs tabs={[...(signed ? [['mine', t('Yours')]] as [ListsTab, string][] : []), ['home', t('On Home')], ['explore', t('Explore')]]} value={shown} set={pick} />
+      {shown === 'mine' ? <MyLists /> : shown === 'home' ? <HomeLists /> : <ExploreLists />}
     </>
   )
 }
@@ -1793,7 +1846,7 @@ function ListEditor({ id }: { id?: string }) {
       await w().then((m) => m.dropCasterList(old!.id!))
       keepList({ link: ownLink(old!.id!), name: '', emoji: '' }, false)
       forget(listKey(ownLink(old!.id!)))
-      go('/settings#lists', true)
+      go('/lists', true)
     } catch (e: any) {
       toast(e.message)
       setBusy(false)
@@ -2471,9 +2524,10 @@ const Setting = ({ title, hint, more, children }: { title: string; hint?: Compon
 )
 
 /** Settings opens on a list of these pages (/settings/<page>); each holds a few cards. */
-type SettingsPage = 'account' | 'wallets' | 'notifications' | 'crosspost' | 'appearance' | 'language' | 'feed' | 'lists' | 'network'
-// links made before the pages (/settings#follows on Home, a deleted list going back to #lists) open the page holding that card
-const MOVED: Record<string, SettingsPage> = { follows: 'lists', lists: 'lists', wallets: 'wallets', notifications: 'notifications', crosspost: 'crosspost' }
+type SettingsPage = 'account' | 'wallets' | 'notifications' | 'crosspost' | 'appearance' | 'language' | 'feed' | 'follows' | 'network'
+// links made before the pages (/settings#follows on Home) open the page holding that card; lists have their own page
+// now (/lists), where /settings#lists and /settings/lists go
+const MOVED: Record<string, SettingsPage> = { follows: 'follows', wallets: 'wallets', notifications: 'notifications', crosspost: 'crosspost' }
 
 function Settings({ page }: { page?: string }) {
   const [, force] = useState(0)
@@ -2495,6 +2549,8 @@ function Settings({ page }: { page?: string }) {
   useEffect(() => void (gone && summary.current?.scrollIntoView({ block: 'start' })), [gone])
   // a link to one card (/settings#follows from Home) opens its page, scrolled there
   const hash = location.hash.slice(1)
+  const toLists = page === 'lists' || (!page && hash === 'lists')
+  useEffect(() => void (toLists && setTimeout(() => go('/lists', true))), [])
   if (!page && Object.hasOwn(MOVED, hash)) page = MOVED[hash]
   // (the address follows a moment later: Settings draws before the router listens, so a go() now would go unheard)
   useEffect(() => void (location.pathname === '/settings' && page && setTimeout(() => go(`/settings/${page}#${hash}`, true))), [])
@@ -2637,7 +2693,7 @@ function Settings({ page }: { page?: string }) {
   const pages: Partial<Record<SettingsPage, string>> = {
     ...(account && { account: t('Account') }),
     ...(signed && { wallets: t('Wallets'), ...(!app && { notifications: t('Notifications') }), crosspost: t('X crossposting') }),
-    appearance: t('Appearance'), language: t('Language'), feed: t('Muted and blocked'), lists: t('Lists'), network: t('Network'),
+    appearance: t('Appearance'), language: t('Language'), feed: t('Muted and blocked'), ...((!signed || local.length > 0) && { follows: t('Following on this device') }), network: t('Network'),
   }
   const on = page && Object.hasOwn(pages, page) ? (page as SettingsPage) : null
   const row = (p: SettingsPage, icon: string, value?: string) => pages[p] && (
@@ -2665,7 +2721,7 @@ function Settings({ page }: { page?: string }) {
             )}
             {signed && <nav class="set-list">{row('wallets', P.wallet)}{row('notifications', P.bell)}{row('crosspost', P.share)}</nav>}
             <nav class="set-list">{row('appearance', P.sun, { system: t('System'), light: t('Light'), dark: t('Dark') }[settings.theme])}{row('language', P.globe, LANGS[lang])}</nav>
-            <nav class="set-list">{row('feed', P.shield)}{row('lists', P.list)}</nav>
+            <nav class="set-list">{row('feed', P.shield)}{row('follows', P.user)}</nav>
             <nav class="set-list">{row('network', P.link)}</nav>
             <p class="foot">Quilcast <Version /> · <a href={feedback}>{t('Send feedback')}</a></p>
           </>
@@ -2815,20 +2871,10 @@ function Settings({ page }: { page?: string }) {
             </section>
           </>
         )}
-        {on === 'lists' && (
-          <>
-            <section id="lists">
-              <p class="hint">{t('Lists of accounts made in TabbyCats or any app that shares them. Open one to see its casts, and add it to Home as a tab.')}</p>
-              {signed && <MyLists />}
-              <ListPaste />
-            </section>
-            {(!signed || local.length > 0) && (
-              <section id="follows">
-                <h2>{t('Following on this device')}</h2>
-                <LocalFollowSettings />
-              </section>
-            )}
-          </>
+        {on === 'follows' && (
+          <section id="follows">
+            <LocalFollowSettings />
+          </section>
         )}
         {on === 'network' && (
           <section>
@@ -3127,6 +3173,7 @@ function App() {
         : r0 === 'search' ? <Search />
           : r0 === 'channel' ? (r1 ? <ChannelPage id={decode(r1).toLowerCase()} /> : <Channels />)
           : r0 === 'list' ? <ListPage />
+          : r0 === 'lists' ? <ListsPage />
           : r0 === 'l' ? (r1 === 'new' ? <ListEditor key="new" /> : r2 === 'edit' ? <ListEditor key={r1} id={r1} /> : <ListPage key={r1} fixed={ownLink(r1)} />)
           : r0 === 'notifications' ? <Notifications />
           : r0 === 'messages' ? <Messages id={r1 && decode(r1)} />
@@ -3142,7 +3189,7 @@ function App() {
           : r0 === 'theme' ? <><Header title={t('Theme')} /><div class="design-page"><ThemeCard id={r1} big /></div></>
             : r0 === 'join' ? <><Header /><Join step={r1} /></>
               : <Home />
-  const nav: [string, string, string][] = [['', t('Home'), P.home], ['search', t('Search'), P.search], ['channel', t('Channels'), P.hash], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['apps', t('Mini apps'), P.apps], ['spaces', t('Spaces'), P.mic], ['write', t('Articles'), P.article]] as [string, string, string][] : []), me ? ['u', t('Profile'), P.user] : ['join', t('Join'), P.user], ['settings', t('Settings'), P.gear], ...(me ? [['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : [])]
+  const nav: [string, string, string][] = [['', t('Home'), P.home], ['search', t('Search'), P.search], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['apps', t('Mini apps'), P.apps], ['spaces', t('Spaces'), P.mic], ['write', t('Articles'), P.article]] as [string, string, string][] : []), me ? ['u', t('Profile'), P.user] : ['join', t('Join'), P.user], ['settings', t('Settings'), P.gear], ...(me ? [['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : [])]
   const href = (k: string) => (k === 'u' ? userPath(me!) : `/${k}`)
   const active = (k: string) => (k === 'u' ? r0 === 'u' && !!me && userPath(me) === `/u/${r1}` : r0 === k)
   const ico = (k: string, d: string) => <span class="ico"><Icon d={d} size={22} />{unread[k as keyof typeof unread] && <i class="badge" />}</span>
@@ -3152,7 +3199,7 @@ function App() {
     // Quorum's sidebar, in its order, with Quilcast's closest page for each. Governance, Saved posts and Status have
     // none here, so they're left out; Spaces are Quilcast's audio rooms. Profile is in the user card, and Wallet opens
     // the docked panel instead of a page.
-    nav.splice(0, nav.length, ['', t('Home'), P.home], ['search', t('Explore'), P.explore], ['channel', t('Channels'), P.hash], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['spaces', t('Spaces'), P.mic], ['apps', t('Apps'), P.apps], ['write', t('Articles'), P.article], ['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : []), ...(me ? [] : [['join', t('Join'), P.user]] as [string, string, string][]))
+    nav.splice(0, nav.length, ['', t('Home'), P.home], ['search', t('Explore'), P.explore], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['spaces', t('Spaces'), P.mic], ['apps', t('Apps'), P.apps], ['write', t('Articles'), P.article], ['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : []), ...(me ? [] : [['join', t('Join'), P.user]] as [string, string, string][]))
   }
   const toggleWallet = (e: Event) => (e.preventDefault(), setWalletOpen(!wallet))
   const navProps = (k: string) => (quorum && k === 'wallet' ? { href: '/wallet', onClick: toggleWallet, 'aria-expanded': wallet } : { href: href(k) })
@@ -3213,7 +3260,7 @@ function App() {
           </div>
           {more && (
             <div class="q-tab-more" id="q-more">
-              {[...nav.filter(([k]) => ['wallet', 'search', 'channel', 'apps', 'write'].includes(k) && !(!me && k === 'search')), ['settings', t('Settings'), P.gear] as [string, string, string]].map(([k, label, d]) => tab(k, label, d, true))}
+              {[...nav.filter(([k]) => ['wallet', 'search', 'channel', 'lists', 'apps', 'write'].includes(k) && !(!me && k === 'search')), ['settings', t('Settings'), P.gear] as [string, string, string]].map(([k, label, d]) => tab(k, label, d, true))}
             </div>
           )}
         </nav>

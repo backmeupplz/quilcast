@@ -5,7 +5,7 @@ import { keptList } from '../src/shared.ts'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { alternate, clean, contentHash, keyActive, listsOf, loadLists, ownId, readList, saveList, shownBy, signedBy } from './lists.mjs'
+import { alternate, clean, contentHash, exploreLists, keyActive, listsOf, loadLists, ownId, readList, saveList, shownBy, signedBy } from './lists.mjs'
 
 test("caster-list: the spec's test vector hashes as it says", () => {
   const d = { id: '3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a', revision: 4, name: 'Builders', description: 'People shipping on Farcaster & Hypersnap 🛠️', emoji: '🛠️', network: 'combined', accounts: [8004, 4167, 3356316], only: ['base', '"quotes"'] }
@@ -90,6 +90,9 @@ test("caster-list: our own lists are saved only as signed, never rolled back, an
   assert.equal(out.url, `https://quilcast.test/l/${id}`)
   assert.ok(signedBy(out))
   assert.deepEqual(shownBy(77).lists.map((l) => l.id), [id])
+  // Lists → Explore has it, with who made it, and a few at most from one account
+  assert.deepEqual(exploreLists().map((l) => [l.id, l.curator]), [[id, 77]])
+  assert.equal(exploreLists(100, 0).length, 0)
   // tampered after signing, the same revision again, a list sent otherwise than it's kept, someone else's id
   await assert.rejects(save({ ...signed(draft(2)), accounts: [3, 2, 1] }), /Couldn't save/)
   await assert.rejects(save(signed(draft(1))), /changed somewhere else/)
@@ -105,6 +108,7 @@ test("caster-list: our own lists are saved only as signed, never rolled back, an
   // a newer one replaces it, hidden from the profile but still the owner's
   await save(signed(draft(3, { words: ['meow'] })), false)
   assert.deepEqual(shownBy(77).lists, [])
+  assert.deepEqual(exploreLists(), [])
   assert.equal((await listsOf(77, true, 'https://node'))[0].listed, false)
   assert.equal(ownId(`https://quilcast.test/l/${id}.json`), id)
   assert.equal(ownId(`http://127.0.0.1:9/l/${id}`, '127.0.0.1:9'), id)
