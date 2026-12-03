@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { castBody, hex } from './fc.ts'
-import { asEmojis, castText, emojiOf, emojisOf, emojisSent, emojiUrl, isImg, markdown, MAX_EMOJIS, stickerPack, taggable, unmarkdown, urlsOf } from './shared.ts'
+import { asEmojis, castText, emojiOf, emojisOf, emojisSent, emojiUrl, fnv1a, isImg, markdown, MAX_EMOJIS, sendsAs, stickerPack, taggable, unmarkdown, urlsOf } from './shared.ts'
 
 const st = 'https://quilcast.com/st/abcd1234/0123456789abcdef01234567.webp'
 const st2 = 'https://quilcast.com/st/abcd1234/89abcdef0123456789abcdef.webp'
@@ -150,4 +150,61 @@ test('a train car keeps an emoji its fragment, so it draws it in its text too', 
   const c = { text: 'lfg :check:', embeds: [{ url: 'https://a.b/p.jpg' }, { url: e(other, 'check') }] }
   const q = { fid: 3, hash: 'ab'.repeat(20) }
   assert.deepEqual(castEmbeds(c.text, carMedia(c), q), ['https://a.b/p.jpg', e(other, 'check'), TRAIN, q])
+})
+
+// Vibeshift's emoji shortcodes (https://vibeshift.onchain.cooking/stickers/INTEGRATION.md, "Optional emoji shortcodes")
+const rude = 'https://vibeshift.onchain.cooking/miniapps/vibeshift/stickers/network-code/v4/too-rude.webp'
+test("Vibeshift's :pack:sticker: is drawn in the line when an embed binds it by #e=<FNV-1a key> or the older emoji=pack:sticker", () => {
+  assert.equal(fnv1a('vibeshift-network-code:too-rude'), 'e1258117')
+  // the draft's own example
+  const c = { text: 'Too rude! :vibeshift-network-code:too-rude:', embeds: [{ url: `${rude}#e=e1258117` }] }
+  assert.deepEqual([...emojisOf(c)], [['vibeshift-network-code:too-rude', `${rude}#e=e1258117`]])
+  assert.deepEqual(urlsOf(c), [])
+  assert.match(markdown(c.text, undefined, emojisOf(c)), /^Too rude! <img class="md-emoji" src="\/api\/img\?u=[^"]*too-rude\.webp" alt=":vibeshift-network-code:too-rude:"/)
+  // whatever its case, by how the text spells it; and the older fragment, encoded as URLSearchParams writes it
+  for (const [text, url] of [
+    ['too :Vibeshift-Network-Code:Too-Rude: now', `${rude}#e=e1258117`],
+    [':vibeshift-network-code:too-rude:', `${rude}#sticker=v1&emoji=vibeshift-network-code%3Atoo-rude`],
+    [':vibeshift-network-code:too-rude:', `${rude}?v=4#sticker=v1&pack=https%3A%2F%2Fp.example%2Fp.json&id=too-rude&emoji=Vibeshift-Network-Code%3Atoo-rude`],
+  ]) {
+    const d = { text, embeds: [{ url }] }
+    const code = text.match(/:([\w-]+:[\w-]+):/)![1]
+    assert.deepEqual([...emojisOf(d)], [[code, url]], text)
+    assert.ok(markdown(text, undefined, emojisOf(d)).includes(`alt=":${code}:"`), text)
+  }
+  // codes overlapping in :a:b:c: are each found, so the one bound is drawn; the longer code wins over a FIP :label: at
+  // its start
+  const o = { text: ':junk:pack:wave:', embeds: [{ url: `https://a.b/w.png#e=${fnv1a('pack:wave')}` }] }
+  assert.deepEqual([...emojisOf(o).keys()], ['pack:wave'])
+  assert.match(markdown(o.text, undefined, emojisOf(o)), /^:junk<img class="md-emoji"/)
+  assert.equal(markdown(':pack:wave:', undefined, new Map([['pack', e(other, 'pack')], ['pack:wave', 'https://a.b/w.png#e=1']])).match(/alt=":([^"]+):"/)![1], 'pack:wave')
+})
+
+test("a Vibeshift shortcode stays text when no embed says it's its picture, two do, or its key fits two codes", () => {
+  const key = `https://a.b/w.png#e=${fnv1a('pack:wave')}`
+  for (const [text, embeds] of [
+    // no binding: positional pairing with an unmarked picture is left out
+    [':pack:wave:', ['https://a.b/w.png']],
+    // two pictures claim it
+    [':pack:wave:', [key, 'https://a.b/v.png#sticker=v1&emoji=pack%3Awave']],
+    // escaped, or in code
+    ['\\:pack:wave:', [key]], ['`:pack:wave:`', [key]],
+    // a key that isn't 8 hex, a JPEG, an http picture, an address over 256 bytes, and a malformed older form
+    [':pack:wave:', ['https://a.b/w.png#e=E1258117']], [':pack:wave:', [`https://a.b/w.jpg#e=${fnv1a('pack:wave')}`]], [':pack:wave:', [`http://a.b/w.png#e=${fnv1a('pack:wave')}`]],
+    [':pack:wave:', [`https://a.b/${'a'.repeat(240)}.png#e=${fnv1a('pack:wave')}`]], [':pack:wave:', ['https://a.b/w.png#emoji=pack%3Awave']],
+  ] as [string, string[]][]) assert.deepEqual([...emojisOf({ text, embeds: embeds.map((url) => ({ url })) })], [], `${text} ${embeds}`)
+  // a key two of the text's codes share (p:s135zx and p:s1apcd both hash to ae1d7719) binds neither
+  assert.equal(fnv1a('p:s135zx'), fnv1a('p:s1apcd'))
+  assert.deepEqual([...emojisOf({ text: ':p:s135zx: :p:s1apcd:', embeds: [{ url: `https://a.b/w.png#e=${fnv1a('p:s135zx')}` }] })], [])
+  assert.equal(emojisOf({ text: ':p:s135zx:', embeds: [{ url: `https://a.b/w.png#e=${fnv1a('p:s135zx')}` }] }).size, 1)
+})
+
+test("the composer's preview shows its stickers as the cast sends them: :label: emojis while there are slots", () => {
+  const text = `gm ![:sunrise:](${st}) and ![:fire:](${st2})`
+  const one = sendsAs(text, 1)
+  assert.equal(one.text, `gm :sunrise: and ![:fire:](${st2})`)
+  assert.deepEqual([...one.emojis!], [['sunrise', e(st, 'sunrise')]])
+  assert.match(markdown(one.text, undefined, one.emojis), /^gm <img class="md-emoji"[^>]*alt=":sunrise:"[^>]*> and <img class="md-sticker"/)
+  assert.equal(sendsAs(text, 0).emojis!.size, 0)
+  assert.deepEqual(sendsAs('plain', 4), { text: 'plain' })
 })

@@ -45,6 +45,28 @@ export function emojiOf(u?: string) {
   const label = all('emoji')
   return all('sticker').join() === 'v1' && label.length === 1 && EMOJI_LABEL.test(label[0]) ? label[0] : null
 }
+/** 32-bit FNV-1a of a string's UTF-8, as 8 hex digits: the key Vibeshift's `#e=` binds a picture to a :pack:sticker:
+ *  with (vsBinding). */
+export function fnv1a(s: string) {
+  let h = 0x811c9dc5
+  for (const b of new TextEncoder().encode(s)) h = Math.imul(h ^ b, 0x01000193) >>> 0
+  return h.toString(16).padStart(8, '0')
+}
+// Vibeshift's emoji shortcodes (INTEGRATION.md, "Optional emoji shortcodes"): :pack:sticker:, each id 1 to 80 ASCII
+// letters, digits, _ or -, starting with a letter or digit, matched whatever their case. Found from each colon on, so
+// the ones in :a:b:c: overlap. One escaped with a backslash is text.
+const VS_CODE = /(?<!\\):(?=([A-Za-z0-9][\w-]{0,79}:[A-Za-z0-9][\w-]{0,79}):)/g
+const VS_ONE = /^[a-z0-9][\w-]{0,79}:[a-z0-9][\w-]{0,79}$/
+/** What a Vibeshift emoji embed binds to, or null: an https .webp, .png or .gif of at most EMBED_BYTES whose fragment
+ *  has `e=<8 hex>` once (the key of its lowercase pack:sticker, fnv1a), or the older `sticker=v1` and `emoji=pack:sticker`
+ *  once each (encoded, as URLSearchParams writes it). */
+function vsBinding(u: string): { key: string } | { code: string } | null {
+  const m = u.match(/^https:\/\/[^/?#]+\/[^?#]*\.(?:webp|png|gif)(?:\?[^#]*)?#(.*)$/i)
+  if (!m || new TextEncoder().encode(u).length > EMBED_BYTES) return null
+  const q = new URLSearchParams(m[1]), e = q.getAll('e'), code = q.getAll('emoji').map((x) => x.toLowerCase())
+  if (e.length === 1 && /^[0-9a-f]{8}$/.test(e[0])) return { key: e[0] }
+  return q.getAll('sticker').join() === 'v1' && code.length === 1 && VS_ONE.test(code[0]) ? { code: code[0] } : null
+}
 /** A picture's address as an inline custom emoji's embed (emojiOf). */
 export const emojiUrl = (url: string, label: string) => `${url}#sticker=v1&emoji=${label}`
 /** A cast's inline custom emojis, label → embed: each emoji embed (emojiOf) whose :label: its text has, the first one
@@ -58,10 +80,25 @@ export function emojisOf(c: { text?: string; embeds?: { url?: string }[] }, text
     const label = emojiOf(e?.url), u = safeUrl(e?.url)
     if (u && label && !out.has(label) && text.includes(`:${label}:`)) out.set(label, u)
   }
+  // Vibeshift's :pack:sticker:s, by how the text spells each, bound only by an embed that says which (vsBinding), as
+  // INTEGRATION.md has it: a key two of the text's codes share binds neither, and a code two pictures claim stays
+  // text. Its pairing of the rest by order is left out, as it would make ordinary photos emojis.
+  const codes = [...new Set([...text.matchAll(VS_CODE)].map((m) => m[1]))]
+  if (codes.length) {
+    const lower = [...new Set(codes.map((x) => x.toLowerCase()))]
+    const bound = new Map<string, string | null>()
+    for (const e of c.embeds || []) {
+      const u = safeUrl(e?.url), b = u && vsBinding(u)
+      if (!b) continue
+      const to = 'key' in b ? lower.filter((x) => fnv1a(x) === b.key) : [b.code]
+      if (to.length === 1) bound.set(to[0], bound.has(to[0]) && bound.get(to[0]) !== u ? null : u!)
+    }
+    for (const x of codes) if (bound.get(x.toLowerCase())) out.set(x, bound.get(x.toLowerCase())!)
+  }
   // only the ones it really draws: a :label: in code, inside a link or past MAX_EMOJIS stays text, and its picture
   // shows under the text
   if (!out.size) return out
-  const drawn = new Set([...markdown(text, undefined, out).matchAll(/<img class="md-emoji" [^>]*?alt=":([\w-]+):"/g)].map((m) => m[1]))
+  const drawn = new Set([...markdown(text, undefined, out).matchAll(/<img class="md-emoji" [^>]*?alt=":([\w:-]+):"/g)].map((m) => m[1]))
   return new Map([...out].filter(([label]) => drawn.has(label)))
 }
 /** Whether the composer sends a sticker it puts in the text as an inline custom emoji (castBody, asEmojis). */
@@ -93,6 +130,13 @@ export function asEmojis(text: string, positions: number[], room: number, embedd
   }
   out += text.slice(last)
   return { text: out, positions: positions.map((p) => p - cuts.reduce((a, [at, cut]) => a + (at < p ? cut : 0), 0)), emojis: [...emojis].map(([label, url]) => emojiUrl(url, label)) }
+}
+/** A post's text and inline custom emojis as castBody sends them with `room` embed slots left (asEmojis), for the
+ *  composer's preview. */
+export function sendsAs(text: string, room: number) {
+  if (!SEND_EMOJIS || !text.includes('![:')) return { text }
+  const e = asEmojis(text, [], room)
+  return { text: e.text, emojis: emojisOf({ text: e.text, embeds: e.emojis.map((url) => ({ url })) }) }
 }
 /** How many inline custom emojis a new cast's text draws once it goes out with `room` embed slots left (asEmojis),
  *  counting past MAX_EMOJIS, so the composer can say when some will stay text. */
@@ -1075,7 +1119,8 @@ const INLINE_PARTS = [
 const INLINE = new RegExp(INLINE_PARTS.join('|'), 'gu')
 /** INLINE that also finds a cast's inline custom emojis (emojisOf), each :label: of them, after code, pictures, links
  *  and tokens (which keep theirs as text) and before emphasis (so :_x_: is an emoji, not :<em>x</em>:). */
-const emojiInline = (labels: string[]) => new RegExp([...INLINE_PARTS.slice(0, 4), `:(?<emoji>${labels.join('|')}):`, ...INLINE_PARTS.slice(4)].join('|'), 'gu')
+// longest first, so :a: can't take the start of :a:b:
+const emojiInline = (labels: string[]) => new RegExp([...INLINE_PARTS.slice(0, 4), `:(?<emoji>${[...labels].sort((a, b) => b.length - a.length).join('|')}):`, ...INLINE_PARTS.slice(4)].join('|'), 'gu')
 
 
 // a "#" right after one of these is no hashtag to Hypersnap (HASHTAG's lookbehind), also across emphasis: "_#gm_" isn't one

@@ -226,6 +226,57 @@ pub fn emoji_of(u: &str) -> Option<&str> {
     (all("sticker") == ["v1"] && label.len() == 1 && is_emoji_label(label[0])).then(|| label[0])
 }
 
+/// 32-bit FNV-1a of a string's UTF-8 as 8 hex digits: the key Vibeshift's `#e=` binds a picture to a :pack:sticker:
+/// with (src/shared.ts fnv1a).
+pub fn fnv1a(s: &str) -> String {
+    let h = s.bytes().fold(0x811c9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x01000193));
+    format!("{h:08x}")
+}
+// one id of a Vibeshift :pack:sticker: (src/shared.ts VS_CODE): 1 to 80 ASCII letters, digits, _ or -, starting with a
+// letter or digit
+fn vs_id(s: &str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty() && b.len() <= 80 && b[0].is_ascii_alphanumeric() && b.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+/// Vibeshift's :pack:sticker: shortcodes in a text, as spelled, once each: found from each colon on (so the ones in
+/// :a:b:c: overlap), none escaped with a backslash (src/shared.ts emojisOf).
+pub fn vs_codes(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (at, _) in s.match_indices(':') {
+        if s[..at].ends_with('\\') {
+            continue;
+        }
+        let rest = &s[at + 1..];
+        let Some(a) = rest.find(':') else { continue };
+        let Some(b) = rest[a + 1..].find(':') else { continue };
+        let (p, k) = (&rest[..a], &rest[a + 1..a + 1 + b]);
+        let code = format!("{p}:{k}");
+        if vs_id(p) && vs_id(k) && !out.contains(&code) {
+            out.push(code);
+        }
+    }
+    out
+}
+/// What a Vibeshift emoji embed binds to (src/shared.ts vsBinding): `Ok(key)` for `#e=<8 hex>` once, `Err(code)` for
+/// the older `sticker=v1` and `emoji=pack%3Asticker` once each; on an https .webp, .png or .gif of at most 256 bytes.
+pub fn vs_binding(u: &str) -> Option<Result<String, String>> {
+    let (addr, frag) = u.strip_prefix("https://")?.split_once('#')?;
+    let path = addr.split('?').next().unwrap_or("").to_ascii_lowercase();
+    let (_, path) = path.split_once('/')?;
+    if u.len() > 256 || ![".webp", ".png", ".gif"].iter().any(|e| path.ends_with(e)) {
+        return None;
+    }
+    let all = |k: &str| frag.split('&').filter_map(|p| p.split_once('=').filter(|(x, _)| *x == k).map(|(_, v)| v)).collect::<Vec<_>>();
+    let e = all("e");
+    if e.len() == 1 && e[0].len() == 8 && e[0].bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
+        return Some(Ok(e[0].to_string()));
+    }
+    let code = all("emoji");
+    let code = code.first().map(|c| c.replace("%3A", ":").replace("%3a", ":").to_ascii_lowercase())?;
+    let ok = all("sticker") == ["v1"] && all("emoji").len() == 1 && code.split_once(':').is_some_and(|(p, k)| vs_id(p) && vs_id(k));
+    ok.then_some(Err(code))
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Piece<'a> {
     Text(&'a str),
@@ -239,7 +290,8 @@ pub fn emoji_pieces<'a>(s: &'a str, emojis: &'a [(String, String)]) -> Vec<Piece
     while let Some(off) = s[i..].find(':') {
         let at = i + off;
         let rest = &s[at + 1..];
-        match emojis.iter().find(|(l, _)| rest.starts_with(l.as_str()) && rest[l.len()..].starts_with(':')) {
+        // the longest that fits, so :a: can't take the start of :a:b:
+        match emojis.iter().filter(|(l, _)| rest.starts_with(l.as_str()) && rest[l.len()..].starts_with(':')).max_by_key(|(l, _)| l.len()) {
             Some((l, u)) => {
                 if at > last {
                     out.push(Piece::Text(&s[last..at]));

@@ -166,6 +166,37 @@ impl Cast {
                 }
             }
         }
+        // Vibeshift's :pack:sticker:s, by how the text spells each, bound only by an embed that says which: a key two
+        // codes share binds neither, a code two pictures claim stays text, and there's no pairing by order
+        let codes = crate::text::vs_codes(&self.text);
+        if !codes.is_empty() {
+            let mut lower: Vec<String> = codes.iter().map(|c| c.to_ascii_lowercase()).collect();
+            lower.dedup();
+            let mut bound: Vec<(String, Option<String>)> = Vec::new();
+            for e in &self.embeds {
+                let Some(u) = e.url.as_deref().and_then(crate::text::safe_url) else { continue };
+                let to: Vec<String> = match crate::text::vs_binding(&u) {
+                    Some(Ok(key)) => lower.iter().filter(|c| crate::text::fnv1a(c) == key).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
+                    Some(Err(code)) => vec![code],
+                    None => continue,
+                };
+                if let [c] = to.as_slice() {
+                    match bound.iter_mut().find(|(x, _)| x == c) {
+                        Some((_, was)) => {
+                            if was.as_deref() != Some(u.as_str()) {
+                                *was = None;
+                            }
+                        }
+                        None => bound.push((c.clone(), Some(u.clone()))),
+                    }
+                }
+            }
+            for c in codes {
+                if let Some((_, Some(u))) = bound.iter().find(|(x, _)| *x == c.to_ascii_lowercase()) {
+                    out.push((c, u.clone()));
+                }
+            }
+        }
         let words: Vec<String> = crate::text::tokens(&self.text).into_iter().filter_map(|t| if let crate::text::Tok::Text(s) = t { Some(s) } else { None }).collect();
         // the ones rich() really draws, all labels at once as it reads them, up to MAX_EMOJIS
         let drawn: Vec<String> = words.iter().flat_map(|w| crate::text::emoji_pieces(w, &out).into_iter().filter_map(|p| if let crate::text::Piece::Emoji(l, _) = p { Some(l.to_string()) } else { None })).take(crate::text::MAX_EMOJIS).collect();
@@ -339,6 +370,37 @@ mod tests {
         // only the first MAX_EMOJIS are drawn: a label only past them is a picture
         let c: Cast = serde_json::from_slice(format!(r#"{{"text":"{} :b:","embeds":[{{"url":"https://a.b/a.gif#sticker=v1&emoji=a"}},{{"url":"https://a.b/b.gif#sticker=v1&emoji=b"}}]}}"#, ":a:".repeat(32)).as_bytes()).unwrap();
         assert_eq!((c.emojis().len(), c.urls()), (1, vec!["https://a.b/b.gif#sticker=v1&emoji=b".to_string()]));
+    }
+
+    #[test]
+    fn vibeshift_shortcodes_are_drawn_when_an_embed_binds_them() {
+        assert_eq!(crate::text::fnv1a("vibeshift-network-code:too-rude"), "e1258117");
+        let rude = "https://vibeshift.onchain.cooking/miniapps/vibeshift/stickers/network-code/v4/too-rude.webp";
+        let cast = |text: &str, urls: &[String]| -> Cast { serde_json::from_value(serde_json::json!({ "text": text, "embeds": urls.iter().map(|u| serde_json::json!({ "url": u })).collect::<Vec<_>>() })).unwrap() };
+        // the draft's example, any case, and the older fragment
+        for (text, u) in [("Too rude! :vibeshift-network-code:too-rude:", format!("{rude}#e=e1258117")), (":Vibeshift-Network-Code:Too-Rude:", format!("{rude}#e=e1258117")), (":vibeshift-network-code:too-rude:", format!("{rude}#sticker=v1&emoji=vibeshift-network-code%3Atoo-rude"))] {
+            let c = cast(text, &[u.clone()]);
+            let code = text.split(':').skip(1).take(2).collect::<Vec<_>>().join(":");
+            assert_eq!(c.emojis(), vec![(code, u)], "{text}");
+            assert!(c.urls().is_empty(), "{text}");
+        }
+        // overlapping codes: the bound one is drawn
+        let key = format!("https://a.b/w.png#e={}", crate::text::fnv1a("pack:wave"));
+        assert_eq!(cast(":junk:pack:wave:", &[key.clone()]).emojis(), vec![("pack:wave".to_string(), key.clone())]);
+        // stays text: no binding, two pictures, escaped, a key two codes share, a JPEG, over 256 bytes
+        for (text, urls) in [
+            (":pack:wave:", vec!["https://a.b/w.png".to_string()]),
+            (":pack:wave:", vec![key.clone(), "https://a.b/v.png#sticker=v1&emoji=pack%3Awave".to_string()]),
+            ("\\:pack:wave:", vec![key.clone()]),
+            (":p:s135zx: :p:s1apcd:", vec![format!("https://a.b/w.png#e={}", crate::text::fnv1a("p:s135zx"))]),
+            (":pack:wave:", vec![key.replace(".png", ".jpg")]),
+            (":pack:wave:", vec![format!("https://a.b/{}.png#e={}", "a".repeat(240), crate::text::fnv1a("pack:wave"))]),
+        ] {
+            assert!(cast(text, &urls).emojis().is_empty(), "{text} {urls:?}");
+        }
+        // the longest label that fits is drawn
+        let emojis = vec![("pack".to_string(), "a".to_string()), ("pack:wave".to_string(), "b".to_string())];
+        assert_eq!(crate::text::emoji_pieces(":pack:wave:", &emojis), vec![crate::text::Piece::Emoji("pack:wave", "b")]);
     }
 
     #[test]

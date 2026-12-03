@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { account, accounts, findUsers, go, idOf, loadUsers, myUser, posting, users, type Account, type Cast, type User } from './api.ts'
 import { lang, t } from './i18n.ts'
 import { GifPicker } from './gifs.tsx'
-import { castText, embedRoom, emojisSent, MAX_EMOJIS, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
+import { castText, embedRoom, emojisSent, sendsAs, MAX_EMOJIS, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
 import { ago, AppIcon, Avatar, composerActions, fetchCast, handle, Icon, launchApp, LinkCard, Media, Menu, nameOf, P, QuoteCard, RichText, toast, w, type CastAction, type Drafting } from './ui.tsx'
 import type { Draft, Scheduled, ThreadStart } from './write.ts'
 import { trainOk } from './trainask.ts'
@@ -245,9 +245,10 @@ function PartEditor({ part, set, first, last, quote, embeds = [], focus, onFocus
           ))}
         </div>
       )}
-      {/* how the Markdown will look, in Markdown mode */}
+      {/* how the Markdown will look, in Markdown mode: its stickers as the cast sends them, :label: emojis while there
+          are slots for them (fc.ts castBody, with the room the over-MAX_EMOJIS note counts) */}
       {md && part.text.trim() && (
-        <div class="md-preview" aria-label={t('Preview')}><span class="md-label">{t('Preview')}</span><RichText text={part.text.trim()} /></div>
+        <div class="md-preview" aria-label={t('Preview')}><span class="md-label">{t('Preview')}</span><RichText {...sendsAs(part.text.trim(), embedRoom(sentFiles(part.files, part.text) + textLinks(part.text).length, first ? +!!quote + embeds.length : 0))} /></div>
       )}
       {first && quote && <div class="embed-preview"><QuoteCard c={quote} /></div>}
       {first && embeds.filter((u) => u !== TRAIN).map((u) => <div class="embed-preview">{isImg(u) || isVid(u) ? <Media urls={[u]} /> : <LinkCard u={u} />}</div>)}
