@@ -10,7 +10,7 @@ import { createServer, request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gzipSync, inflateSync } from 'node:zlib'
+import { gunzipSync, gzipSync, inflateSync } from 'node:zlib'
 import { renderAsync } from '@resvg/resvg-js'
 import { after, before, test } from 'node:test'
 import { keccak_256 } from '@noble/hashes/sha3.js'
@@ -47,6 +47,8 @@ const stickerCasts = {}
 const hookHits = []
 // a sticker of each kind: a Lottie square spinning for a second (.tgs is it gzipped), and a still PNG
 const TGS = gzipSync(JSON.stringify({ v: '5.5.2', fr: 60, ip: 0, op: 60, w: 512, h: 512, layers: [{ ty: 4, ip: 0, op: 60, st: 0, ks: { o: { a: 0, k: 100 }, r: { a: 1, k: [{ t: 0, s: [0], i: { x: [0.5], y: [0.5] }, o: { x: [0.5], y: [0.5] } }, { t: 60, s: [90] }] }, p: { a: 0, k: [256, 256] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] } }, shapes: [{ ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [300, 300] }, r: { a: 0, k: 40 } }, { ty: 'fl', c: { a: 0, k: [1, 0.3, 0.2, 1] }, o: { a: 0, k: 100 } }] }] }))
+// the animated WebP "big"'s stickers are made from, once the sticker test has one
+let bigSticker = Buffer.alloc(0)
 const STILL = renderAsync('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><circle cx="300" cy="200" r="150" fill="#5b3df5"/></svg>').then((i) => i.asPng())
 const node = createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x')
@@ -86,7 +88,15 @@ const node = createServer(async (q, r) => {
   if (u.pathname === `/skins/${SKIN_ID}`) return r.end(JSON.stringify({ id: SKIN_ID, manifest: JSON.stringify(SKIN) }))
   if (u.pathname === '/tg/bottg-token/sendMessage') return hookHits.push({ path: u.pathname, body: JSON.parse(await new Promise((ok) => { let b = ''; q.on('data', (c) => (b += c)).on('end', () => ok(b)) })) }), r.end('{"ok":true}')
   // Telegram's sticker packs: "demo" has an animated sticker (Lottie) and a still one
-  if (u.pathname === '/tg/bottg-token/getStickerSet') return r.end(JSON.stringify(u.searchParams.get('name') === 'demo' ? { ok: true, result: { name: 'demo', title: 'Demo pack', stickers: [{ file_id: 'a', is_animated: true, emoji: '🙂' }, { file_id: 'b', emoji: '🔥' }] } } : { ok: false, description: 'Bad Request: STICKERSET_INVALID' }))
+  if (u.pathname === '/tg/bottg-token/getStickerSet') return r.end(JSON.stringify(u.searchParams.get('name') === 'demo' ? { ok: true, result: { name: 'demo', title: 'Demo pack', stickers: [{ file_id: 'a', is_animated: true, emoji: '🙂' }, { file_id: 'b', emoji: '🔥' }] } } : u.searchParams.get('name') === 'big' ? { ok: true, result: { name: 'big', title: 'Big pack', stickers: Array.from({ length: 125 }, (_, i) => ({ file_id: `big${i}`, emoji: '🐸' })) } } : { ok: false, description: 'Bad Request: STICKERSET_INVALID' }))
+  // "big": 125 animated WebPs, each with its own background color, so its own sticker
+  const big = u.pathname.match(/^\/tg\/file\/bottg-token\/stickers\/big(\d+)$/)
+  if (big) {
+    const b = Buffer.from(bigSticker)
+    b[b.indexOf('ANIM') + 8] = +big[1] & 255
+    b[b.indexOf('ANIM') + 9] = 1
+    return r.end(b)
+  }
   if (u.pathname === '/tg/bottg-token/getFile') return r.end(JSON.stringify({ ok: true, result: { file_path: `stickers/${u.searchParams.get('file_id')}` } }))
   if (u.pathname === '/tg/file/bottg-token/stickers/a') return r.end(TGS)
   if (u.pathname === '/tg/file/bottg-token/stickers/b') return r.end((await renderAsync('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect x="100" y="100" width="300" height="300" fill="#f50"/></svg>')).asPng())
@@ -916,6 +926,11 @@ test('sticker packs: made, filled from a picture and from Telegram, shared, adde
   const odd = Buffer.from(anim)
   odd[odd.indexOf('ANIM') + 8] ^= 1 // another background color: other bytes, so another sticker
   const kept = (await (await call(7, { op: 'add', pack: pack.id, image: odd.toString('base64'), emoji: '🟠' })).json()).pack.stickers.at(-1).h
+  // a .tgs file added by itself is a Telegram animated sticker too (a blue square, so not the one imported above)
+  const blue = gzipSync(gunzipSync(TGS).toString().replace('[1,0.3,0.2,1]', '[0.2,0.3,1,1]'))
+  const tgs = (await (await call(7, { op: 'add', pack: pack.id, image: blue.toString('base64'), emoji: '🟡' })).json()).pack.stickers.at(-1)
+  assert.equal(tgs.e, '🟡')
+  assert.ok(Buffer.from(await (await fetch(`${base}/st/${pack.id}/${tgs.h}.webp`)).arrayBuffer()).includes('ANIM'))
   for (const [hash, h] of [['e7'.repeat(20), full.stickers[1].h], ['e8'.repeat(20), kept]]) {
     stickerCasts[hash] = `https://quilcast.com/st/${pack.id}/${h}.webp`
     const png = Buffer.from(await (await fetch(`${base}/nft/0x${hash}.png`)).arrayBuffer())
@@ -929,6 +944,16 @@ test('sticker packs: made, filled from a picture and from Telegram, shared, adde
   const { pack: fresh, job: job2 } = await (await call(7, { op: 'import', url: 'tg://addstickers?set=demo' })).json()
   assert.equal(fresh.title, 'Demo pack')
   await until(async () => (await (await fetch(`${base}/api/stickers/job/${job2.id}`)).json()).finished)
+  // a pack holds any number of stickers: a Telegram set of 125 comes in whole, takes one more, and its manifest goes on
+  // in a second part
+  bigSticker = anim
+  const { pack: bigPack, job: job3 } = await (await call(7, { op: 'import', url: 't.me/addstickers/big' })).json()
+  let j3 = job3
+  await until(async () => j3.finished || (j3 = await (await fetch(`${base}/api/stickers/job/${job3.id}`)).json()).finished, 60e3)
+  assert.deepEqual([j3.total, j3.done, j3.failed], [125, 125, 0])
+  const more = await (await call(7, { op: 'add', pack: bigPack.id, image: (await STILL).toString('base64') })).json()
+  assert.equal(more.pack.stickers.length, 126)
+  assert.equal((await (await fetch(`${base}/stickers/${bigPack.id}/pack-2.json`)).json()).stickers.length, 26)
   // the link and its card; the short host sends it to the app
   assert.match(await (await fetch(`${base}/stickers/${pack.id}`)).text(), /My pack: a sticker pack on Quilcast/)
   assert.equal((await fetch(`${base}/og/stickers/${pack.id}.png`)).headers.get('content-type'), 'image/png')
@@ -968,7 +993,7 @@ test('sticker packs: made, filled from a picture and from Telegram, shared, adde
   // its owner reorders and drops one, then deletes it: it leaves everyone's list
   const [a, b] = full.stickers.map((s) => s.h)
   assert.deepEqual((await (await call(7, { op: 'edit', pack: pack.id, stickers: [b, a, 'f'.repeat(24)] })).json()).pack.stickers.map((s) => s.h), [b, a])
-  assert.deepEqual((await (await fetch(`${base}/api/stickers/7`)).json()).map((p) => p.id), [fresh.id, pack.id])
+  assert.deepEqual((await (await fetch(`${base}/api/stickers/7`)).json()).map((p) => p.id), [bigPack.id, fresh.id, pack.id])
   assert.equal((await call(7, { op: 'delete', pack: pack.id })).status, 200)
   assert.deepEqual(await (await fetch(`${base}/api/stickers/9`)).json(), [])
   assert.equal((await fetch(`${base}/api/stickers/pack/${pack.id}`).then((r) => r.json())), null)

@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "{address} 沒有 Farcaster 帳號。你開啟 Quilcast 所用 App 內建的錢包與你的 Farcaster 帳號是分開的，帳號只由它的復原詞組控制。",
   "Sign in with your recovery phrase": "用復原詞組登入",
   "Create a new account with this wallet": "用這個錢包建立新帳號",
-  "A pack holds 120 stickers at most.": "一個貼圖包最多放 120 張貼圖。",
   "A sticker can be 2 MB at most.": "每張貼圖最大 2 MB。",
   "Add stickers": "新增貼圖",
   "Add stickers from a Telegram pack": "從 Telegram 貼圖包新增貼圖",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "還沒有貼圖包。你可以建立一個、從 Telegram 匯入一個，或加入別人分享的。",
   "One Telegram import at a time. Wait for this one to finish.": "一次只能進行一個 Telegram 匯入，請等目前的匯入完成。",
   "Only the pack's creator can change it.": "只有貼圖包的建立者才能修改它。",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "支援 PNG、JPEG、GIF、WebP 或 WebM，每張最大 2 MB。動態貼圖仍保持動態。",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "貼上 Telegram 貼圖包連結，例如 t.me/addstickers/name。",
   "Remove from my stickers": "從我的貼圖中移除",
   "Send a sticker": "傳送貼圖",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "該圖片太大。",
   "That sticker pack doesn't exist anymore.": "該貼圖包已不存在。",
   "This pack is empty.": "此貼圖包是空的。",
-  "You can keep 100 sticker packs at most. Remove one first.": "最多可保留 100 個貼圖包，請先移除一個。",
   "Your sticker packs": "你的貼圖包",
   "added": "已加入",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "有 {n} 張貼圖無法匯入。",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} 請求為 @{user} 新增金鑰，這只有你的託管錢包能核准。要在小程式中使用它，請在 設定 → 錢包 中開啟託管錢包。",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} 請求為 @{user} 新增金鑰，這只有你的託管錢包（{wallet}）能核准。請將該錢包連接到 {name} 以繼續。",
   "replace your whole follow list": "取代你的整個追蹤清單",
-  "Connect this account's custody wallet to add a key to it.": "連接此帳號的託管錢包，才能為它新增金鑰。"
+  "Connect this account's custody wallet to add a key to it.": "連接此帳號的託管錢包，才能為它新增金鑰。",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "支援 PNG、JPEG、GIF、WebP、WebM 或 TGS，每張最大 2 MB。動態貼圖仍保持動態。"
 }

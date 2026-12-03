@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "За {address} не закреплён аккаунт Farcaster. Кошелёк приложения, в котором вы открыли Quilcast, отделён от вашего аккаунта Farcaster, которым управляет только его фраза восстановления.",
   "Sign in with your recovery phrase": "Войти с фразой восстановления",
   "Create a new account with this wallet": "Создать новый аккаунт с этим кошельком",
-  "A pack holds 120 stickers at most.": "В наборе может быть не больше 120 стикеров.",
   "A sticker can be 2 MB at most.": "Стикер может весить не больше 2 МБ.",
   "Add stickers": "Добавить стикеры",
   "Add stickers from a Telegram pack": "Добавить стикеры из набора Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Наборов стикеров пока нет. Создайте свой, импортируйте набор из Telegram или добавьте тот, которым поделились.",
   "One Telegram import at a time. Wait for this one to finish.": "Одновременно можно импортировать только один набор из Telegram. Дождитесь окончания.",
   "Only the pack's creator can change it.": "Изменить набор может только его автор.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP или WebM, до 2 МБ каждый. Анимированные остаются анимированными.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Вставьте ссылку на набор стикеров Telegram, например t.me/addstickers/name.",
   "Remove from my stickers": "Убрать из моих стикеров",
   "Send a sticker": "Отправить стикер",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Это изображение слишком большое.",
   "That sticker pack doesn't exist anymore.": "Этого набора стикеров больше нет.",
   "This pack is empty.": "В этом наборе пусто.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Можно хранить не больше 100 наборов стикеров. Сначала уберите один.",
   "Your sticker packs": "Ваши наборы стикеров",
   "added": "добавлен",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "Не удалось импортировать {n} стикер.|Не удалось импортировать {n} стикера.|Не удалось импортировать {n} стикеров.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} просит добавить ключ к @{user}, а одобрить это может только кошелёк custody. Чтобы пользоваться им в мини-приложениях, включите «Кошелёк custody» в Настройки → Кошельки.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} просит добавить ключ к @{user}, а одобрить это может только кошелёк custody ({wallet}). Подключите этот кошелёк к {name}, чтобы продолжить.",
   "replace your whole follow list": "заменить весь список подписок",
-  "Connect this account's custody wallet to add a key to it.": "Подключите кошелёк custody этого аккаунта, чтобы добавить к нему ключ."
+  "Connect this account's custody wallet to add a key to it.": "Подключите кошелёк custody этого аккаунта, чтобы добавить к нему ключ.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM или TGS, до 2 МБ каждый. Анимированные остаются анимированными."
 }

@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Er hoort geen Farcaster-account bij {address}. De wallet van de app waarin je Quilcast opende staat los van je Farcaster-account, dat alleen de herstelzin beheert.",
   "Sign in with your recovery phrase": "Inloggen met je herstelzin",
   "Create a new account with this wallet": "Nieuw account maken met deze wallet",
-  "A pack holds 120 stickers at most.": "Een pack bevat maximaal 120 stickers.",
   "A sticker can be 2 MB at most.": "Een sticker mag maximaal 2 MB groot zijn.",
   "Add stickers": "Stickers toevoegen",
   "Add stickers from a Telegram pack": "Stickers toevoegen uit een Telegram-pack",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Nog geen stickerpacks. Maak er een, importeer er een uit Telegram of voeg er een toe die iemand heeft gedeeld.",
   "One Telegram import at a time. Wait for this one to finish.": "Je kunt maar één Telegram-import tegelijk doen. Wacht tot deze klaar is.",
   "Only the pack's creator can change it.": "Alleen de maker van het pack kan het wijzigen.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP of WebM, elk tot 2 MB. Geanimeerde blijven geanimeerd.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Plak een link naar een Telegram-stickerpack, zoals t.me/addstickers/naam.",
   "Remove from my stickers": "Verwijderen uit mijn stickers",
   "Send a sticker": "Een sticker sturen",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Die afbeelding is te groot.",
   "That sticker pack doesn't exist anymore.": "Dat stickerpack bestaat niet meer.",
   "This pack is empty.": "Dit pack is leeg.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Je kunt maximaal 100 stickerpacks bewaren. Verwijder er eerst een.",
   "Your sticker packs": "Jouw stickerpacks",
   "added": "toegevoegd",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} sticker kon niet worden geïmporteerd.|{n} stickers konden niet worden geïmporteerd.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} vroeg om een sleutel aan @{user} toe te voegen, wat alleen je custody-wallet kan goedkeuren. Zet Custody-wallet aan onder Instellingen → Wallets om hem in mini-apps te gebruiken.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} vroeg om een sleutel aan @{user} toe te voegen, wat alleen je custody-wallet ({wallet}) kan goedkeuren. Verbind die wallet met {name} om verder te gaan.",
   "replace your whole follow list": "je hele volglijst vervangen",
-  "Connect this account's custody wallet to add a key to it.": "Verbind de custody-wallet van dit account om er een sleutel aan toe te voegen."
+  "Connect this account's custody wallet to add a key to it.": "Verbind de custody-wallet van dit account om er een sleutel aan toe te voegen.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM of TGS, elk tot 2 MB. Geanimeerde blijven geanimeerd."
 }

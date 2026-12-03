@@ -267,10 +267,10 @@ function PackPage({ id }: { id: string }) {
             <Card icon={P.pen} title={t('Name')} about={t('What the pack is called everywhere it shows.')} onSubmit={() => op({ op: 'edit', title: name })}>
               <div class="stk-row"><input value={name} maxLength={64} aria-label={t('Name')} onInput={(e) => setName(e.currentTarget.value)} /><button class="btn small">{t('Save')}</button></div>
             </Card>
-            <Card icon={P.image} title={t('Add stickers')} about={t('PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.')}>
+            <Card icon={P.image} title={t('Add stickers')} about={t("PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.")}>
               <label class="btn small stk-file">
                 <Icon d={P.plus} />{adding ? t('Adding…') : t('Choose files')}
-                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm" multiple disabled={adding} onChange={(e) => (add(e.currentTarget.files), (e.currentTarget.value = ''))} />
+                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/webm,.tgs,application/x-tgsticker" multiple disabled={adding} onChange={(e) => (add(e.currentTarget.files), (e.currentTarget.value = ''))} />
               </label>
             </Card>
             <TgImport pack={p.id} />

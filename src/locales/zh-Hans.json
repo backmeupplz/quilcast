@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "{address} 没有 Farcaster 账号。你打开 Quilcast 所用应用自带的钱包与你的 Farcaster 账号是分开的，账号只由它的助记词控制。",
   "Sign in with your recovery phrase": "用助记词登录",
   "Create a new account with this wallet": "用这个钱包创建新账号",
-  "A pack holds 120 stickers at most.": "一个贴纸包最多放 120 张贴纸。",
   "A sticker can be 2 MB at most.": "每张贴纸最大 2 MB。",
   "Add stickers": "添加贴纸",
   "Add stickers from a Telegram pack": "从 Telegram 贴纸包添加贴纸",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "还没有贴纸包。你可以创建一个、从 Telegram 导入一个，或添加别人分享的。",
   "One Telegram import at a time. Wait for this one to finish.": "一次只能进行一个 Telegram 导入，请等当前导入完成。",
   "Only the pack's creator can change it.": "只有贴纸包的创建者才能修改它。",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "支持 PNG、JPEG、GIF、WebP 或 WebM，每张最大 2 MB。动态贴纸仍保持动态。",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "粘贴 Telegram 贴纸包链接，例如 t.me/addstickers/name。",
   "Remove from my stickers": "从我的贴纸中移除",
   "Send a sticker": "发送贴纸",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "该图片太大。",
   "That sticker pack doesn't exist anymore.": "该贴纸包已不存在。",
   "This pack is empty.": "此贴纸包是空的。",
-  "You can keep 100 sticker packs at most. Remove one first.": "最多可保留 100 个贴纸包，请先移除一个。",
   "Your sticker packs": "你的贴纸包",
   "added": "已添加",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "有 {n} 张贴纸无法导入。",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} 请求为 @{user} 添加密钥，这只有你的托管钱包能批准。要在小程序中使用它，请在 设置 → 钱包 中打开托管钱包。",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} 请求为 @{user} 添加密钥，这只有你的托管钱包（{wallet}）能批准。请将该钱包连接到 {name} 以继续。",
   "replace your whole follow list": "替换你的整个关注列表",
-  "Connect this account's custody wallet to add a key to it.": "连接此账号的托管钱包，才能为它添加密钥。"
+  "Connect this account's custody wallet to add a key to it.": "连接此账号的托管钱包，才能为它添加密钥。",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "支持 PNG、JPEG、GIF、WebP、WebM 或 TGS，每张最大 2 MB。动态贴纸仍保持动态。"
 }

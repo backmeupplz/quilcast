@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "ไม่มีบัญชี Farcaster ที่เป็นของ {address} กระเป๋าเงินที่มากับแอปที่คุณเปิด Quilcast แยกจากบัญชี Farcaster ของคุณ ซึ่งควบคุมได้ด้วยวลีกู้คืนของบัญชีเท่านั้น",
   "Sign in with your recovery phrase": "ลงชื่อเข้าใช้ด้วยวลีกู้คืน",
   "Create a new account with this wallet": "สร้างบัญชีใหม่ด้วยกระเป๋าเงินนี้",
-  "A pack holds 120 stickers at most.": "แพ็กหนึ่งใส่สติกเกอร์ได้สูงสุด 120 ชิ้น",
   "A sticker can be 2 MB at most.": "สติกเกอร์หนึ่งชิ้นมีขนาดได้สูงสุด 2 MB",
   "Add stickers": "เพิ่มสติกเกอร์",
   "Add stickers from a Telegram pack": "เพิ่มสติกเกอร์จากแพ็ก Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "ยังไม่มีแพ็กสติกเกอร์ สร้างแพ็กขึ้นมา นำเข้าจาก Telegram หรือเพิ่มแพ็กที่มีคนแชร์ไว้ได้เลย",
   "One Telegram import at a time. Wait for this one to finish.": "นำเข้าจาก Telegram ได้ครั้งละหนึ่งแพ็กเท่านั้น รอให้อันนี้เสร็จก่อน",
   "Only the pack's creator can change it.": "เฉพาะผู้สร้างแพ็กเท่านั้นที่แก้ไขได้",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP หรือ WebM ไฟล์ละไม่เกิน 2 MB สติกเกอร์เคลื่อนไหวจะยังเคลื่อนไหวอยู่",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "วางลิงก์แพ็กสติกเกอร์ Telegram เช่น t.me/addstickers/name",
   "Remove from my stickers": "นำออกจากสติกเกอร์ของฉัน",
   "Send a sticker": "ส่งสติกเกอร์",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "รูปภาพนั้นใหญ่เกินไป",
   "That sticker pack doesn't exist anymore.": "แพ็กสติกเกอร์นั้นไม่มีอยู่แล้ว",
   "This pack is empty.": "แพ็กนี้ว่างเปล่า",
-  "You can keep 100 sticker packs at most. Remove one first.": "เก็บแพ็กสติกเกอร์ได้สูงสุด 100 แพ็ก ลบออกสักแพ็กก่อน",
   "Your sticker packs": "แพ็กสติกเกอร์ของคุณ",
   "added": "เพิ่มแล้ว",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "นำเข้าสติกเกอร์ {n} ชิ้นไม่ได้",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} ขอเพิ่มคีย์ให้ @{user} ซึ่งมีแค่กระเป๋า custody ของคุณที่อนุมัติได้ หากต้องการใช้ในมินิแอป ให้เปิด กระเป๋า custody ใน การตั้งค่า → กระเป๋าเงิน",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} ขอเพิ่มคีย์ให้ @{user} ซึ่งมีแค่กระเป๋า custody ของคุณ ({wallet}) ที่อนุมัติได้ เชื่อมต่อกระเป๋านั้นกับ {name} เพื่อดำเนินการต่อ",
   "replace your whole follow list": "แทนที่รายการที่คุณติดตามทั้งหมด",
-  "Connect this account's custody wallet to add a key to it.": "เชื่อมต่อกระเป๋า custody ของบัญชีนี้เพื่อเพิ่มคีย์ให้บัญชี"
+  "Connect this account's custody wallet to add a key to it.": "เชื่อมต่อกระเป๋า custody ของบัญชีนี้เพื่อเพิ่มคีย์ให้บัญชี",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM หรือ TGS ไฟล์ละไม่เกิน 2 MB สติกเกอร์เคลื่อนไหวจะยังเคลื่อนไหวอยู่"
 }

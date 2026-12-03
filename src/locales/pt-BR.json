@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Nenhuma conta Farcaster pertence a {address}. A carteira do app em que você abriu o Quilcast é separada da sua conta Farcaster, que só a frase de recuperação dela controla.",
   "Sign in with your recovery phrase": "Entrar com sua frase de recuperação",
   "Create a new account with this wallet": "Criar uma conta nova com esta carteira",
-  "A pack holds 120 stickers at most.": "Um pacote comporta no máximo 120 figurinhas.",
   "A sticker can be 2 MB at most.": "Uma figurinha pode ter no máximo 2 MB.",
   "Add stickers": "Adicionar figurinhas",
   "Add stickers from a Telegram pack": "Adicionar figurinhas de um pacote do Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Nenhum pacote de figurinhas ainda. Crie um, importe um do Telegram ou adicione um que alguém compartilhou.",
   "One Telegram import at a time. Wait for this one to finish.": "Só uma importação do Telegram por vez. Espere esta terminar.",
   "Only the pack's creator can change it.": "Só quem criou o pacote pode alterá-lo.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP ou WebM, até 2 MB cada. As animadas continuam animadas.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Cole o link de um pacote de figurinhas do Telegram, como t.me/addstickers/nome.",
   "Remove from my stickers": "Remover das minhas figurinhas",
   "Send a sticker": "Enviar uma figurinha",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Essa imagem é grande demais.",
   "That sticker pack doesn't exist anymore.": "Esse pacote de figurinhas não existe mais.",
   "This pack is empty.": "Este pacote está vazio.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Você pode manter no máximo 100 pacotes de figurinhas. Remova um primeiro.",
   "Your sticker packs": "Seus pacotes de figurinhas",
   "added": "adicionado",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} figurinha não pôde ser importada.|{n} figurinhas não puderam ser importadas.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} pediu para adicionar uma chave a @{user}, o que só sua carteira de custódia pode aprovar. Para usá-la em mini apps, ative Carteira de custódia em Configurações → Carteiras.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} pediu para adicionar uma chave a @{user}, o que só sua carteira de custódia ({wallet}) pode aprovar. Conecte essa carteira a {name} para continuar.",
   "replace your whole follow list": "substituir toda a sua lista de seguidos",
-  "Connect this account's custody wallet to add a key to it.": "Conecte a carteira de custódia desta conta para adicionar uma chave a ela."
+  "Connect this account's custody wallet to add a key to it.": "Conecte a carteira de custódia desta conta para adicionar uma chave a ela.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM ou TGS, até 2 MB cada. As animadas continuam animadas."
 }

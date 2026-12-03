@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "{address} に紐づく Farcaster アカウントはありません。Quilcast を開いたアプリに付いているウォレットはあなたの Farcaster アカウントとは別のもので、アカウントを管理できるのはそのリカバリーフレーズだけです。",
   "Sign in with your recovery phrase": "リカバリーフレーズでサインイン",
   "Create a new account with this wallet": "このウォレットで新しいアカウントを作成",
-  "A pack holds 120 stickers at most.": "1つのパックには最大120枚のステッカーを入れられます。",
   "A sticker can be 2 MB at most.": "ステッカーは1枚あたり最大2 MBです。",
   "Add stickers": "ステッカーを追加",
   "Add stickers from a Telegram pack": "Telegramのパックからステッカーを追加",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "ステッカーパックはまだありません。作成するか、Telegramからインポートするか、誰かが共有したものを追加しましょう。",
   "One Telegram import at a time. Wait for this one to finish.": "Telegramのインポートは一度に1つだけです。このインポートが終わるまでお待ちください。",
   "Only the pack's creator can change it.": "パックを変更できるのは作成者だけです。",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG、JPEG、GIF、WebP、WebMに対応、1枚あたり最大2 MB。アニメーションはそのまま動きます。",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Telegramのステッカーパックのリンクを貼り付けてください（例: t.me/addstickers/name）。",
   "Remove from my stickers": "マイステッカーから削除",
   "Send a sticker": "ステッカーを送信",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "その画像は大きすぎます。",
   "That sticker pack doesn't exist anymore.": "そのステッカーパックはもう存在しません。",
   "This pack is empty.": "このパックは空です。",
-  "You can keep 100 sticker packs at most. Remove one first.": "ステッカーパックは最大100個まで保存できます。先にどれか1つを削除してください。",
   "Your sticker packs": "あなたのステッカーパック",
   "added": "追加済み",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n}枚のステッカーをインポートできませんでした。",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} が @{user} へのキー追加を求めています。これを承認できるのはカストディウォレットだけです。ミニアプリで使うには、設定 → ウォレットでカストディウォレットをオンにしてください。",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} が @{user} へのキー追加を求めています。これを承認できるのはカストディウォレット（{wallet}）だけです。続けるには、そのウォレットを {name} に接続してください。",
   "replace your whole follow list": "フォローリスト全体を置き換える",
-  "Connect this account's custody wallet to add a key to it.": "このアカウントにキーを追加するには、そのカストディウォレットを接続してください。"
+  "Connect this account's custody wallet to add a key to it.": "このアカウントにキーを追加するには、そのカストディウォレットを接続してください。",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG、JPEG、GIF、WebP、WebM、TGSに対応、1枚あたり最大2 MB。アニメーションはそのまま動きます。"
 }

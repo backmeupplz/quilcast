@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "لا يوجد حساب Farcaster يخص {address}. المحفظة المدمجة في التطبيق الذي فتحت فيه Quilcast منفصلة عن حسابك في Farcaster، الذي لا تتحكم فيه إلا عبارة الاسترداد الخاصة به.",
   "Sign in with your recovery phrase": "تسجيل الدخول بعبارة الاسترداد",
   "Create a new account with this wallet": "إنشاء حساب جديد بهذه المحفظة",
-  "A pack holds 120 stickers at most.": "تتسع الحزمة لـ 120 ملصقًا كحد أقصى.",
   "A sticker can be 2 MB at most.": "يمكن أن يصل حجم الملصق إلى 2 ميجابايت كحد أقصى.",
   "Add stickers": "إضافة ملصقات",
   "Add stickers from a Telegram pack": "إضافة ملصقات من حزمة Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "لا توجد حزم ملصقات بعد. أنشئ حزمة، أو استورد واحدة من Telegram، أو أضف حزمة شاركها أحدهم.",
   "One Telegram import at a time. Wait for this one to finish.": "يمكن إجراء استيراد واحد فقط من Telegram في كل مرة. انتظر حتى ينتهي هذا.",
   "Only the pack's creator can change it.": "منشئ الحزمة وحده يمكنه تغييرها.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG أو JPEG أو GIF أو WebP أو WebM، بحجم يصل إلى 2 ميجابايت لكل ملصق. الملصقات المتحركة تبقى متحركة.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "الصق رابط حزمة ملصقات من Telegram، مثل t.me/addstickers/name.",
   "Remove from my stickers": "إزالة من ملصقاتي",
   "Send a sticker": "إرسال ملصق",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "هذه الصورة كبيرة جدًا.",
   "That sticker pack doesn't exist anymore.": "حزمة الملصقات هذه لم تعد موجودة.",
   "This pack is empty.": "هذه الحزمة فارغة.",
-  "You can keep 100 sticker packs at most. Remove one first.": "يمكنك الاحتفاظ بـ 100 حزمة ملصقات كحد أقصى. أزل واحدة أولًا.",
   "Your sticker packs": "حزم ملصقاتك",
   "added": "مضافة",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "تعذّر استيراد {n} ملصق.|تعذّر استيراد {n} ملصق.|تعذّر استيراد {n} ملصقين.|تعذّر استيراد {n} ملصقات.|تعذّر استيراد {n} ملصقًا.|تعذّر استيراد {n} ملصق.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "طلب {name} إضافة مفتاح إلى @{user}، ولا يوافق على ذلك إلا محفظة الحفظ. لاستخدامها في التطبيقات المصغرة، فعّل محفظة الحفظ في الإعدادات ← المحافظ.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "طلب {name} إضافة مفتاح إلى @{user}، ولا يوافق على ذلك إلا محفظة الحفظ ({wallet}). اربط تلك المحفظة بـ {name} للمتابعة.",
   "replace your whole follow list": "استبدال قائمة متابعاتك كلها",
-  "Connect this account's custody wallet to add a key to it.": "اربط محفظة الحفظ لهذا الحساب لإضافة مفتاح إليه."
+  "Connect this account's custody wallet to add a key to it.": "اربط محفظة الحفظ لهذا الحساب لإضافة مفتاح إليه.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG أو JPEG أو GIF أو WebP أو WebM أو TGS، بحجم يصل إلى 2 ميجابايت لكل ملصق. الملصقات المتحركة تبقى متحركة."
 }

@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "{address} का कोई Farcaster अकाउंट नहीं है। जिस ऐप में आपने Quilcast खोला है, उसका वॉलेट आपके Farcaster अकाउंट से अलग है, जिसे सिर्फ़ उसकी रिकवरी फ़्रेज़ नियंत्रित करती है।",
   "Sign in with your recovery phrase": "अपनी रिकवरी फ़्रेज़ से साइन इन करें",
   "Create a new account with this wallet": "इस वॉलेट से नया अकाउंट बनाएँ",
-  "A pack holds 120 stickers at most.": "एक पैक में ज़्यादा से ज़्यादा 120 स्टिकर हो सकते हैं।",
   "A sticker can be 2 MB at most.": "एक स्टिकर ज़्यादा से ज़्यादा 2 MB का हो सकता है।",
   "Add stickers": "स्टिकर जोड़ें",
   "Add stickers from a Telegram pack": "Telegram पैक से स्टिकर जोड़ें",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "अभी कोई स्टिकर पैक नहीं है। एक बनाएँ, Telegram से इंपोर्ट करें, या किसी का शेयर किया हुआ जोड़ें।",
   "One Telegram import at a time. Wait for this one to finish.": "एक बार में एक ही Telegram इंपोर्ट हो सकता है। इसके पूरा होने का इंतज़ार करें।",
   "Only the pack's creator can change it.": "पैक को सिर्फ़ उसे बनाने वाला बदल सकता है।",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP या WebM, हर एक 2 MB तक। एनिमेटेड स्टिकर एनिमेटेड ही रहते हैं।",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Telegram स्टिकर पैक का लिंक पेस्ट करें, जैसे t.me/addstickers/name।",
   "Remove from my stickers": "मेरे स्टिकर से हटाएँ",
   "Send a sticker": "स्टिकर भेजें",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "वह तस्वीर बहुत बड़ी है।",
   "That sticker pack doesn't exist anymore.": "वह स्टिकर पैक अब मौजूद नहीं है।",
   "This pack is empty.": "यह पैक खाली है।",
-  "You can keep 100 sticker packs at most. Remove one first.": "आप ज़्यादा से ज़्यादा 100 स्टिकर पैक रख सकते हैं। पहले एक हटाएँ।",
   "Your sticker packs": "आपके स्टिकर पैक",
   "added": "जोड़ा गया",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} स्टिकर इंपोर्ट नहीं हो सका।|{n} स्टिकर इंपोर्ट नहीं हो सके।",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} ने @{user} में एक की जोड़ने को कहा, जिसे सिर्फ़ आपका कस्टडी वॉलेट मंज़ूर कर सकता है। मिनी ऐप्स में इसे इस्तेमाल करने के लिए सेटिंग्स → वॉलेट में कस्टडी वॉलेट चालू करें।",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} ने @{user} में एक की जोड़ने को कहा, जिसे सिर्फ़ आपका कस्टडी वॉलेट ({wallet}) मंज़ूर कर सकता है। आगे बढ़ने के लिए वह वॉलेट {name} से जोड़ें।",
   "replace your whole follow list": "आपकी पूरी फ़ॉलो सूची बदलना",
-  "Connect this account's custody wallet to add a key to it.": "इस खाते में की जोड़ने के लिए इसका कस्टडी वॉलेट जोड़ें।"
+  "Connect this account's custody wallet to add a key to it.": "इस खाते में की जोड़ने के लिए इसका कस्टडी वॉलेट जोड़ें।",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM या TGS, हर एक 2 MB तक। एनिमेटेड स्टिकर एनिमेटेड ही रहते हैं।"
 }

@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Tidak ada akun Farcaster milik {address}. Dompet bawaan aplikasi tempat kamu membuka Quilcast terpisah dari akun Farcaster-mu, yang hanya dikendalikan oleh frasa pemulihannya.",
   "Sign in with your recovery phrase": "Masuk dengan frasa pemulihanmu",
   "Create a new account with this wallet": "Buat akun baru dengan dompet ini",
-  "A pack holds 120 stickers at most.": "Satu paket maksimal berisi 120 stiker.",
   "A sticker can be 2 MB at most.": "Satu stiker maksimal berukuran 2 MB.",
   "Add stickers": "Tambah stiker",
   "Add stickers from a Telegram pack": "Tambah stiker dari paket Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Belum ada paket stiker. Buat satu, impor dari Telegram, atau tambahkan yang dibagikan orang lain.",
   "One Telegram import at a time. Wait for this one to finish.": "Impor Telegram hanya bisa satu per satu. Tunggu yang ini selesai.",
   "Only the pack's creator can change it.": "Hanya pembuat paket yang bisa mengubahnya.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, atau WebM, masing-masing maksimal 2 MB. Yang animasi tetap beranimasi.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Tempel tautan paket stiker Telegram, seperti t.me/addstickers/nama.",
   "Remove from my stickers": "Hapus dari stikerku",
   "Send a sticker": "Kirim stiker",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Gambar itu terlalu besar.",
   "That sticker pack doesn't exist anymore.": "Paket stiker itu sudah tidak ada.",
   "This pack is empty.": "Paket ini kosong.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Kamu bisa menyimpan maksimal 100 paket stiker. Hapus satu dulu.",
   "Your sticker packs": "Paket stikermu",
   "added": "ditambahkan",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} stiker tidak bisa diimpor.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} meminta menambahkan kunci ke @{user}, yang hanya bisa disetujui dompet kustodimu. Untuk memakainya di mini app, nyalakan Dompet kustodi di Pengaturan → Dompet.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} meminta menambahkan kunci ke @{user}, yang hanya bisa disetujui dompet kustodimu ({wallet}). Hubungkan dompet itu ke {name} untuk melanjutkan.",
   "replace your whole follow list": "mengganti seluruh daftar ikutanmu",
-  "Connect this account's custody wallet to add a key to it.": "Hubungkan dompet kustodi akun ini untuk menambahkan kunci ke akun itu."
+  "Connect this account's custody wallet to add a key to it.": "Hubungkan dompet kustodi akun ini untuk menambahkan kunci ke akun itu.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM, atau TGS, masing-masing maksimal 2 MB. Yang animasi tetap beranimasi."
 }

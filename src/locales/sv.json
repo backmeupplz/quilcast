@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Inget Farcaster-konto hör till {address}. Plånboken i appen du öppnade Quilcast i är skild från ditt Farcaster-konto, som bara dess återställningsfras styr.",
   "Sign in with your recovery phrase": "Logga in med din återställningsfras",
   "Create a new account with this wallet": "Skapa ett nytt konto med den här plånboken",
-  "A pack holds 120 stickers at most.": "Ett paket rymmer högst 120 klistermärken.",
   "A sticker can be 2 MB at most.": "Ett klistermärke får vara högst 2 MB.",
   "Add stickers": "Lägg till klistermärken",
   "Add stickers from a Telegram pack": "Lägg till klistermärken från ett Telegram-paket",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Inga klistermärkespaket än. Skapa ett, importera ett från Telegram eller lägg till ett som någon delat.",
   "One Telegram import at a time. Wait for this one to finish.": "Bara en Telegram-import åt gången. Vänta tills den här är klar.",
   "Only the pack's creator can change it.": "Bara paketets skapare kan ändra det.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP eller WebM, upp till 2 MB var. Animerade förblir animerade.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Klistra in en länk till ett Telegram-klistermärkespaket, till exempel t.me/addstickers/namn.",
   "Remove from my stickers": "Ta bort från mina klistermärken",
   "Send a sticker": "Skicka ett klistermärke",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Bilden är för stor.",
   "That sticker pack doesn't exist anymore.": "Det klistermärkespaketet finns inte längre.",
   "This pack is empty.": "Paketet är tomt.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Du kan ha högst 100 klistermärkespaket. Ta bort ett först.",
   "Your sticker packs": "Dina klistermärkespaket",
   "added": "tillagt",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} klistermärke kunde inte importeras.|{n} klistermärken kunde inte importeras.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} bad om att lägga till en nyckel till @{user}, vilket bara din custody-plånbok kan godkänna. Slå på Custody-plånbok under Inställningar → Plånböcker för att använda den i miniappar.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} bad om att lägga till en nyckel till @{user}, vilket bara din custody-plånbok ({wallet}) kan godkänna. Anslut den plånboken till {name} för att fortsätta.",
   "replace your whole follow list": "ersätta hela din följlista",
-  "Connect this account's custody wallet to add a key to it.": "Anslut kontots custody-plånbok för att lägga till en nyckel till det."
+  "Connect this account's custody wallet to add a key to it.": "Anslut kontots custody-plånbok för att lägga till en nyckel till det.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM eller TGS, upp till 2 MB var. Animerade förblir animerade."
 }

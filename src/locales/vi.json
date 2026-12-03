@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Không có tài khoản Farcaster nào thuộc về {address}. Ví đi kèm ứng dụng bạn dùng để mở Quilcast tách biệt với tài khoản Farcaster của bạn, thứ chỉ cụm từ khôi phục của nó mới kiểm soát được.",
   "Sign in with your recovery phrase": "Đăng nhập bằng cụm từ khôi phục",
   "Create a new account with this wallet": "Tạo tài khoản mới với ví này",
-  "A pack holds 120 stickers at most.": "Một gói chứa tối đa 120 nhãn dán.",
   "A sticker can be 2 MB at most.": "Mỗi nhãn dán nặng tối đa 2 MB.",
   "Add stickers": "Thêm nhãn dán",
   "Add stickers from a Telegram pack": "Thêm nhãn dán từ gói Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Chưa có gói nhãn dán nào. Hãy tạo một gói, nhập một gói từ Telegram hoặc thêm gói ai đó đã chia sẻ.",
   "One Telegram import at a time. Wait for this one to finish.": "Mỗi lần chỉ nhập được một gói từ Telegram. Hãy đợi lần này xong.",
   "Only the pack's creator can change it.": "Chỉ người tạo gói mới sửa được gói này.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP hoặc WebM, tối đa 2 MB mỗi tệp. Nhãn dán động vẫn giữ chuyển động.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Dán liên kết gói nhãn dán Telegram, ví dụ t.me/addstickers/tên.",
   "Remove from my stickers": "Gỡ khỏi nhãn dán của tôi",
   "Send a sticker": "Gửi nhãn dán",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Ảnh đó quá lớn.",
   "That sticker pack doesn't exist anymore.": "Gói nhãn dán đó không còn tồn tại.",
   "This pack is empty.": "Gói này trống.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Bạn chỉ giữ được tối đa 100 gói nhãn dán. Hãy gỡ bớt một gói trước.",
   "Your sticker packs": "Các gói nhãn dán của bạn",
   "added": "đã thêm",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "Không nhập được {n} nhãn dán.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} yêu cầu thêm một khóa cho @{user}, việc mà chỉ ví lưu ký của bạn mới duyệt được. Để dùng ví đó trong mini app, hãy bật Ví lưu ký trong Cài đặt → Ví.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} yêu cầu thêm một khóa cho @{user}, việc mà chỉ ví lưu ký của bạn ({wallet}) mới duyệt được. Hãy kết nối ví đó với {name} để tiếp tục.",
   "replace your whole follow list": "thay toàn bộ danh sách theo dõi của bạn",
-  "Connect this account's custody wallet to add a key to it.": "Hãy kết nối ví lưu ký của tài khoản này để thêm khóa cho nó."
+  "Connect this account's custody wallet to add a key to it.": "Hãy kết nối ví lưu ký của tài khoản này để thêm khóa cho nó.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM hoặc TGS, tối đa 2 MB mỗi tệp. Nhãn dán động vẫn giữ chuyển động."
 }

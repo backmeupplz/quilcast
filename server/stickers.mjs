@@ -14,7 +14,8 @@
 //   GET  /api/stickers/job/<id>        how a Telegram import is going
 // Telegram packs come through the Bot API (TELEGRAM_BOT_TOKEN, the one reports use): still stickers are kept as they
 // are, video ones (VP9 WebM with alpha) go through ffmpeg and animated ones (.tgs Lottie) through server/tgs.mjs,
-// both into img2webp.
+// both into img2webp. A .tgs file can also be added by itself. Packs hold any number of stickers, and an account any
+// number of packs; the limits are how often it can make changes (busy) and one Telegram import at a time.
 import { createHash, randomBytes } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
@@ -32,8 +33,6 @@ const FFMPEG = process.env.FFMPEG || 'ffmpeg'
 const IMG2WEBP = process.env.IMG2WEBP || 'img2webp'
 const WEBPMUX = process.env.WEBPMUX || 'webpmux'
 const DWEBP = process.env.DWEBP || 'dwebp'
-export const MAX_STICKERS = 120
-const MAX_PACKS = 100
 const SIDE = 320
 const ID = /^[\w-]{8}$/
 const HASH = /^[0-9a-f]{24}$/
@@ -79,6 +78,8 @@ export const toWebp = (buf, kind) =>
       return { webp: buf, still: null }
     }
     if (!kind && !info && buf.readUInt32BE(0) === 0x1a45dfa3) kind = 'webm'
+    // a Telegram animated sticker saved as a file: gzipped Lottie
+    if (!kind && !info && buf[0] === 0x1f && buf[1] === 0x8b) kind = 'tgs'
     if (!kind && !info) throw fail(400, "That file isn't a picture Quilcast can make a sticker from.")
     if (info && info.w * info.h > 25e6) throw fail(400, 'That picture is too big.')
     const tmp = await mkdtemp(join(tmpdir(), 'sticker-'))
@@ -284,7 +285,7 @@ export const getJob = (id) => jobs.get(id) || null
 function startImport(fid, pack, set) {
   if (running.has(fid)) throw fail(429, 'One Telegram import at a time. Wait for this one to finish.')
   const id = randomBytes(8).toString('hex')
-  const job = { id, pack: pack.id, total: Math.min(set.stickers.length, MAX_STICKERS - pack.stickers.length), done: 0, failed: 0, finished: false }
+  const job = { id, pack: pack.id, total: set.stickers.length, done: 0, failed: 0, finished: false }
   keep(jobs, 500, id, job)
   running.set(fid, id)
   ;(async () => {
@@ -295,7 +296,7 @@ function startImport(fid, pack, set) {
         // the pack as it is now, since its owner may change it while the import runs
         const now = await getPack(pack.id)
         if (!now) break
-        if (now.stickers.length < MAX_STICKERS && !now.stickers.some((x) => x.h === h)) await putPack({ ...now, stickers: [...now.stickers, { h, e: String(s.emoji || '').slice(0, 16) }] })
+        if (!now.stickers.some((x) => x.h === h)) await putPack({ ...now, stickers: [...now.stickers, { h, e: String(s.emoji || '').slice(0, 16) }] })
         job.done++
       } catch (e) {
         console.error('sticker import', set.name, e?.message)
@@ -313,7 +314,7 @@ async function own(fid, id) {
   if (p.fid !== fid) throw fail(400, "Only the pack's creator can change it.")
   return p
 }
-const setSaved = (fid, list) => writeAtomic(savedFile(fid), JSON.stringify(list.slice(0, MAX_PACKS)))
+const setSaved = (fid, list) => writeAtomic(savedFile(fid), JSON.stringify(list))
 
 /** A deleted account's packs and list go (server/account.mjs). Their sticker files stay, as casts still show them. */
 export async function dropStickers(fid) {
@@ -328,11 +329,7 @@ export async function postStickers(req, fid, node, busy = () => false) {
   if (busy()) throw fail(429, 'Too many changes, try again in a few minutes.')
   const b = parseJson(body) || {}
   const saved = await savedOf(fid)
-  const room = () => {
-    if (saved.length >= MAX_PACKS) throw fail(400, 'You can keep 100 sticker packs at most. Remove one first.')
-  }
   const create = async (name) => {
-    room()
     const p = { id: randomBytes(6).toString('base64url'), fid, title: title(name) || 'Stickers', stickers: [] }
     await putPack(p)
     await setSaved(fid, [p.id, ...saved])
@@ -359,7 +356,6 @@ export async function postStickers(req, fid, node, busy = () => false) {
     }
     case 'add': {
       const p = await own(fid, b.pack)
-      if (p.stickers.length >= MAX_STICKERS) throw fail(400, 'A pack holds 120 stickers at most.')
       const buf = Buffer.from(String(b.image || ''), 'base64')
       if (!buf.length || buf.length > 2e6) throw fail(400, 'A sticker can be 2 MB at most.')
       const h = await keepFile(await toWebp(buf))
@@ -373,12 +369,11 @@ export async function postStickers(req, fid, node, busy = () => false) {
       if (!name) throw fail(400, 'Paste a Telegram sticker pack link, like t.me/addstickers/name.')
       const set = await tg('getStickerSet', { name })
       const p = b.pack ? await own(fid, b.pack) : await create(set.title || name)
-      if (p.stickers.length >= MAX_STICKERS) throw fail(400, 'A pack holds 120 stickers at most.')
       return { pack: p, job: startImport(fid, p, set) }
     }
     case 'save': {
       if (!(await getPack(b.pack))) throw fail(404, "That sticker pack doesn't exist anymore.")
-      if (!saved.includes(b.pack)) room(), await setSaved(fid, [b.pack, ...saved])
+      if (!saved.includes(b.pack)) await setSaved(fid, [b.pack, ...saved])
       return { ok: true }
     }
     case 'unsave':

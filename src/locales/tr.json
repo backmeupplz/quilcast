@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "{address} adresine ait bir Farcaster hesabı yok. Quilcast'i açtığın uygulamanın cüzdanı Farcaster hesabından ayrıdır; hesabını yalnızca kurtarma ifadesi yönetir.",
   "Sign in with your recovery phrase": "Kurtarma ifadenle giriş yap",
   "Create a new account with this wallet": "Bu cüzdanla yeni hesap oluştur",
-  "A pack holds 120 stickers at most.": "Bir paket en fazla 120 çıkartma alır.",
   "A sticker can be 2 MB at most.": "Bir çıkartma en fazla 2 MB olabilir.",
   "Add stickers": "Çıkartma ekle",
   "Add stickers from a Telegram pack": "Telegram paketinden çıkartma ekle",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Henüz çıkartma paketi yok. Bir tane oluştur, Telegram'dan içe aktar ya da birinin paylaştığını ekle.",
   "One Telegram import at a time. Wait for this one to finish.": "Aynı anda yalnızca bir Telegram içe aktarma yapılabilir. Bunun bitmesini bekle.",
   "Only the pack's creator can change it.": "Paketi yalnızca oluşturan kişi değiştirebilir.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP veya WebM, her biri en fazla 2 MB. Hareketli olanlar hareketli kalır.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Bir Telegram çıkartma paketi bağlantısı yapıştır, örneğin t.me/addstickers/ad.",
   "Remove from my stickers": "Çıkartmalarımdan kaldır",
   "Send a sticker": "Çıkartma gönder",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Bu resim çok büyük.",
   "That sticker pack doesn't exist anymore.": "Bu çıkartma paketi artık yok.",
   "This pack is empty.": "Bu paket boş.",
-  "You can keep 100 sticker packs at most. Remove one first.": "En fazla 100 çıkartma paketi tutabilirsin. Önce birini kaldır.",
   "Your sticker packs": "Çıkartma paketlerin",
   "added": "eklendi",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} çıkartma içe aktarılamadı.|{n} çıkartma içe aktarılamadı.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name}, @{user} hesabına bir anahtar eklemek istedi; bunu yalnızca custody cüzdanın onaylayabilir. Mini uygulamalarda kullanmak için Ayarlar → Cüzdanlar'dan Custody cüzdanı'nı aç.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name}, @{user} hesabına bir anahtar eklemek istedi; bunu yalnızca custody cüzdanın ({wallet}) onaylayabilir. Devam etmek için o cüzdanı {name} uygulamasına bağla.",
   "replace your whole follow list": "tüm takip listeni değiştirmek",
-  "Connect this account's custody wallet to add a key to it.": "Bu hesaba anahtar eklemek için hesabın custody cüzdanını bağla."
+  "Connect this account's custody wallet to add a key to it.": "Bu hesaba anahtar eklemek için hesabın custody cüzdanını bağla.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM veya TGS, her biri en fazla 2 MB. Hareketli olanlar hareketli kalır."
 }

@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "Aucun compte Farcaster n’est associé à {address}. Le portefeuille de l’app dans laquelle vous avez ouvert Quilcast est distinct de votre compte Farcaster, que seule sa phrase de récupération contrôle.",
   "Sign in with your recovery phrase": "Se connecter avec votre phrase de récupération",
   "Create a new account with this wallet": "Créer un compte avec ce portefeuille",
-  "A pack holds 120 stickers at most.": "Un pack peut contenir 120 stickers au maximum.",
   "A sticker can be 2 MB at most.": "Un sticker peut peser 2 Mo au maximum.",
   "Add stickers": "Ajouter des stickers",
   "Add stickers from a Telegram pack": "Ajouter des stickers d’un pack Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Aucun pack de stickers pour l’instant. Créez-en un, importez-en un depuis Telegram ou ajoutez-en un partagé par quelqu’un.",
   "One Telegram import at a time. Wait for this one to finish.": "Un seul import Telegram à la fois. Attendez que celui-ci se termine.",
   "Only the pack's creator can change it.": "Seul le créateur du pack peut le modifier.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP ou WebM, jusqu’à 2 Mo chacun. Les animés restent animés.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Collez un lien de pack de stickers Telegram, comme t.me/addstickers/nom.",
   "Remove from my stickers": "Retirer de mes stickers",
   "Send a sticker": "Envoyer un sticker",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Cette image est trop grande.",
   "That sticker pack doesn't exist anymore.": "Ce pack de stickers n’existe plus.",
   "This pack is empty.": "Ce pack est vide.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Vous pouvez garder 100 packs de stickers au maximum. Retirez-en un d’abord.",
   "Your sticker packs": "Vos packs de stickers",
   "added": "ajouté",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "{n} sticker n’a pas pu être importé.|{n} stickers n’ont pas pu être importés.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} a demandé d'ajouter une clé à @{user}, ce que seul ton portefeuille de garde peut approuver. Pour l'utiliser dans les mini apps, active Portefeuille de garde dans Paramètres → Portefeuilles.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} a demandé d'ajouter une clé à @{user}, ce que seul ton portefeuille de garde ({wallet}) peut approuver. Connecte ce portefeuille à {name} pour continuer.",
   "replace your whole follow list": "remplacer toute ta liste d'abonnements",
-  "Connect this account's custody wallet to add a key to it.": "Connecte le portefeuille de garde de ce compte pour lui ajouter une clé."
+  "Connect this account's custody wallet to add a key to it.": "Connecte le portefeuille de garde de ce compte pour lui ajouter une clé.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM ou TGS, jusqu’à 2 Mo chacun. Les animés restent animés."
 }

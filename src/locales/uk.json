@@ -1272,7 +1272,6 @@
   "No Farcaster account belongs to {address}. The wallet that comes with the app you opened Quilcast in is separate from your Farcaster account, which only its recovery phrase controls.": "За {address} не закріплено акаунт Farcaster. Гаманець застосунку, в якому ви відкрили Quilcast, відокремлений від вашого акаунта Farcaster, яким керує лише його фраза відновлення.",
   "Sign in with your recovery phrase": "Увійти з фразою відновлення",
   "Create a new account with this wallet": "Створити новий акаунт із цим гаманцем",
-  "A pack holds 120 stickers at most.": "У наборі може бути не більше 120 стікерів.",
   "A sticker can be 2 MB at most.": "Стікер може важити не більше 2 МБ.",
   "Add stickers": "Додати стікери",
   "Add stickers from a Telegram pack": "Додати стікери з набору Telegram",
@@ -1293,7 +1292,6 @@
   "No sticker packs yet. Make one, import one from Telegram, or add one someone shared.": "Наборів стікерів поки немає. Створіть свій, імпортуйте набір із Telegram або додайте той, яким поділилися.",
   "One Telegram import at a time. Wait for this one to finish.": "Одночасно можна імпортувати лише один набір із Telegram. Дочекайтеся завершення.",
   "Only the pack's creator can change it.": "Змінити набір може лише його автор.",
-  "PNG, JPEG, GIF, WebP or WebM, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP або WebM, до 2 МБ кожен. Анімовані залишаються анімованими.",
   "Paste a Telegram sticker pack link, like t.me/addstickers/name.": "Вставте посилання на набір стікерів Telegram, наприклад t.me/addstickers/name.",
   "Remove from my stickers": "Прибрати з моїх стікерів",
   "Send a sticker": "Надіслати стікер",
@@ -1307,7 +1305,6 @@
   "That picture is too big.": "Це зображення завелике.",
   "That sticker pack doesn't exist anymore.": "Цього набору стікерів більше немає.",
   "This pack is empty.": "У цьому наборі порожньо.",
-  "You can keep 100 sticker packs at most. Remove one first.": "Можна зберігати не більше 100 наборів стікерів. Спершу приберіть один.",
   "Your sticker packs": "Ваші набори стікерів",
   "added": "додано",
   "{n} sticker couldn't be imported.|{n} stickers couldn't be imported.": "Не вдалося імпортувати {n} стікер.|Не вдалося імпортувати {n} стікери.|Не вдалося імпортувати {n} стікерів.",
@@ -1480,5 +1477,6 @@
   "{name} asked to add a key to @{user}, which only your custody wallet can approve. To use it in mini apps, turn on Custody wallet in Settings → Wallets.": "{name} просить додати ключ до @{user}, а схвалити це може лише гаманець custody. Щоб користуватися ним у міні-застосунках, увімкніть «Гаманець custody» в Налаштування → Гаманці.",
   "{name} asked to add a key to @{user}, which only your custody wallet ({wallet}) can approve. Connect that wallet to {name} to go on.": "{name} просить додати ключ до @{user}, а схвалити це може лише гаманець custody ({wallet}). Під'єднайте цей гаманець до {name}, щоб продовжити.",
   "replace your whole follow list": "замінити весь список підписок",
-  "Connect this account's custody wallet to add a key to it.": "Під'єднайте гаманець custody цього акаунта, щоб додати до нього ключ."
+  "Connect this account's custody wallet to add a key to it.": "Під'єднайте гаманець custody цього акаунта, щоб додати до нього ключ.",
+  "PNG, JPEG, GIF, WebP, WebM or Telegram's TGS, up to 2 MB each. Animated ones stay animated.": "PNG, JPEG, GIF, WebP, WebM або TGS, до 2 МБ кожен. Анімовані залишаються анімованими."
 }

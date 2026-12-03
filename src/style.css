@@ -1138,7 +1138,7 @@ small.warn { color: var(--warn); }
 .msg-col .sticker, .q-msg-body .sticker { margin-top: 2px; }
 /* the picker: pack tabs along the top, then the pack's stickers */
 .stk-pick .lk-gifs-head { align-items: center; gap: 4px; }
-.stk-tabs { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.stk-tabs { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
 .stk-tabs button { flex: none; width: 44px; height: 44px; padding: 5px; border: 0; border-radius: calc(12px * var(--rs, 1)); background: none; opacity: 0.6; transition: opacity 0.15s, background 0.15s; }
 .stk-tabs button:hover { opacity: 1; }
 .stk-tabs button.on { background: var(--soft); opacity: 1; }
