@@ -120,6 +120,17 @@ app.post('/webhook', async (req, res) =&gt; {
       </ul>
       <p>So a check that reads Hypersnap first and Snapchain second accepts everyone, and a Hypersnap-only check accepts everyone except Farcaster app users who joined, or turned notifications on, after the fork.</p>
 
+      <h2 id="compose">Link to the composer</h2>
+      <p>A link to <code>https://quilcast.com/~/compose</code> opens Quilcast's composer with a draft filled in. It takes the same parameters as farcaster.xyz's compose links, so changing the host turns one into the other:</p>
+      <pre><code>https://quilcast.com/~/compose?text=Hello%20Hypersnap&amp;embeds[]=https://example.com/</code></pre>
+      <ul>
+        <li><code>text</code>: the cast's text, URL-encoded, up to 1,024 characters.</li>
+        <li><code>embeds[]</code>: an https link to attach. Repeat it for a second one; the composer takes up to two.</li>
+        <li><code>channelKey</code>: the channel to post in, such as <code>dev</code>.</li>
+        <li><code>parentCastHash</code>: the hash of the cast to reply to.</li>
+      </ul>
+      <p>Nothing is sent until the person reviews the draft and taps Cast. A part that isn't valid is left out. Someone who isn't signed in joins or signs in first, and the draft waits for them in that tab, and the Quilcast apps for iOS and Android open these links in their own composer. A mini app can open the link with <code>sdk.actions.openUrl()</code> too, though <code>sdk.actions.composeCast()</code> does the same thing directly.</p>
+
       <h2>Test it in Quilcast</h2>
       <ol>
         <li>Serve your app over https on a public address (a tunnel such as <code>cloudflared tunnel --url http://localhost:5173</code> works while you build).</li>

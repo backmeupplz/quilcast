@@ -13,7 +13,7 @@ import { account, accounts as signedIn, alertsKept, getUser, go, myUser, read, s
 import { base58, hex, SCOPES } from './fc.ts'
 import { choices, pair, qr, WC, wcChoice, wcLive } from './wallet.ts'
 import { checkWallet, READS, type KeyRequest, rpcError, SIGNS, signInCheck, siwf, tokenCall, typedRisk, UNLIMITED, WALLET_READS } from './guard.ts'
-import { LOGO, nativeFid, proxied, queue, rpc } from './shared.ts'
+import { composeLink, givenEmbed, LOGO, nativeFid, proxied, queue, rpc } from './shared.ts'
 import { allowance, approveTx, parseToken, quote, tokenInfo, transferTx, USDC, type Token, type TokenId } from './tokens.ts'
 import { addAppAction, APP_PUSH, askPush, castActions, Choose, pushSubscription, fetchCast, handle, Icon, Img, isPinned, Menu, P, saveActions, shell, shortAddr as short, toast, togglePin, unfurl, useOn, WalletIcon, type CastAction, type Drafting } from './ui.tsx'
 import { b64, custodyOf, signEvent } from './write.ts'
@@ -842,7 +842,7 @@ async function compose(app: App, o: any = {}) {
   // a composer action's cast goes into the post it was opened from, and the app is done
   // (the composer closes the app when it goes, so there's always one to fill)
   if (app.draft) return app.draft.fill(o ?? {}), close(app), { cast: null }
-  const embeds = (Array.isArray(o.embeds) ? o.embeds : []).slice(0, 2).flatMap((u: unknown) => safeUrl(String(u)) ?? [])
+  const embeds = (Array.isArray(o.embeds) ? o.embeds : []).slice(0, 2).flatMap((u: unknown) => givenEmbed(u) ?? [])
   const parent = typeof o.parent?.hash === 'string' ? await fetchCast(o.parent.hash) : undefined
   if (parent === null) throw new Error('That cast is unavailable.')
   const channel = typeof o.channelKey === 'string' && /^[a-z0-9-]{1,64}$/.test(o.channelKey) ? o.channelKey : undefined
@@ -956,9 +956,12 @@ function openUrl(app: App, raw: unknown) {
   foreground(app)
   const u = linkArg(typeof raw === 'string' ? raw.trim() : (raw as any)?.url)
   const x = new URL(u)
-  // farcaster.xyz's compose links open our composer
-  if (/^(www\.)?(warpcast\.com|farcaster\.xyz)$/.test(x.hostname) && x.pathname === '/~/compose')
-    return compose(app, { text: x.searchParams.get('text') ?? undefined, embeds: x.searchParams.getAll('embeds[]'), channelKey: x.searchParams.get('channelKey') })
+  // farcaster.xyz's compose links, and ours, open our composer
+  if ((x.origin === location.origin || /^(www\.)?(warpcast\.com|farcaster\.xyz)$/.test(x.hostname)) && x.pathname === '/~/compose') {
+    const d = composeLink(x.searchParams)
+    // no text in the link keeps a composer action's post text (fillPost replaces it with any string)
+    return compose(app, { text: x.searchParams.has('text') ? d.text : undefined, embeds: d.embeds, channelKey: d.channel, parent: d.parent && { hash: d.parent } })
+  }
   open(u, '_blank', 'noopener,noreferrer')
 }
 

@@ -594,6 +594,31 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  // #1302: farcaster.xyz's compose link, on our host
+  test('a compose link opens the composer with its draft, and signed out it waits through joining', async () => {
+    const path = `/~/compose?text=${encodeURIComponent('hello there')}&embeds[]=https://example.com/`
+    const composed = async (page, at = '/') => {
+      const sheet = page.getByRole('dialog', { name: 'New cast' })
+      await sheet.waitFor({ timeout: 30e3 })
+      assert.equal(await sheet.locator('textarea').first().inputValue(), 'hello there')
+      assert.equal(await sheet.locator('.embed-preview').count(), 1)
+      // the link is gone from the address, so a reload or Back doesn't bring it back
+      assert.equal(await page.evaluate(() => location.pathname + location.search), at)
+    }
+    const signedIn = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify(nodeAt) }, { path })
+    await composed(signedIn.page)
+    await signedIn.close()
+    // a first visit, with nothing stored
+    const { page, close } = await open({}, { path })
+    await page.waitForFunction(() => location.pathname === '/join', null, { timeout: 30e3 })
+    assert.equal(await page.getByRole('dialog', { name: 'New cast' }).count(), 0)
+    // signed in in this tab, the draft opens
+    await page.evaluate((a) => localStorage.setItem('quilcast:accounts', a), me)
+    await page.reload({ waitUntil: 'commit' })
+    await composed(page, '/join')
+    await close()
+  })
+
   test('a reload stays where the page was', async () => {
     const { page, errors, close } = await open({ 'quilcast:settings': JSON.stringify(nodeAt) }, { path: '/channel/longfeed' })
     await page.locator('#app article.cast', { hasText: 'long feed cast 20' }).first().waitFor({ timeout: 30e3 })

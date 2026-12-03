@@ -2,7 +2,7 @@
 // counts against MAX_EMBEDS with the first post's quote and fixed embeds, and goes out as the cast's embed as it is.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { castEmbeds, embedRoom, holdsPicture, isImg, pictureToken, isLookImg, MAX_EMBEDS, PICTURE_TOKEN, postMedia, sentFiles, textLinks, urlsOf, withGif, fillPost, unholdPicture } from './shared.ts'
+import { castEmbeds, composeLink, TRAIN, embedRoom, holdsPicture, isImg, pictureToken, isLookImg, MAX_EMBEDS, PICTURE_TOKEN, postMedia, sentFiles, textLinks, urlsOf, withGif, fillPost, unholdPicture } from './shared.ts'
 
 const GIF = 'https://media1.tenor.com/m/gotOLnyvy4YAAAAd/bubu-dancing-dance.gif'
 const att = (url: string) => ({ id: Math.random(), preview: url, video: false, url })
@@ -270,4 +270,20 @@ test('a train link in the text (a composer action\'s, say) starts no train: only
   }
   // the Train button's TRAIN, in media, still goes out
   assert.deepEqual(castEmbeds('all aboard', ['https://quilcast.com/train']), ['https://quilcast.com/train'])
+})
+
+test('a compose link fills the composer with checked parts only', () => {
+  const hash = '0x' + 'AB'.repeat(20)
+  const q = `?text=${encodeURIComponent('hello & bye')}&embeds[]=https://quilcast.com&embeds[]=javascript:alert(1)&embeds[]=https://a.example/&embeds[]=https://b.example/&channelKey=dev&parentCastHash=${hash}`
+  assert.deepEqual(composeLink(q), { text: 'hello & bye', embeds: ['https://quilcast.com/', 'https://a.example/'], channel: 'dev', parent: 'ab'.repeat(20) })
+  // farcaster.xyz's own escaping of the brackets reads the same
+  assert.deepEqual(composeLink('text=hi&embeds%5B%5D=https%3A%2F%2Fx.example%2Fp').embeds, ['https://x.example/p'])
+  assert.deepEqual(composeLink('channelKey=Bad Key&parentCastHash=0x12'), { text: '', embeds: [], channel: undefined, parent: undefined })
+  assert.equal(composeLink('text=' + 'a'.repeat(2000)).text.length, 1024)
+  // nothing the draft couldn't send or the person couldn't see: no plain http, no link too long for the hub, no train
+  assert.deepEqual(composeLink(`embeds[]=http://a.example/&embeds[]=https://a.example/${'x'.repeat(300)}&embeds[]=${TRAIN}`).embeds, [])
+  // cut by characters, never in the middle of one
+  assert.equal(composeLink('text=' + encodeURIComponent('😀'.repeat(1100))).text, '😀'.repeat(1024))
+  assert.equal(composeLink('channelKey=Dev').channel, 'dev')
+  assert.deepEqual(composeLink('embeds[]=https://a.example&embeds[]=https://a.example/').embeds, ['https://a.example/'])
 })

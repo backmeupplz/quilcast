@@ -7,7 +7,7 @@ import { account, accounts, amFollowing, articleNow, articleOf, isMe, askUser, b
 import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
-import { castText, imagesIn, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
+import { castText, composeLink, imagesIn, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
 import { ago, AppIcon, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
@@ -2683,6 +2683,9 @@ function Outage() {
   )
 }
 
+// a compose link's query, kept in this tab until the composer opens with it (App composeLinked)
+const COMPOSE_LINK = 'quilcast:compose-link'
+
 function App() {
   const [, force] = useState(0)
   const [compose, setCompose] = useState<Parameters<typeof shell.compose>[0] | null>(null)
@@ -2731,6 +2734,22 @@ function App() {
   }
   useEffect(scheduled, [account?.fid])
   useOn('popstate', scheduled, [account?.fid])
+  // a compose link (/~/compose?text=…, shared.ts composeLink) opens the composer with its draft and never sends it.
+  // Signed out, the draft waits in this tab through joining (join.tsx finish goes to /, which brings it back here).
+  const composeLinked = () => {
+    if (location.pathname === '/~/compose') sessionStorage.setItem(COMPOSE_LINK, location.search), go(account?.done ? '/' : '/join', true)
+    const s = sessionStorage.getItem(COMPOSE_LINK)
+    if (s === null || !account?.done) return
+    sessionStorage.removeItem(COMPOSE_LINK)
+    // a cast being written isn't replaced
+    if (composing.current) return
+    const { parent, ...d } = composeLink(s)
+    if (!parent) return setCompose(d)
+    // (unless one was started meanwhile)
+    fetchCast(parent).then((c) => (!c ? toast(t('That cast is unavailable.')) : composing.current || setCompose({ ...d, parent: c })))
+  }
+  useEffect(composeLinked, [account?.done && account.fid])
+  useOn('popstate', composeLinked)
   // a scheduled cast that failed since this browser last looked is told about once, also without push notifications
   useEffect(() => {
     if (!account?.done) return

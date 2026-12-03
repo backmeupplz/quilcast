@@ -92,6 +92,12 @@ export const embedRoom = (files: number, fixed: number) => Math.max(0, MAX_EMBED
 /** A post's attachments plus a picked GIF, which is Tenor's own URL (src/gifs.tsx, nothing is uploaded); the same
  *  attachments when the post has no room left. */
 export const withGif = <F extends { url?: string }>(files: F[], fixed: number, gif: F) => (embedRoom(files.length, fixed) ? [...files, gif] : files)
+/** An embed an app or a link hands the composer, if it's one the hub takes; never TRAIN (the Train button asks first,
+ *  carMedia). Such embeds can't be taken out of the draft, so one that can't be sent would leave it stuck. */
+export function givenEmbed(u: unknown) {
+  const x = safeUrl(String(u))
+  if (x?.startsWith('https://') && x !== TRAIN && new TextEncoder().encode(x).length <= EMBED_BYTES) return x
+}
 /** A composer action's composeCast (public/developers/composer-actions.html) merged into the post it was opened from:
  *  its `text`, when it sends one, replaces the post's (it was given the draft); its `embeds` join the attachments, each
  *  once (counting the post's fixed embeds, `given`), while there's room. */
@@ -99,9 +105,7 @@ export function fillPost<F extends { url?: string; err?: string }>(text: string,
   // a failed upload can't be sent, so it isn't in the draft the app was given and takes no room from the app's embeds
   const files = all.filter((f) => !f.err)
   const have = new Set([...given, ...files.flatMap((f) => f.url ?? [])].map((u) => safeUrl(u) ?? u))
-  // not TRAIN (the Train button asks first, carMedia) and nothing the hub won't take
-  const add = [...new Set((Array.isArray(o.embeds) ? o.embeds.slice(0, MAX_EMBEDS * 2) : []).flatMap((u) => safeUrl(String(u)) ?? []))]
-    .filter((u) => u.startsWith('https://') && u !== TRAIN && new TextEncoder().encode(u).length <= EMBED_BYTES && !have.has(u))
+  const add = [...new Set((Array.isArray(o.embeds) ? o.embeds.slice(0, MAX_EMBEDS * 2) : []).flatMap((u) => givenEmbed(u) ?? []))].filter((u) => !have.has(u))
   return { text: typeof o.text === 'string' ? unholdPicture([...o.text.slice(0, 2048)].slice(0, 1024).join('')) : text, files: [...files, ...add.slice(0, embedRoom(files.length, fixed)).map(make)] }
 }
 /** A composer post's media embeds: the fixed ones, then its attachments (write.ts post adds the quote and links), less
@@ -813,6 +817,22 @@ export function safeUrl(u?: string | null) {
     const x = new URL(u)
     if (/^https?:$/.test(x.protocol) && !x.username && !x.password && !LOCAL.test(x.hostname)) return x.href
   } catch {}
+}
+
+/** The draft a compose link carries, in farcaster.xyz's parameters: quilcast.com/~/compose?text=…&embeds[]=…&channelKey=…
+ *  &parentCastHash=… (and farcaster.xyz's own, which mini apps open). Anyone can make one, so each part is checked;
+ *  it only fills the composer, and nothing is sent until the person taps Cast. */
+export function composeLink(search: string | URLSearchParams) {
+  const q = new URLSearchParams(search)
+  const channel = q.get('channelKey')?.toLowerCase()
+  const parent = q.get('parentCastHash')?.replace(/^0x/i, '').toLowerCase()
+  return {
+    text: [...(q.get('text') ?? '').slice(0, 2048)].slice(0, 1024).join(''),
+    // as many as the composer has room for besides attachments
+    embeds: [...new Set(q.getAll('embeds[]').flatMap((u) => givenEmbed(u) ?? []))].slice(0, 2),
+    channel: channel && /^[a-z0-9-]{1,64}$/.test(channel) ? channel : undefined,
+    parent: parent && /^[0-9a-f]{40}$/.test(parent) ? parent : undefined,
+  }
 }
 
 /** A link's host as written in Unicode, when it has any non-ASCII letters (an `xn--` label once parsed), else ''.
