@@ -14,20 +14,6 @@ FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends webp && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/
 
-# Quilcast WASM (wasm/, served at wasm.quilcast.com): Rust compiled to WebAssembly, nothing else (wasm/build.sh). Its own
-# stage, so the image only rebuilds it when wasm/ changes
-FROM rust:1.100-slim@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS wasm
-WORKDIR /w
-RUN rustup target add wasm32-unknown-unknown
-COPY wasm/Cargo.toml wasm/Cargo.lock wasm/build.sh wasm/
-COPY wasm/src wasm/src
-COPY wasm/web wasm/web
-# the files outside wasm/ that build.sh copies into wasm/dist; server/image.test.mjs checks that each one is copied here
-COPY public/favicon.svg public/icon.png public/apple-touch-icon.png public/sw.js public/
-# the casts and accounts taken down for everyone, which the module builds in (wasm/src/mutes.rs)
-COPY src/removed.json src/
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/w/wasm/target sh wasm/build.sh
-
 FROM media AS build
 WORKDIR /app
 COPY --from=manifests /app ./
@@ -52,7 +38,6 @@ FROM media
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /out ./
-COPY --from=wasm /w/wasm/dist wasm/dist
 ENV PORT=3000
 EXPOSE 3000
 # the media volume (/data) is owned by uid 1000; a new empty volume (quilcast.crosspost's) takes this owner from the image.

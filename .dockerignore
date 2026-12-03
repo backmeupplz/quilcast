@@ -5,5 +5,3 @@ android
 ios
 fastlane
 appstore
-wasm/target
-wasm/dist

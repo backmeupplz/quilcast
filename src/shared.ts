@@ -36,7 +36,7 @@ export const EMOJI_LABEL = /^[a-z0-9_][a-z0-9_-]{0,31}$/
 /** At most this many of a cast's :label:s are drawn (markdown), the ones it would draw first; the rest stay text. */
 export const MAX_EMOJIS = 32
 /** An embed's emoji label, or null: an https .webp, .png or .gif (query kept) of at most EMBED_BYTES whose fragment
- *  has `sticker=v1` and `emoji` once, with a valid label, in any order, as written (wasm text.rs emoji_of). Anything
+ *  has `sticker=v1` and `emoji` once, with a valid label, in any order, as written. Anything
  *  else is an ordinary picture. */
 export function emojiOf(u?: string) {
   const m = u?.match(/^https:\/\/[^/?#]+\/[^?#]*\.(?:webp|png|gif)(?:\?[^#]*)?#(.*)$/i)
