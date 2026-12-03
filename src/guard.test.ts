@@ -152,3 +152,84 @@ test('a Hypersnap key add for the signed-in account gets through, rebuilt to the
   no({ ...add, domain: { ...add.domain, verifyingContract: '0x00000000fc56947c7e7183f8ca4b62398caadf0b' } })
   no({ ...skr, domain: { name: 'Farcaster SignedKeyRequestValidator', version: '1', chainId: 10, verifyingContract: '0x00000000fc700472606ed4fa22623acf62c60553' } })
 })
+
+test("typed data a wallet could read otherwise than the guard is refused, and numbers past 2^53 go through exact", async () => {
+  const { twoFaced } = await import('./guard.ts')
+  const no = (t: any) => refused('eth_signTypedData_v4', [me, t])
+  // a parser that keeps the first copy reads a Farcaster key add here, the guard the last
+  const types = '"types":{"KeyAdd":[{"name":"fid","type":"uint256"}]},"primaryType":"KeyAdd"'
+  no(`{"domain":{"name":"Farcaster KeyAdd","name":"Ok"},${types},"types":{"Mail":[]},"primaryType":"Mail","message":{}}`)
+  no('{"domain":{"name":"Farcaster KeyAdd","na\\u006de":"Ok"},"message":{}}')
+  no('{"domain":{"name":"Ok"},"message":{"a":{"b":1,"b":2}}}')
+  no('{"domain":{"name":"Ok"},"domain":{"name":"Ok"}}')
+  // __proto__, as text or as an object's own key, reads as a prototype in some code
+  no('{"domain":{"__proto__":{"name":"Farcaster KeyAdd"}}}')
+  no(JSON.parse('{"domain":{"__proto__":{"name":"Farcaster KeyAdd"}}}'))
+  // no repeat, but Go's JSON (geth's signer) reads keys in any case, and ſ as s: this is a KeyAdd to it
+  const add = '"types":{"KeyAdd":[{"name":"fid","type":"uint256"}]}'
+  no(`{"domain":{"name":"Mail","Name":"Farcaster KeyAdd"},"types":{"Mail":[]},"Types":{"KeyAdd":[]},"primaryType":"Mail","PrimaryType":"KeyAdd","message":{}}`)
+  no(`{"domain":{"name":"Mail"},${add.replace('types', 'Types')},"primaryType":"Mail","message":{}}`)
+  no('{"domain":{"name":"Mail","\u017fome":1},"message":{}}')
+  no({ domain: { name: 'Mail' }, message: {}, extra: 1 })
+  // a name sent as the hex of a Farcaster one, which some signers hash as the text
+  no({ domain: { name: hexed('Farcaster KeyAdd') } })
+  // the same key in sibling objects (every field of every type has a name and a type), in strings, after escapes
+  assert.equal(twoFaced('{"a":[{"name":"x","type":"t"},{"name":"y","type":"t"}],"b":{"a":"{\\"a\\":1,\\"a\\":2}"},"c" : {"a":"\\\\"}}'), false)
+  assert.equal(twoFaced('{"a":[{"b":1}],"a" :2}'), true)
+  // the app's own string reaches the wallet, so a big number isn't rounded on the way
+  const big = '{"domain":{"name":"Mail","chainId":1},"primaryType":"Mail","types":{"Mail":[{"name":"amount","type":"uint256"}]},"message":{"amount":115792089237316195423570985008687907853269984665640564039457584007913129639935}}'
+  checkWallet('app.example', me, 'eth_signTypedData_v4', [me, big])
+  checkWallet('app.example', me, 'eth_signTypedData_v4', [me, { domain: { name: 'Mail' }, message: { amount: 2n ** 70n } }])
+})
+
+// miniapp.tsx's eth() and local() hand a key add to signKeyAdd with the wallet in use
+test('a key add is signed as rebuilt, never as sent, after a yes that keeps its nonce', async () => {
+  const { keyAddAuth } = await import('./fc.ts')
+  const { signKeyAdd } = await import('./guard.ts')
+  const { privateKeyToAccount } = await import('viem/accounts')
+  const { verifyTypedData } = await import('viem')
+  const asked: any[] = []
+  await keyAddAuth(42, { address: me, typed: async (t) => (asked.push(t), new Uint8Array(65)), message: async () => new Uint8Array(65) }, new Uint8Array(32).fill(7), 3)
+  const add = asked[1]
+  // as sent: the same key add plus fields the rebuilt one doesn't have, which must not reach the wallet
+  const sent = JSON.stringify({ ...add, types: { ...add.types, SignedKeyRequest: asked[0].types.SignedKeyRequest }, message: { ...add.message, extra: 1 } })
+  const k: any = checkWallet('app.example', me, 'eth_signTypedData_v4', [me, sent], { fid: 42, custody: me })
+  // the accounts are read after the prompt, which can take a while: one signed in again meanwhile is the one updated
+  const run = async (yes: boolean, wallet: any, accounts = [{ fid: 41, nonce: 1 }, { fid: 42, nonce: 2 }]) => {
+    const saved: any[] = []
+    const asked: any[] = []
+    let now: any[] = []
+    const r = await signKeyAdd(k, me, { confirm: async (x) => (asked.push(x), (now = accounts), yes), accounts: () => now, save: (a) => void saved.push(a), wallet }).catch((e) => e)
+    assert.deepEqual(asked, [k])
+    return { r, saved }
+  }
+
+  // an outside wallet: the rebuilt JSON, on the key add's own chain
+  let calls: any[] = []
+  const request = async (chain: number, params: unknown[]) => (calls.push([chain, params]), '0xsig')
+  const yes = await run(true, { request })
+  assert.equal(yes.r, '0xsig')
+  assert.deepEqual(calls, [[1, [me, JSON.stringify(k.typed)]]])
+  assert.notEqual(JSON.stringify(k.typed), sent)
+  assert.deepEqual(yes.saved, [{ fid: 42, nonce: k.nonce }])
+  // a no is 4001, with nothing signed or kept
+  calls = []
+  const no = await run(false, { request })
+  assert.equal(no.r.code, 4001)
+  assert.deepEqual([calls, no.saved], [[], []])
+  // a nonce already above this one stays
+  assert.deepEqual((await run(true, { request }, [{ fid: 42, nonce: k.nonce + 1 }])).saved, [])
+
+  // the Quilcast wallet: viem signs the rebuilt key add, which verifies as the very one Quilcast would sign
+  const key = privateKeyToAccount(('0x' + '11'.repeat(32)) as `0x${string}`)
+  let signers = 0
+  const signer = async () => (signers++, key)
+  const local = await run(true, { signer })
+  const { EIP712Domain: _, ...types } = k.typed.types
+  assert.ok(await verifyTypedData({ address: key.address, ...add, types: add.types, signature: local.r }))
+  assert.ok(await verifyTypedData({ address: key.address, ...k.typed, types, signature: local.r }))
+  assert.deepEqual(local.saved, [{ fid: 42, nonce: k.nonce }])
+  // a no doesn't even unlock the wallet
+  assert.equal((await run(false, { signer })).r.code, 4001)
+  assert.equal(signers, 1)
+})

@@ -85,6 +85,21 @@ export function keyRequest(t: any): KeyRequest | undefined {
   const typed: Typed = { domain: { ...KEY_ADD_DOMAIN }, types: { EIP712Domain: [n('name', 'string'), n('version', 'string'), n('chainId', 'uint256')], KeyAdd: KEY_ADD_TYPES.KeyAdd }, primaryType: 'KeyAdd', message: { fid, key, keyType: 1, scopes, ttl, nonce, deadline } }
   return { typed, fid, key, scopes, ttl, nonce }
 }
+/** Whether JSON text names a key twice in one object, or has a __proto__ key: parsers differ on which copy they keep
+ *  (or whether __proto__ is a prototype), so a wallet could read another request than the guard did. */
+export function twoFaced(json: string) {
+  const keys: (Set<string> | undefined)[] = []
+  for (const [x] of json.matchAll(/"(?:[^"\\]|\\.)*"\s*:|"(?:[^"\\]|\\.)*"|[{}[\]]/g)) {
+    if (x === '{' || x === '[') keys.push(x === '{' ? new Set() : undefined)
+    else if (x === '}' || x === ']') keys.pop()
+    else if (x.endsWith(':')) {
+      const k = JSON.parse(x.slice(0, -1)), seen = keys.at(-1)
+      if (k === '__proto__' || seen?.has(k)) return true
+      seen?.add(k)
+    }
+  }
+  return false
+}
 /** Throws (code 4100) if a wallet request from the app at `host` must not reach the wallet of `me`. Returns a
  *  site to confirm with the person (see signInCheck), or a key add (keyRequest) for `account`, which only its
  *  custody may sign. */
@@ -99,11 +114,15 @@ export function checkWallet(host: string, me: string, method: string, params: an
     return signInCheck(host, text(params[0]))
   } else if (method === 'eth_signTypedData_v4') {
     mine(params[0])
-    let t: any
+    let t: any, raw: string | undefined
     try {
       t = typeof params[1] === 'string' ? JSON.parse(params[1]) : params[1]
+      raw = typeof params[1] === 'string' ? params[1] : JSON.stringify(t, (_, v) => (typeof v === 'bigint' ? String(v) : v))
     } catch {}
-    if (!t || typeof t !== 'object') no("The wallet can't read that request.")
+    // the wallet gets the app's own string (so numbers past 2^53 stay exact), so it must read as this does
+    // and only the keys EIP-712 has, spelled exactly: Go's JSON (geth's signer) reads "PrimaryType" as primaryType
+    const only = (o: unknown, keys: string[]) => Object.keys(o ?? {}).every((k) => keys.includes(k))
+    if (!t || typeof t !== 'object' || !raw || twoFaced(raw) || !only(t, ['types', 'primaryType', 'domain', 'message']) || !only(t.domain, ['name', 'version', 'chainId', 'verifyingContract', 'salt'])) no("The wallet can't read that request.")
     const k = keyRequest(t)
     if (k) {
       if (k.fid === account?.fid && me === account.custody?.toLowerCase()) return k
@@ -115,7 +134,7 @@ export function checkWallet(host: string, me: string, method: string, params: an
     const d = t.domain || {}
     if (['name', 'verifyingContract'].some((f) => d[f] != null && typeof d[f] !== 'string')) no("The wallet can't read that request.")
     if ([t.primaryType, ...Object.keys(t.types || {})].some((x) => /^(KeyAdd|KeyRemove|SignedKeyRequest)$/.test(String(x)))) no("Mini apps can't ask for Farcaster account signatures.")
-    if (/farcaster|hypersnap/i.test(String(d.name)) || FARCASTER.has(String(d.verifyingContract).toLowerCase())) no("Mini apps can't ask for Farcaster account signatures.")
+    if ([d.name, text(d.name)].some((x) => /farcaster|hypersnap/i.test(String(x))) || FARCASTER.has(String(d.verifyingContract).toLowerCase())) no("Mini apps can't ask for Farcaster account signatures.")
   } else if (method === 'eth_sendTransaction') {
     const tx = params[0]
     if (!tx || typeof tx !== 'object') no('Missing transaction.')
@@ -127,6 +146,25 @@ export function checkWallet(host: string, me: string, method: string, params: an
     if (p.from !== undefined) mine(p.from)
     for (const c of p.calls) to(c?.to)
   }
+}
+
+/** Signs a key add checkWallet handed back, once the person says yes (a no is 4001). What's signed is the key add as
+ *  rebuilt, what the prompt showed, never the app's params: an outside wallet gets it as JSON on its own chain, the
+ *  Quilcast wallet signs it with viem (which adds EIP712Domain itself). On yes the nonce is kept on the account, as
+ *  Hypersnap takes key nonces only rising and Quilcast's own next key add must go above it (write.ts); kept on yes
+ *  rather than once signed, as a wallet can still sign after Quilcast stopped waiting, and a higher nonce costs nothing. */
+export async function signKeyAdd<A extends { fid?: number; nonce?: number }>(k: KeyRequest, address: string, h: {
+  confirm: (k: KeyRequest) => Promise<boolean>
+  accounts: () => A[]
+  save: (a: A) => void
+  wallet: { request: (chain: number, params: unknown[]) => Promise<unknown> } | { signer: () => Promise<{ signTypedData: (t: any) => Promise<unknown> }> }
+}) {
+  if (!(await h.confirm(k))) throw rpcError(4001, 'You declined.')
+  const a = h.accounts().find((x) => x.fid === k.fid)
+  if (a && k.nonce > (a.nonce || 0)) h.save({ ...a, nonce: k.nonce })
+  if ('request' in h.wallet) return h.wallet.request(k.typed.domain.chainId, [address, JSON.stringify(k.typed)])
+  const { EIP712Domain: _, ...types } = k.typed.types
+  return (await h.wallet.signer()).signTypedData({ ...k.typed, types })
 }
 
 // --- what a request does, in words: the calls and signatures drainers use ---

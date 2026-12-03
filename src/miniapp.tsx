@@ -12,7 +12,7 @@ import { lang, t, tn } from './i18n.ts'
 import { account, accounts as signedIn, alertsKept, getUser, go, myUser, read, safeUrl, save, setAccount, settings, updateAccount, type Cast, type User } from './api.ts'
 import { base58, hex, SCOPES } from './fc.ts'
 import { choices, pair, qr, WC, wcChoice, wcLive } from './wallet.ts'
-import { checkWallet, READS, type KeyRequest, rpcError, SIGNS, signInCheck, siwf, tokenCall, typedRisk, UNLIMITED, WALLET_READS } from './guard.ts'
+import { checkWallet, READS, type KeyRequest, rpcError, SIGNS, signInCheck, signKeyAdd, siwf, tokenCall, typedRisk, UNLIMITED, WALLET_READS } from './guard.ts'
 import { composeLink, givenEmbed, LOGO, nativeFid, proxied, queue, rpc } from './shared.ts'
 import { allowance, approveTx, parseToken, quote, tokenInfo, transferTx, USDC, type Token, type TokenId } from './tokens.ts'
 import { addAppAction, APP_PUSH, askPush, castActions, Choose, pushSubscription, fetchCast, handle, Icon, Img, isPinned, Menu, P, saveActions, shell, shortAddr as short, toast, togglePin, unfurl, useOn, WalletIcon, type CastAction, type Drafting } from './ui.tsx'
@@ -415,16 +415,14 @@ async function confirmKey(app: App, k: KeyRequest) {
   const rows: [string, string][] = [[t('Key'), k.key], [t('Permissions'), [...new Set(k.scopes.map((s) => words[s]))].join(', ')], [t('Expires'), tn(Math.ceil(k.ttl / 86400), 'After {n} day unused', 'After {n} days unused')]]
   const more = k.scopes.some((s) => !SCOPES.includes(s))
   const body = t("{host} asks your custody wallet to add a key to @{user}. Whoever holds that key can do what's listed here as you, anywhere, until it's removed, and Quilcast can't remove it for you. Only approve this for an app you trust.", { host: app.host, user: handle(myUser()!) })
-  const ok = await ask(app, {
+  return ask(app, {
     title: t('Let {name} act as your account?', { name: app.name }), yes: t('Add key'), body,
     extra: () => <Preview rows={rows} warn={more ? t('This key can sign more than Quilcast lets its own keys sign.') : undefined} />,
   })
-  // Hypersnap takes key nonces only rising, so Quilcast's own next key add goes above this one (write.ts). Kept on
-  // yes rather than once signed: a wallet can still sign after Quilcast stopped waiting, and a higher nonce costs nothing
-  const a = ok && signedIn.find((x) => x.fid === k.fid)
-  if (a && k.nonce > (a.nonce || 0)) updateAccount({ ...a, nonce: k.nonce })
-  return ok
 }
+/** signKeyAdd with Quilcast's prompt and the signed-in accounts. */
+const keyAdd = (app: App, k: KeyRequest, address: string, wallet: Parameters<typeof signKeyAdd>[2]['wallet']) =>
+  signKeyAdd(k, address, { confirm: (k) => confirmKey(app, k), accounts: () => signedIn, save: updateAccount, wallet })
 
 async function eth(app: App, r: any): Promise<unknown> {
   const method = r?.method
@@ -443,10 +441,12 @@ async function eth(app: App, r: any): Promise<unknown> {
   // signing, sending, and reads on a chain only the wallet knows
   foreground(app)
   const site = check(app, w.address!, method, params)
-  if (site && !(await (typeof site === 'string' ? confirmSite(app, site) : confirmKey(app, site)))) throw declined()
-  // a key add is signed as rebuilt (what the prompt showed), on its own chain like Quilcast's own (wallet.ts)
-  const [chain, sent] = typeof site === 'object' ? [site.typed.domain.chainId, [params[0], JSON.stringify(site.typed)]] : [app.chain, params]
-  return waitFor(app, t('Check {wallet}: {host} asked for this', { wallet: w.name, host: app.host }), () => serial(async () => (await align(w, chain), w.provider.request({ method, params: sent }))))
+  const send = (chain: number, p: unknown[]) =>
+    waitFor(app, t('Check {wallet}: {host} asked for this', { wallet: w.name, host: app.host }), () => serial(async () => (await align(w, chain), w.provider.request({ method, params: p }))))
+  // a key add goes on its own chain, like Quilcast's own (wallet.ts)
+  if (typeof site === 'object') return keyAdd(app, site, params[0], { request: send })
+  if (site && !(await confirmSite(app, site))) throw declined()
+  return send(app.chain, params)
 }
 
 // --- the Quilcast wallet (src/vault.ts): keys kept in this browser, so Quilcast asks before each signature ---
@@ -505,11 +505,7 @@ async function local(app: App, w: Wallet, method: string, params: any[]): Promis
   foreground(app)
   const site = check(app, w.address!, method, params)
   const m = await vault()
-  if (typeof site === 'object') {
-    if (!(await confirmKey(app, site))) throw declined()
-    const { EIP712Domain: _, ...types } = site.typed.types
-    return (await m.signerOf(w.local!)).signTypedData({ ...site.typed, types } as any)
-  }
+  if (typeof site === 'object') return keyAdd(app, site, w.address!, { signer: () => m.signerOf(w.local!) })
   if (!chain) throw rpcError(4901, "The Quilcast wallet doesn't work on that chain.")
   if (site && !(await confirmSite(app, site))) throw declined()
   const wallet: [string, string] = [t('Wallet'), `${w.name} · ${short(w.address!)}`]
