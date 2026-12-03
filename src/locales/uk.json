@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Це старіша версія списку, ніж та, яку ви вже бачили.",
   "Couldn't save the list. Try again.": "Не вдалося зберегти список. Спробуйте ще раз.",
   "This list was changed somewhere else. Open it again to edit it.": "Цей список змінили деінде. Відкрийте його знову, щоб редагувати.",
-  "You have as many lists as an account can keep. Delete one to make another.": "У вас стільки списків, скільки може мати акаунт. Видаліть один, щоб створити новий."
+  "You have as many lists as an account can keep. Delete one to make another.": "У вас стільки списків, скільки може мати акаунт. Видаліть один, щоб створити новий.",
+  "Account": "Обліковий запис",
+  "Appearance": "Вигляд"
 }

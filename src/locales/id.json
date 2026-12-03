@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Ini salinan daftar yang lebih lama dari yang sudah kamu lihat.",
   "Couldn't save the list. Try again.": "Daftar tidak bisa disimpan. Coba lagi.",
   "This list was changed somewhere else. Open it again to edit it.": "Daftar ini diubah di tempat lain. Buka lagi untuk mengeditnya.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Kamu sudah punya daftar sebanyak yang bisa disimpan satu akun. Hapus satu untuk membuat yang lain."
+  "You have as many lists as an account can keep. Delete one to make another.": "Kamu sudah punya daftar sebanyak yang bisa disimpan satu akun. Hapus satu untuk membuat yang lain.",
+  "Account": "Akun",
+  "Appearance": "Tampilan"
 }

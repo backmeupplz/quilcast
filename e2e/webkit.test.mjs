@@ -584,8 +584,8 @@ describe('the app in WebKit', { concurrency: true }, () => {
     const stuck = () => page.getByRole('button', { name: 'Try again' }).waitFor({ timeout: 30e3 })
     await h1.filter({ hasText: 'Setting up your account' }).waitFor({ timeout: 30e3 })
     await stuck()
-    // Add account, from Settings' list: the choices, with a way back to the unfinished one
-    await link(page, '/settings')
+    // Add account, from Settings → Account's list: the choices, with a way back to the unfinished one
+    await link(page, '/settings/account')
     await page.locator('#app .acct.add').click()
     await h1.filter({ hasText: 'Add an account' }).waitFor()
     await page.getByRole('button', { name: 'Finish setting up Stuck' }).click()
@@ -973,7 +973,7 @@ describe('the app in WebKit', { concurrency: true }, () => {
   })
 
   test("Settings: the app's language is on Don't translate from for good; the others can be picked and unpicked", async () => {
-    const { page, errors, close } = await open({ 'quilcast:settings': JSON.stringify({ ...nodeAt, lang: 'en', noTranslate: ['es'] }) }, { path: '/settings' })
+    const { page, errors, close } = await open({ 'quilcast:settings': JSON.stringify({ ...nodeAt, lang: 'en', noTranslate: ['es'] }) }, { path: '/settings/language' })
     const group = page.getByRole('group', { name: "Don't translate from" })
     const english = group.getByRole('button', { name: 'English', exact: true })
     await english.waitFor({ timeout: 30e3 })

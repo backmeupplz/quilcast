@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "यह लिस्ट का उससे पुराना वर्शन है जो आप देख चुके हैं।",
   "Couldn't save the list. Try again.": "लिस्ट सेव नहीं हो सकी। फिर कोशिश करें।",
   "This list was changed somewhere else. Open it again to edit it.": "यह लिस्ट कहीं और बदली गई है। बदलने के लिए इसे फिर से खोलें।",
-  "You have as many lists as an account can keep. Delete one to make another.": "आपके पास उतनी लिस्ट हैं जितनी एक अकाउंट रख सकता है। नई बनाने के लिए एक डिलीट करें।"
+  "You have as many lists as an account can keep. Delete one to make another.": "आपके पास उतनी लिस्ट हैं जितनी एक अकाउंट रख सकता है। नई बनाने के लिए एक डिलीट करें।",
+  "Account": "खाता",
+  "Appearance": "रूप-रंग"
 }

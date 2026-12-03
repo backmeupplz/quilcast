@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Это более старая версия списка, чем та, что вы уже видели.",
   "Couldn't save the list. Try again.": "Не удалось сохранить список. Попробуйте ещё раз.",
   "This list was changed somewhere else. Open it again to edit it.": "Этот список изменили в другом месте. Откройте его заново, чтобы редактировать.",
-  "You have as many lists as an account can keep. Delete one to make another.": "У вас столько списков, сколько может быть у аккаунта. Удалите один, чтобы создать новый."
+  "You have as many lists as an account can keep. Delete one to make another.": "У вас столько списков, сколько может быть у аккаунта. Удалите один, чтобы создать новый.",
+  "Account": "Аккаунт",
+  "Appearance": "Оформление"
 }

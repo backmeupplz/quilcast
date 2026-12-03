@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "这是比你看过的更旧的列表副本。",
   "Couldn't save the list. Try again.": "无法保存列表，请重试。",
   "This list was changed somewhere else. Open it again to edit it.": "这个列表已在别处修改，请重新打开再编辑。",
-  "You have as many lists as an account can keep. Delete one to make another.": "你的列表已达到账号上限。删除一个才能新建。"
+  "You have as many lists as an account can keep. Delete one to make another.": "你的列表已达到账号上限。删除一个才能新建。",
+  "Account": "账户",
+  "Appearance": "外观"
 }

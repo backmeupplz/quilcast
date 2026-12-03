@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Đây là bản sao cũ hơn bản danh sách bạn đã thấy.",
   "Couldn't save the list. Try again.": "Không lưu được danh sách. Thử lại nhé.",
   "This list was changed somewhere else. Open it again to edit it.": "Danh sách này đã được sửa ở nơi khác. Mở lại để chỉnh sửa.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Bạn đã có số danh sách tối đa một tài khoản giữ được. Xóa một danh sách để tạo cái mới."
+  "You have as many lists as an account can keep. Delete one to make another.": "Bạn đã có số danh sách tối đa một tài khoản giữ được. Xóa một danh sách để tạo cái mới.",
+  "Account": "Tài khoản",
+  "Appearance": "Giao diện"
 }

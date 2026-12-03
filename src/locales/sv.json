@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Det här är en äldre version av listan än den du redan har sett.",
   "Couldn't save the list. Try again.": "Listan gick inte att spara. Försök igen.",
   "This list was changed somewhere else. Open it again to edit it.": "Listan har ändrats någon annanstans. Öppna den igen för att redigera den.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Du har så många listor som ett konto kan ha. Ta bort en för att göra en ny."
+  "You have as many lists as an account can keep. Delete one to make another.": "Du har så många listor som ett konto kan ha. Ta bort en för att göra en ny.",
+  "Account": "Konto",
+  "Appearance": "Utseende"
 }

@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "นี่เป็นสำเนารายการที่เก่ากว่าที่คุณเคยเห็น",
   "Couldn't save the list. Try again.": "บันทึกรายการไม่ได้ ลองอีกครั้ง",
   "This list was changed somewhere else. Open it again to edit it.": "รายการนี้ถูกเปลี่ยนจากที่อื่น เปิดใหม่อีกครั้งเพื่อแก้ไข",
-  "You have as many lists as an account can keep. Delete one to make another.": "คุณมีรายการครบตามที่บัญชีหนึ่งเก็บได้แล้ว ลบหนึ่งรายการเพื่อสร้างใหม่"
+  "You have as many lists as an account can keep. Delete one to make another.": "คุณมีรายการครบตามที่บัญชีหนึ่งเก็บได้แล้ว ลบหนึ่งรายการเพื่อสร้างใหม่",
+  "Account": "บัญชี",
+  "Appearance": "รูปลักษณ์"
 }

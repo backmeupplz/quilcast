@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Dit is een oudere versie van de lijst dan je al hebt gezien.",
   "Couldn't save the list. Try again.": "De lijst kon niet worden opgeslagen. Probeer het opnieuw.",
   "This list was changed somewhere else. Open it again to edit it.": "Deze lijst is ergens anders gewijzigd. Open hem opnieuw om hem te bewerken.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Je hebt zoveel lijsten als een account kan bewaren. Verwijder er een om een nieuwe te maken."
+  "You have as many lists as an account can keep. Delete one to make another.": "Je hebt zoveel lijsten als een account kan bewaren. Verwijder er een om een nieuwe te maken.",
+  "Account": "Account",
+  "Appearance": "Weergave"
 }

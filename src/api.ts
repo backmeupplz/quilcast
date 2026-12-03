@@ -232,8 +232,8 @@ export const go = (path: string, replace = false) => {
   else depth++, history.pushState(null, '', path)
   dispatchEvent(new Event('popstate'))
 }
-// leave the app only if we arrived on this page from outside it
-export const back = () => (depth > 0 ? (depth--, history.back()) : go('/'))
+// leave the app only if we arrived on this page from outside it; `up` is where a page opened from outside goes back to
+export const back = (up = '/') => (depth > 0 ? (depth--, history.back()) : go(up))
 /** Same-origin links navigate in place instead of reloading the page: on window, and in `stop` (ui.tsx) for links
  *  whose clicks never get there. */
 export function follow(e: MouseEvent) {

@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "هذه نسخة من القائمة أقدم من التي رأيتها.",
   "Couldn't save the list. Try again.": "تعذّر حفظ القائمة. حاول مرة أخرى.",
   "This list was changed somewhere else. Open it again to edit it.": "تغيّرت هذه القائمة في مكان آخر. افتحها من جديد لتعدّلها.",
-  "You have as many lists as an account can keep. Delete one to make another.": "لديك أكبر عدد من القوائم يمكن للحساب الاحتفاظ به. احذف واحدة لتصنع أخرى."
+  "You have as many lists as an account can keep. Delete one to make another.": "لديك أكبر عدد من القوائم يمكن للحساب الاحتفاظ به. احذف واحدة لتصنع أخرى.",
+  "Account": "الحساب",
+  "Appearance": "المظهر"
 }

@@ -368,7 +368,7 @@ export function WalletPanel({ close }: { close: () => void }) {
     <aside class="q-wallet" aria-label={t('Wallet')}>
       <div class="q-wallet-h">
         <h2>{t('Wallet')}</h2>
-        <a class="icon-btn" href="/settings" aria-label={t('Wallet settings')} title={t('Wallet settings')} onClick={() => (matchMedia('(max-width: 1099px)').matches && close(), setTimeout(() => document.getElementById('wallets')?.scrollIntoView(), 100))}><Icon d={P.gear} /></a>
+        <a class="icon-btn" href="/settings/wallets" aria-label={t('Wallet settings')} title={t('Wallet settings')} onClick={() => (matchMedia('(max-width: 1099px)').matches && close(), setTimeout(() => document.getElementById('wallets')?.scrollIntoView(), 100))}><Icon d={P.gear} /></a>
         <button class="icon-btn" aria-label={t('Minimize')} title={t('Minimize')} onClick={close}><Icon d={P.min} /></button>
       </div>
       {!w ? (

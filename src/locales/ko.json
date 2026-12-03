@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "이미 본 것보다 오래된 목록 사본이에요.",
   "Couldn't save the list. Try again.": "목록을 저장하지 못했어요. 다시 시도해 주세요.",
   "This list was changed somewhere else. Open it again to edit it.": "이 목록이 다른 곳에서 바뀌었어요. 다시 열어서 편집하세요.",
-  "You have as many lists as an account can keep. Delete one to make another.": "계정에 둘 수 있는 만큼 목록이 있어요. 새로 만들려면 하나를 삭제하세요."
+  "You have as many lists as an account can keep. Delete one to make another.": "계정에 둘 수 있는 만큼 목록이 있어요. 새로 만들려면 하나를 삭제하세요.",
+  "Account": "계정",
+  "Appearance": "화면"
 }

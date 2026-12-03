@@ -211,10 +211,10 @@ export const channelOf = (u?: string | null) => (u && Object.hasOwn(legacy, u) ?
 // keeps a click inside a cast from opening the cast; a link it lands on still opens in place
 export const stop = (e: MouseEvent) => (e.stopPropagation(), follow(e))
 
-export const Header = ({ title, back: showBack = true, action, children }: { title?: ComponentChildren; back?: boolean; action?: ComponentChildren; children?: ComponentChildren }) => (
+export const Header = ({ title, back: showBack = true, up, action, children }: { title?: ComponentChildren; back?: boolean; up?: string; action?: ComponentChildren; children?: ComponentChildren }) => (
   <div class="phead">
     <div class="phead-row">
-      {showBack ? <button class="icon-btn" aria-label={t('Back')} onClick={back}><Icon d={P.back} /></button> : <a class="brand only-mobile" href="/" aria-label={t('Quilcast home')}><Logo size={26} /></a>}
+      {showBack ? <button class="icon-btn" aria-label={t('Back')} onClick={() => back(up)}><Icon d={P.back} /></button> : <a class="brand only-mobile" href="/" aria-label={t('Quilcast home')}><Logo size={26} /></a>}
       <h1>{title}</h1>
       {action}
       {shell.me()}

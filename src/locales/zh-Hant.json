@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "這是比你看過的更舊的清單副本。",
   "Couldn't save the list. Try again.": "無法儲存清單，請再試一次。",
   "This list was changed somewhere else. Open it again to edit it.": "這個清單已在別處修改，請重新打開再編輯。",
-  "You have as many lists as an account can keep. Delete one to make another.": "你的清單已達帳號上限。刪除一個才能新增。"
+  "You have as many lists as an account can keep. Delete one to make another.": "你的清單已達帳號上限。刪除一個才能新增。",
+  "Account": "帳號",
+  "Appearance": "外觀"
 }

@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Bu, daha önce gördüğünden daha eski bir liste kopyası.",
   "Couldn't save the list. Try again.": "Liste kaydedilemedi. Tekrar dene.",
   "This list was changed somewhere else. Open it again to edit it.": "Bu liste başka bir yerde değiştirildi. Düzenlemek için yeniden aç.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Bir hesabın tutabileceği kadar listen var. Yenisini yapmak için birini sil."
+  "You have as many lists as an account can keep. Delete one to make another.": "Bir hesabın tutabileceği kadar listen var. Yenisini yapmak için birini sil.",
+  "Account": "Hesap",
+  "Appearance": "Görünüm"
 }

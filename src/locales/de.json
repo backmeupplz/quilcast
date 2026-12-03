@@ -1503,5 +1503,7 @@
   "This is an older copy of the list than you've seen.": "Das ist eine ältere Fassung der Liste als die, die du schon gesehen hast.",
   "Couldn't save the list. Try again.": "Die Liste ließ sich nicht speichern. Versuch es noch mal.",
   "This list was changed somewhere else. Open it again to edit it.": "Diese Liste wurde woanders geändert. Öffne sie neu, um sie zu bearbeiten.",
-  "You have as many lists as an account can keep. Delete one to make another.": "Du hast so viele Listen, wie ein Konto haben kann. Lösche eine, um eine neue anzulegen."
+  "You have as many lists as an account can keep. Delete one to make another.": "Du hast so viele Listen, wie ein Konto haben kann. Lösche eine, um eine neue anzulegen.",
+  "Account": "Konto",
+  "Appearance": "Darstellung"
 }

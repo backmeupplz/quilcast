@@ -1328,7 +1328,7 @@ function Profile({ id }: { id: string }) {
                     {cardButton(u.fid)}
                     {searchButton}
                     <button class="btn ghost small" onClick={() => edit()} disabled={!!draft}>{t('Customize')}</button>
-                    <a class="btn ghost small" href="/settings">{t('Edit profile')}</a>
+                    <a class="btn ghost small" href="/settings/account">{t('Edit profile')}</a>
                     {rssItem && moreMenu(rssItem)}
                   </span>
                 ) : (
@@ -2329,7 +2329,7 @@ function DeleteAccount() {
   const busy = d.busy && d.fid === a.fid
   const failed = d.failed && d.fid === a.fid
   const doing = { find: (_d: number, _n: number) => t('Looking up your casts, likes and follows…'), casts: (d: number, n: number) => t('Removing casts: {done} of {total}', { done: d, total: n }), reactions: (d: number, n: number) => t('Removing likes and recasts: {done} of {total}', { done: d, total: n }), follows: (d: number, n: number) => t('Removing follows: {done} of {total}', { done: d, total: n }), profile: (d: number, n: number) => t('Emptying your profile: {done} of {total}', { done: d, total: n }) }
-  const away = () => location.pathname !== '/settings'
+  const away = () => !location.pathname.startsWith('/settings')
   // the data steps already done for this account (an earlier try failed at the keys), so a new try only does the keys
   const left = d.left?.fid === a.fid ? d.left : null
   // `anyway`: the keys couldn't be revoked, and the person chose to erase them from this device all the same
@@ -2465,12 +2465,17 @@ function CrosspostSettings() {
   )
 }
 
-/** A Settings section: its title and control on one row, `more` under them, then the hint. */
+/** One setting in a Settings card: its title and control on one row, `more` under them, then the hint. */
 const Setting = ({ title, hint, more, children }: { title: string; hint?: ComponentChildren; more?: ComponentChildren; children: ComponentChildren }) => (
-  <section><div class="setting"><h2>{title}</h2>{children}</div>{more}{hint && <p class="hint">{hint}</p>}</section>
+  <div class="opt"><div class="setting"><h2>{title}</h2>{children}</div>{more}{hint && <p class="hint">{hint}</p>}</div>
 )
 
-function Settings() {
+/** Settings opens on a list of these pages (/settings/<page>); each holds a few cards. */
+type SettingsPage = 'account' | 'wallets' | 'notifications' | 'crosspost' | 'appearance' | 'language' | 'feed' | 'lists' | 'network'
+// links made before the pages (/settings#follows on Home, a deleted list going back to #lists) open the page holding that card
+const MOVED: Record<string, SettingsPage> = { follows: 'lists', lists: 'lists', wallets: 'wallets', notifications: 'notifications', crosspost: 'crosspost' }
+
+function Settings({ page }: { page?: string }) {
   const [, force] = useState(0)
   // a setting is saved, then what it changes is told, in that order
   const put = <K extends keyof typeof settings>(k: K, v: (typeof settings)[K], ...then: (() => void)[]) => ((settings[k] = v), saveSettings(), then.forEach((f) => f()), force((x) => x + 1))
@@ -2488,8 +2493,12 @@ function Settings() {
   const { gone, busy: deleting } = useDeletion()
   const summary = useRef<HTMLElement>(null)
   useEffect(() => void (gone && summary.current?.scrollIntoView({ block: 'start' })), [gone])
-  // a link to one section (/settings#follows from Home) opens there
-  useEffect(() => void (location.hash && document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })), [])
+  // a link to one card (/settings#follows from Home) opens its page, scrolled there
+  const hash = location.hash.slice(1)
+  if (!page && Object.hasOwn(MOVED, hash)) page = MOVED[hash]
+  // (the address follows a moment later: Settings draws before the router listens, so a go() now would go unheard)
+  useEffect(() => void (location.pathname === '/settings' && page && setTimeout(() => go(`/settings/${page}#${hash}`, true))), [])
+  useEffect(() => void (hash && document.getElementById(hash)?.scrollIntoView({ block: 'start' })), [page])
   const asked = useRef(0)
   const [forgetting, setForgetting] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -2624,9 +2633,19 @@ function Settings() {
   const url = (k: 'node' | 'rpc', label: string) => (
     <label class="field"><span>{label}</span><input value={settings[k]} onChange={(e) => ((settings[k] = e.currentTarget.value.replace(/\/+$/, '')), saveSettings())} /></label>
   )
+  const signed = !!account?.done
+  const pages: Partial<Record<SettingsPage, string>> = {
+    ...(account && { account: t('Account') }),
+    ...(signed && { wallets: t('Wallets'), ...(!app && { notifications: t('Notifications') }), crosspost: t('X crossposting') }),
+    appearance: t('Appearance'), language: t('Language'), feed: t('Muted and blocked'), lists: t('Lists'), network: t('Network'),
+  }
+  const on = page && Object.hasOwn(pages, page) ? (page as SettingsPage) : null
+  const row = (p: SettingsPage, icon: string, value?: string) => pages[p] && (
+    <a class="set-row" href={`/settings/${p}`}><span class="set-ico"><Icon d={icon} size={18} /></span><span class="set-t">{pages[p]}</span>{value && <span class="set-v">{value}</span>}<Icon d={P.chev} size={16} /></a>
+  )
   return (
     <>
-      <Header title={t('Settings')} />
+      <Header title={on ? pages[on] : t('Settings')} up={on ? '/settings' : undefined} />
       <div class="settings">
         {gone && (
           <section role="status" ref={summary}>
@@ -2635,154 +2654,188 @@ function Settings() {
             <div class="actions"><button class="btn small" onClick={() => (setDeletion({ gone: null }), location.assign('/'))}>{t('Done')}</button></div>
           </section>
         )}
-        {accounts.length > 0 && (
-          <section>
-            <h2>{t('Accounts')}</h2>
-            <AccountList />
-          </section>
-        )}
-        {account?.done && (
-          <section id="wallets">
-            <h2>{t('Wallets')}</h2>
-            <WalletSettings />
-            <div class="setting"><h2>{t('Hold Like to tip')}</h2><Seg opts={onOff} on={holdTip()} set={(v) => (setHoldTip(v), force((x) => x + 1))} /></div>
-            <p class="hint">{t("Holding Like on someone's cast for two seconds tips its author $1 in USDC on Base from your wallet. Off, holding Like works like a tap.")}</p>
-          </section>
-        )}
-        {account?.done && (
-          <section>
-            <h2>{t('Profile')}</h2>
-            <div class="photo-row">
-              <Avatar u={{ fid: account.fid!, pfp_url: prof[USER_DATA.PFP], username: account.username }} size={48} link={false} />
-              <button class="btn ghost small" onClick={() => photo.current?.click()}>{t('Change photo')}</button>
-              <input ref={photo} type="file" accept="image/*" hidden onChange={(e) => newPhoto(e.currentTarget.files?.[0])} />
-            </div>
-            {field(USER_DATA.DISPLAY, t('Name'), t('Your name'))}
-            {field(USER_DATA.BIO, t('Bio'), t('A line or two about you'), true)}
-            {field(USER_DATA.URL, t('Website'), 'https://…')}
-            {changed.length > 0 && <div class="actions"><button class="btn small" onClick={saveProfile} disabled={saving}>{saving ? t('Saving…') : t('Save changes')}</button></div>}
-          </section>
-        )}
-        {account?.done && !app && (
-          <section id="notifications">
-            <h2>{t('Notifications')}</h2>
-            <AlertSettings />
-          </section>
-        )}
-        {(!account?.done || local.length > 0) && (
-          <section id="follows">
-            <h2>{t('Following on this device')}</h2>
-            <LocalFollowSettings />
-          </section>
-        )}
-        <section id="lists">
-          <h2>{t('Lists')}</h2>
-          <p class="hint">{t('Lists of accounts made in TabbyCats or any app that shares them. Open one to see its casts, and add it to Home as a tab.')}</p>
-          {account?.done && <MyLists />}
-          <ListPaste />
-        </section>
-        <section>
-          <h2>{t('Muted and blocked')}</h2>
-          <MuteSettings />
-        </section>
-        <section>
-          <h2>{t('Theme')}</h2>
-          <ThemeSettings />
-        </section>
-        <Setting title={t('Light or dark')} hint={theme?.base && t('Your theme picks its own; this counts when you wear none.')}>
-          <Seg opts={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} on={settings.theme} set={(v) => put('theme', v, applyTheme, themeChanged)} />
-        </Setting>
-        <Setting title={t('Holiday themes')} hint={t('Quilcast dresses up for Halloween and Christmas, unless you wear a theme of your own.')}>
-          <Seg opts={onOff} on={settings.holidays !== false} set={(v) => put('holidays', v, () => wear(dressed()), themeChanged)} />
-        </Setting>
-        {account?.done && (
-          <Setting title={t('Sync themes')} hint={t('Your theme, the themes you kept, light or dark, holiday themes and Quorum mode, the same on every device where this account syncs them. Your Farcaster key signs them, and Quilcast keeps them with your account.')}>
-            <Seg opts={onOff} on={!!settings.syncThemes} disabled={syncing} set={(v) => (v ? syncOn() : put('syncThemes', false))} />
-          </Setting>
-        )}
-        <Setting title={t('Japanese mode')} hint={t('Dense pages, glossy buttons, a news ticker and rankings, the way Japanese websites look.')}>
-          <Seg opts={onOff} on={!!settings.jp} set={(v) => put('jp', v, applyTheme)} />
-        </Setting>
-        <Setting title={t('Quorum mode')} hint={t("Quilcast laid out like Quilibrium's Quorum app: its sidebar, apps on the right, and the wallet docked beside an open mini app.")}>
-          <Seg opts={onOff} on={!!settings.quorum} set={(v) => put('quorum', v, applyTheme, () => dispatchEvent(new Event('quorum')), themeChanged)} />
-        </Setting>
-        <Setting title={t('Language')}>
-          {/* every string is picked when the page loads, so a switch reloads it */}
-          {/* (the language it's leaving stays on Don't translate from, as a pick that can go now) */}
-          <select class="pick" value={lang} onChange={(e) => ((settings.noTranslate = keepOld(lang, settings.noTranslate)), (settings.lang = e.currentTarget.value), saveSettings(), location.reload())}>
-            {Object.entries(LANGS).map(([k, name]) => <option value={k}>{name}</option>)}
-          </select>
-        </Setting>
-        <section>
-          <h2>{t("Don't translate from")}</h2>
-          {/* the app's own language is always on and can't be turned off */}
-          <div class="chips wrap" role="group" aria-label={t("Don't translate from")}>
-            {DETECTED.map((l) => [l, langName(l)] as const).sort((a, b) => a[1].localeCompare(b[1], lang)).map(([l, name]) => {
-              const app = l === base(lang), on = noTranslate(lang, settings.noTranslate).has(l)
-              return <button key={l} class={`chip${on ? ' on' : ''}`} aria-pressed={on} disabled={app} title={app ? t('Quilcast is in this language') : undefined} onClick={() => put('noTranslate', togglePick(lang, settings.noTranslate, l))}>{name}</button>
-            })}
-          </div>
-          <p class="hint">{t("Casts in these languages show no Translate button and are never translated for you. The language Quilcast is in is always one of them.")}</p>
-        </section>
-        <Setting title={t('Profile looks')} hint={<>{t('Backgrounds, colors, songs and GIFs people add to their profile pages.')}{account?.done && myUser() && <> <a href={`${userPath(myUser()!)}?customize`}>{t('Customize yours')}</a></>}</>}>
-          <Seg opts={[[true, t('Show')], [false, t('Hide')]]} on={settings.looks !== false} set={(v) => put('looks', v)} />
-        </Setting>
-        <Setting title={t('Spam')} hint={<>{t('Casts at least this likely to be spam get a label with the odds, or are hidden. Our own Laya model reads every new cast.')} {t('Accounts are judged from their profile and recent casts; hiding a spam account takes its casts and replies out everywhere.')}</>} more={<>
-          <div class="lk-row"><span>{t('Spam accounts')}</span><Seg opts={showHide} on={settings.spamAccounts || 'show'} set={(v) => put('spamAccounts', v, spamChanged)} /></div>
-          <label class="lk-row"><span>{t('Spam threshold')}</span><span class="lk-ctl"><input type="range" min={50} max={99} value={spamAt()} onInput={(e) => put('spamAt', Number(e.currentTarget.value), spamChanged)} /><output>{spamAt()}%</output></span></label>
-        </>}>
-          <Seg opts={showHide} on={settings.spam || 'show'} set={(v) => put('spam', v, spamChanged)} />
-        </Setting>
-        <Setting title={t('Train casts')} hint={t('Anyone can join a train with one tap, so one train can fill your feed with the same cast. Hiding trains takes them out of feeds, replies and notifications; your own still show, and so does one you open.')}>
-          <Seg opts={showHide} on={settings.trains || 'show'} set={(v) => put('trains', v, spamChanged)} />
-        </Setting>
-        {account?.done && (
-          <section id="crosspost">
-            <h2>{t('X crossposting')}</h2>
-            <CrosspostSettings key={idOf(account)} />
-          </section>
-        )}
-        {account && (
-          <section>
-            <h2>{t('Keys')}</h2>
-            {account.wallet ? (
-              <>
-                <p class="hint"><With s={t('This account belongs to the wallet {wallet}, which keeps its own keys. Quilcast only holds a signing key for this browser.')} k="wallet"><code>{account.wallet}</code></With></p>
-                {viaWalletConnect(account.wallet) && <div class="setting"><span>WalletConnect</span><button class="btn ghost small" onClick={() => askUser.pair(account!.wallet!).then(() => toast('Wallet connected'), (e) => e?.code !== 4001 && toast(e.message))}>{t('Reconnect')}</button></div>}
-              </>
-            ) : account.phrase ? (
-              <>
-                <p class="hint">{t('Your recovery phrase controls your account and also works in Quorum and Warpcast. It lives only in this browser, so keep a copy somewhere safe.')}</p>
-                <div class="setting"><span>{t('Recovery phrase')}</span><span class="btns"><button class="btn ghost small" onClick={() => setPhrase(!phrase)}>{phrase ? t('Hide') : t('Show')}</button><button class="btn ghost small" onClick={() => navigator.clipboard.writeText(account!.phrase).then(() => toast('Copied'))}>{t('Copy')}</button></span></div>
-                {phrase && <code class="phrase">{account.phrase}</code>}
-                <div class="setting"><span>{t('Kept in this browser')}</span><button class="btn ghost small" onClick={forget}>{forgetting ? t('Remove it?') : t('Remove')}</button></div>
-                {forgetting > 0 && <p class="hint">{t('Quilcast then asks for it when the account itself has to sign, like adding a key for this browser or signing in to a mini app. Have it written down first.')}</p>}
-              </>
-            ) : (
-              <>
-                <p class="hint">{t("Your recovery phrase isn't kept in this browser. Quilcast asks for it when the account itself has to sign, like adding a key for this browser or signing in to a mini app.")}</p>
-                <div class="setting"><span>{t('Recovery phrase')}</span><button class="btn ghost small" onClick={() => askUser.phrase(account!, true).then(() => force((x) => x + 1))}>{t('Keep it here')}</button></div>
-              </>
+        {!on && (
+          <>
+            {account && (
+              <a class="set-me" href="/settings/account">
+                <Avatar u={{ fid: account.fid!, pfp_url: prof[USER_DATA.PFP], username: account.username }} size={52} link={false} />
+                <span class="set-t"><b>{prof[USER_DATA.DISPLAY] || account.display || account.username || t('New account')}</b>{account.username && <small>@{account.username}</small>}</span>
+                <Icon d={P.chev} size={16} />
+              </a>
             )}
-            {account.phrase && <div class="setting"><span>{t('All keys as a file')}</span><button class="btn ghost small" onClick={exportKeys}>{t('Export')}</button></div>}
-            {account.dm && <div class="setting"><span>{t('Key to your messages on farcaster.xyz')}</span><button class="btn ghost small" onClick={() => (setAccount({ ...account!, dm: undefined }), import('./dms.ts').then((m) => m.stop()))}>{t('Forget')}</button></div>}
-            <div class="setting"><span>{account.username ? t('Sign out of @{username}', { username: account.username }) : t('Sign out')}</span><button class="btn danger small" disabled={out === 'busy' || (out === 'ask' && !waiting) || deleting} onClick={signOut}>{out === 'busy' ? t('Signing out…') : out === 'stuck' || (out === 'ask' && warning(waiting) === 'unchecked') ? t('Sign out anyway') : out && warning(waiting) === 'casts' ? tn(waiting!.length, 'Cancel it and sign out', 'Cancel them and sign out') : out ? t('Erase keys?') : t('Sign out')}</button></div>
-            {out === 'ask' && (warning(waiting) === 'casts' || warning(waiting) === 'unchecked') && (
-              <>
-                <p class="hint" role="alert">{waiting === 'unknown' ? t("Couldn't check for scheduled casts. Signing out revokes the key they were signed with, so any still waiting won't be posted.") : tn(waiting!.length, "You have {n} scheduled cast. Signing out revokes the key it was signed with, so it won't be posted.", "You have {n} scheduled casts. Signing out revokes the key they were signed with, so they won't be posted.")}</p>
-                <div class="sheet-btns"><button class="btn ghost small" onClick={() => setOut(false)}>{t('Keep me signed in')}</button></div>
-              </>
+            {signed && <nav class="set-list">{row('wallets', P.wallet)}{row('notifications', P.bell)}{row('crosspost', P.share)}</nav>}
+            <nav class="set-list">{row('appearance', P.sun, { system: t('System'), light: t('Light'), dark: t('Dark') }[settings.theme])}{row('language', P.globe, LANGS[lang])}</nav>
+            <nav class="set-list">{row('feed', P.shield)}{row('lists', P.list)}</nav>
+            <nav class="set-list">{row('network', P.link)}</nav>
+            <p class="foot">Quilcast <Version /> · <a href={feedback}>{t('Send feedback')}</a></p>
+          </>
+        )}
+        {on === 'account' && account && (
+          <>
+            {account.done && (
+              <section>
+                <h2>{t('Profile')}</h2>
+                <div class="photo-row">
+                  <Avatar u={{ fid: account.fid!, pfp_url: prof[USER_DATA.PFP], username: account.username }} size={56} link={false} />
+                  <button class="btn ghost small" onClick={() => photo.current?.click()}>{t('Change photo')}</button>
+                  <input ref={photo} type="file" accept="image/*" hidden onChange={(e) => newPhoto(e.currentTarget.files?.[0])} />
+                </div>
+                {field(USER_DATA.DISPLAY, t('Name'), t('Your name'))}
+                {field(USER_DATA.BIO, t('Bio'), t('A line or two about you'), true)}
+                {field(USER_DATA.URL, t('Website'), 'https://…')}
+                {changed.length > 0 && <div class="actions"><button class="btn small" onClick={saveProfile} disabled={saving}>{saving ? t('Saving…') : t('Save changes')}</button></div>}
+              </section>
             )}
-            {out && <p class="hint">{account.wallet ? t('This removes the account and its signing key from this browser. Your wallet is not affected.') : t('This erases the recovery phrase from this browser. Export your keys first if it\'s your only copy.')}</p>}
-            {account.done && <DeleteAccount key={idOf(account)} />}
+            <section>
+              <h2>{t('Accounts')}</h2>
+              <AccountList />
+            </section>
+            <section>
+              <h2>{t('Keys')}</h2>
+              {account.wallet ? (
+                <>
+                  <p class="hint"><With s={t('This account belongs to the wallet {wallet}, which keeps its own keys. Quilcast only holds a signing key for this browser.')} k="wallet"><code>{account.wallet}</code></With></p>
+                  {viaWalletConnect(account.wallet) && <div class="setting"><span>WalletConnect</span><button class="btn ghost small" onClick={() => askUser.pair(account!.wallet!).then(() => toast('Wallet connected'), (e) => e?.code !== 4001 && toast(e.message))}>{t('Reconnect')}</button></div>}
+                </>
+              ) : account.phrase ? (
+                <>
+                  <p class="hint">{t('Your recovery phrase controls your account and also works in Quorum and Warpcast. It lives only in this browser, so keep a copy somewhere safe.')}</p>
+                  <div class="setting"><span>{t('Recovery phrase')}</span><span class="btns"><button class="btn ghost small" onClick={() => setPhrase(!phrase)}>{phrase ? t('Hide') : t('Show')}</button><button class="btn ghost small" onClick={() => navigator.clipboard.writeText(account!.phrase).then(() => toast('Copied'))}>{t('Copy')}</button></span></div>
+                  {phrase && <code class="phrase">{account.phrase}</code>}
+                  <div class="setting"><span>{t('Kept in this browser')}</span><button class="btn ghost small" onClick={forget}>{forgetting ? t('Remove it?') : t('Remove')}</button></div>
+                  {forgetting > 0 && <p class="hint">{t('Quilcast then asks for it when the account itself has to sign, like adding a key for this browser or signing in to a mini app. Have it written down first.')}</p>}
+                </>
+              ) : (
+                <>
+                  <p class="hint">{t("Your recovery phrase isn't kept in this browser. Quilcast asks for it when the account itself has to sign, like adding a key for this browser or signing in to a mini app.")}</p>
+                  <div class="setting"><span>{t('Recovery phrase')}</span><button class="btn ghost small" onClick={() => askUser.phrase(account!, true).then(() => force((x) => x + 1))}>{t('Keep it here')}</button></div>
+                </>
+              )}
+              {account.phrase && <div class="setting"><span>{t('All keys as a file')}</span><button class="btn ghost small" onClick={exportKeys}>{t('Export')}</button></div>}
+              {account.dm && <div class="setting"><span>{t('Key to your messages on farcaster.xyz')}</span><button class="btn ghost small" onClick={() => (setAccount({ ...account!, dm: undefined }), import('./dms.ts').then((m) => m.stop()))}>{t('Forget')}</button></div>}
+            </section>
+            <section class="danger-zone">
+              <div class="setting"><span>{account.username ? t('Sign out of @{username}', { username: account.username }) : t('Sign out')}</span><button class="btn danger small" disabled={out === 'busy' || (out === 'ask' && !waiting) || deleting} onClick={signOut}>{out === 'busy' ? t('Signing out…') : out === 'stuck' || (out === 'ask' && warning(waiting) === 'unchecked') ? t('Sign out anyway') : out && warning(waiting) === 'casts' ? tn(waiting!.length, 'Cancel it and sign out', 'Cancel them and sign out') : out ? t('Erase keys?') : t('Sign out')}</button></div>
+              {out === 'ask' && (warning(waiting) === 'casts' || warning(waiting) === 'unchecked') && (
+                <>
+                  <p class="hint" role="alert">{waiting === 'unknown' ? t("Couldn't check for scheduled casts. Signing out revokes the key they were signed with, so any still waiting won't be posted.") : tn(waiting!.length, "You have {n} scheduled cast. Signing out revokes the key it was signed with, so it won't be posted.", "You have {n} scheduled casts. Signing out revokes the key they were signed with, so they won't be posted.")}</p>
+                  <div class="sheet-btns"><button class="btn ghost small" onClick={() => setOut(false)}>{t('Keep me signed in')}</button></div>
+                </>
+              )}
+              {out && <p class="hint">{account.wallet ? t('This removes the account and its signing key from this browser. Your wallet is not affected.') : t('This erases the recovery phrase from this browser. Export your keys first if it\'s your only copy.')}</p>}
+              {account.done && <DeleteAccount key={idOf(account)} />}
+            </section>
+          </>
+        )}
+        {on === 'wallets' && (
+          <>
+            <section id="wallets">
+              <WalletSettings />
+            </section>
+            <section>
+              <Setting title={t('Hold Like to tip')} hint={t("Holding Like on someone's cast for two seconds tips its author $1 in USDC on Base from your wallet. Off, holding Like works like a tap.")}>
+                <Seg opts={onOff} on={holdTip()} set={(v) => (setHoldTip(v), force((x) => x + 1))} />
+              </Setting>
+            </section>
+          </>
+        )}
+        {on === 'notifications' && <section id="notifications"><AlertSettings /></section>}
+        {on === 'crosspost' && account && <section id="crosspost"><CrosspostSettings key={idOf(account)} /></section>}
+        {on === 'appearance' && (
+          <>
+            <section>
+              <Setting title={t('Light or dark')} hint={theme?.base && t('Your theme picks its own; this counts when you wear none.')}>
+                <Seg opts={[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]]} on={settings.theme} set={(v) => put('theme', v, applyTheme, themeChanged)} />
+              </Setting>
+              <Setting title={t('Holiday themes')} hint={t('Quilcast dresses up for Halloween and Christmas, unless you wear a theme of your own.')}>
+                <Seg opts={onOff} on={settings.holidays !== false} set={(v) => put('holidays', v, () => wear(dressed()), themeChanged)} />
+              </Setting>
+              {signed && (
+                <Setting title={t('Sync themes')} hint={t('Your theme, the themes you kept, light or dark, holiday themes and Quorum mode, the same on every device where this account syncs them. Your Farcaster key signs them, and Quilcast keeps them with your account.')}>
+                  <Seg opts={onOff} on={!!settings.syncThemes} disabled={syncing} set={(v) => (v ? syncOn() : put('syncThemes', false))} />
+                </Setting>
+              )}
+            </section>
+            <section>
+              <h2>{t('Theme')}</h2>
+              <ThemeSettings />
+            </section>
+            <section>
+              <Setting title={t('Japanese mode')} hint={t('Dense pages, glossy buttons, a news ticker and rankings, the way Japanese websites look.')}>
+                <Seg opts={onOff} on={!!settings.jp} set={(v) => put('jp', v, applyTheme)} />
+              </Setting>
+              <Setting title={t('Quorum mode')} hint={t("Quilcast laid out like Quilibrium's Quorum app: its sidebar, apps on the right, and the wallet docked beside an open mini app.")}>
+                <Seg opts={onOff} on={!!settings.quorum} set={(v) => put('quorum', v, applyTheme, () => dispatchEvent(new Event('quorum')), themeChanged)} />
+              </Setting>
+              <Setting title={t('Profile looks')} hint={<>{t('Backgrounds, colors, songs and GIFs people add to their profile pages.')}{signed && myUser() && <> <a href={`${userPath(myUser()!)}?customize`}>{t('Customize yours')}</a></>}</>}>
+                <Seg opts={[[true, t('Show')], [false, t('Hide')]]} on={settings.looks !== false} set={(v) => put('looks', v)} />
+              </Setting>
+            </section>
+          </>
+        )}
+        {on === 'language' && (
+          <>
+            <section>
+              <Setting title={t('Language')}>
+                {/* every string is picked when the page loads, so a switch reloads it */}
+                {/* (the language it's leaving stays on Don't translate from, as a pick that can go now) */}
+                <select class="pick" value={lang} onChange={(e) => ((settings.noTranslate = keepOld(lang, settings.noTranslate)), (settings.lang = e.currentTarget.value), saveSettings(), location.reload())}>
+                  {Object.entries(LANGS).map(([k, name]) => <option value={k}>{name}</option>)}
+                </select>
+              </Setting>
+            </section>
+            <section>
+              <h2>{t("Don't translate from")}</h2>
+              <p class="hint">{t("Casts in these languages show no Translate button and are never translated for you. The language Quilcast is in is always one of them.")}</p>
+              {/* the app's own language is always on and can't be turned off */}
+              <div class="chips wrap" role="group" aria-label={t("Don't translate from")}>
+                {DETECTED.map((l) => [l, langName(l)] as const).sort((a, b) => a[1].localeCompare(b[1], lang)).map(([l, name]) => {
+                  const app = l === base(lang), on = noTranslate(lang, settings.noTranslate).has(l)
+                  return <button key={l} class={`chip${on ? ' on' : ''}`} aria-pressed={on} disabled={app} title={app ? t('Quilcast is in this language') : undefined} onClick={() => put('noTranslate', togglePick(lang, settings.noTranslate, l))}>{name}</button>
+                })}
+              </div>
+            </section>
+          </>
+        )}
+        {on === 'feed' && (
+          <>
+            <section>
+              <MuteSettings />
+            </section>
+            <section>
+              <Setting title={t('Spam')} hint={<>{t('Casts at least this likely to be spam get a label with the odds, or are hidden. Our own Laya model reads every new cast.')} {t('Accounts are judged from their profile and recent casts; hiding a spam account takes its casts and replies out everywhere.')}</>} more={<>
+                <div class="lk-row"><span>{t('Spam accounts')}</span><Seg opts={showHide} on={settings.spamAccounts || 'show'} set={(v) => put('spamAccounts', v, spamChanged)} /></div>
+                <label class="lk-row"><span>{t('Spam threshold')}</span><span class="lk-ctl"><input type="range" min={50} max={99} value={spamAt()} onInput={(e) => put('spamAt', Number(e.currentTarget.value), spamChanged)} /><output>{spamAt()}%</output></span></label>
+              </>}>
+                <Seg opts={showHide} on={settings.spam || 'show'} set={(v) => put('spam', v, spamChanged)} />
+              </Setting>
+              <Setting title={t('Train casts')} hint={t('Anyone can join a train with one tap, so one train can fill your feed with the same cast. Hiding trains takes them out of feeds, replies and notifications; your own still show, and so does one you open.')}>
+                <Seg opts={showHide} on={settings.trains || 'show'} set={(v) => put('trains', v, spamChanged)} />
+              </Setting>
+            </section>
+          </>
+        )}
+        {on === 'lists' && (
+          <>
+            <section id="lists">
+              <p class="hint">{t('Lists of accounts made in TabbyCats or any app that shares them. Open one to see its casts, and add it to Home as a tab.')}</p>
+              {signed && <MyLists />}
+              <ListPaste />
+            </section>
+            {(!signed || local.length > 0) && (
+              <section id="follows">
+                <h2>{t('Following on this device')}</h2>
+                <LocalFollowSettings />
+              </section>
+            )}
+          </>
+        )}
+        {on === 'network' && (
+          <section>
+            {url('node', t('Hypersnap node'))}
+            {url('rpc', t('Optimism RPC'))}
           </section>
         )}
-        <section>
-          <h2>{t('Network')}</h2>
-          {url('node', t('Hypersnap node'))}
-          {url('rpc', t('Optimism RPC'))}
-        </section>
-        <p class="foot">Quilcast <Version /> · <a href={feedback}>{t('Send feedback')}</a></p>
       </div>
     </>
   )
@@ -3077,7 +3130,7 @@ function App() {
           : r0 === 'l' ? (r1 === 'new' ? <ListEditor key="new" /> : r2 === 'edit' ? <ListEditor key={r1} id={r1} /> : <ListPage key={r1} fixed={ownLink(r1)} />)
           : r0 === 'notifications' ? <Notifications />
           : r0 === 'messages' ? <Messages id={r1 && decode(r1)} />
-          : r0 === 'settings' ? <Settings />
+          : r0 === 'settings' ? <Settings page={r1} />
           : r0 === 'write' ? (me ? <ArticleEditor /> : <Join />)
           : r0 === 'apps' ? <Apps />
           : r0 === 'actions' ? <Actions key="cast" />
