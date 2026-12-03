@@ -112,7 +112,8 @@ test("stickers made before manifests get their SHA-256 and size at load; a big p
   assert.deepEqual(parts.slice(0, 3).map((m) => m.description), [100, 100, 30].map((n) => `${n} stickers, made on Quilcast: https://stickers.quilcast.com/Ab_-0123`))
   assert.deepEqual(parts[0].stickers[0], { id: h, name: '🔥', alt: '🔥', url: `https://quilcast.com/st/Ab_-0123/${h}.webp`, mimeType: 'image/webp', ...facts, tags: ['🔥'], emojis: ['🔥'] })
   assert.deepEqual([parts[0].stickers[1].name, parts[0].stickers[1].tags, 'emojis' in parts[0].stickers[1]], ['Sticker', [], false])
-  // an account with no username is named by its fid, and an empty pack has no manifest
-  assert.deepEqual((await manifest(p)).author, { name: 'fid:7' })
+  // an account with no username is named by its fid, its profile at its fid, and an empty pack has no manifest
+  assert.deepEqual((await manifest(p)).author, { name: 'fid:7', url: 'https://quilcast.com/u/7' })
+  assert.deepEqual((await manifest(p, 1, { username: 'fid:7', display_name: 'Flo' })).author, { name: 'Flo', url: 'https://quilcast.com/u/7' })
   assert.equal(await manifest({ ...p, stickers: [] }), null)
 })

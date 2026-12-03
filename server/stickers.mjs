@@ -159,7 +159,8 @@ export async function manifest(p, part = 1, owner = null) {
     const f = await facts(s.h)
     return f && { id: s.h, name: s.e || 'Sticker', alt: s.e || 'Sticker', url: stickerUrl(p.id, s.h), mimeType: 'image/webp', ...f, tags: s.e ? [s.e] : [], ...(s.e && { emojis: [s.e] }) }
   }))
-  const who = owner?.username
+  // an account Hypersnap made has no username, only "fid:<n>" (src/ui.tsx uname); its profile is at /u/<fid>
+  const who = owner?.username?.startsWith('fid:') ? null : owner?.username
   const out = stickers.filter(Boolean)
   if (!out.length) return null
   return {
@@ -168,7 +169,7 @@ export async function manifest(p, part = 1, owner = null) {
     id: `quilcast-${Buffer.from(p.id, 'base64url').toString('hex')}${part > 1 ? `-${part}` : ''}`,
     name: part > 1 ? `${p.title} (${part})` : p.title,
     description: `${out.length === 1 ? '1 sticker' : `${out.length} stickers`}, made on Quilcast: https://stickers.quilcast.com/${p.id}`,
-    author: who ? { name: owner.display_name || who, url: `https://quilcast.com/u/${who}` } : { name: `fid:${p.fid}` },
+    author: { name: owner?.display_name || who || `fid:${p.fid}`, url: `https://quilcast.com/u/${who || p.fid}` },
     stickers: out,
   }
 }
