@@ -210,9 +210,10 @@ const tabbyBy = (fid, node) => fresh(theirs, 2000, 300e3, fid, async () => {
   return rows.filter(Boolean)
 })
 const row = (r) => ({ link: `${SITE}/l/${r.list.id}`, id: r.list.id, name: r.list.name, emoji: r.list.emoji || '', count: r.list.accounts.length, words: !!r.list.words, listed: r.listed })
-/** The account's lists for its profile and the Lists page: ours (`all`: those it doesn't show too), then TabbyCats'. */
+/** The account's lists for its profile and the Lists page: ours (`all`: those it doesn't show too), then TabbyCats',
+ *  each saying where it's from. */
 export async function listsOf(fid, all, node) {
-  return [...ofFid(fid).filter((r) => all || r.listed).map(row), ...(await tabbyBy(fid, node).catch(() => []))]
+  return [...ofFid(fid).filter((r) => all || r.listed).map((r) => ({ ...row(r), by: 'Quilcast' })), ...(await tabbyBy(fid, node).catch(() => []))]
 }
 /** Lists → Explore: the lists accounts show on their profiles, the latest saved first, with who made each; `each` at
  *  most from one account, so no one account fills it. */

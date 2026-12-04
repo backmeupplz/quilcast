@@ -1587,3 +1587,11 @@ test("a list's link shows its card, at a new address each revision, and its mini
   }
   assert.equal((await fetch(`${base}/og/l/00000000-0000-0000-0000-000000000000.png`)).status, 404)
 })
+
+test("an account's shown lists at the spec's well-known path, open to any site, the same as /api/lists", async () => {
+  const r = await fetch(`${base}/.well-known/caster-lists?curator=1`)
+  assert.equal(r.headers.get('access-control-allow-origin'), '*')
+  const body = await r.json()
+  assert.deepEqual(body.lists.map((l) => l.id), [LIST])
+  assert.deepEqual(body, await (await fetch(`${base}/api/lists?curator=1`)).json())
+})

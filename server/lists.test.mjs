@@ -110,6 +110,7 @@ test("caster-list: our own lists are saved only as signed, never rolled back, an
   assert.deepEqual(shownBy(77).lists, [])
   assert.deepEqual(exploreLists(), [])
   assert.equal((await listsOf(77, true, 'https://node'))[0].listed, false)
+  assert.equal((await listsOf(77, true, 'https://node'))[0].by, 'Quilcast')
   assert.equal(ownId(`https://quilcast.test/l/${id}.json`), id)
   assert.equal(ownId(`http://127.0.0.1:9/l/${id}`, '127.0.0.1:9'), id)
   const read = await readList(`http://127.0.0.1:9/l/${id}`, 'https://node', '127.0.0.1:9')

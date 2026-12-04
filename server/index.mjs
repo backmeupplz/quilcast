@@ -1180,8 +1180,9 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    // lists by an account: the spec's, for any site, and the app's (server/lists.mjs)
-    if (path === '/api/lists') {
+    // lists by an account: the spec's (at its well-known path too, where other apps look), for any site, and the app's
+    // (server/lists.mjs)
+    if (path === '/api/lists' || path === '/.well-known/caster-lists') {
       const fid = Number(url.searchParams.get('curator'))
       const cors = { 'content-type': 'application/json', 'cache-control': 'no-cache', 'access-control-allow-origin': '*' }
       if (!Number.isSafeInteger(fid) || fid <= 0) return res.writeHead(400, cors).end(JSON.stringify({ error: 'add ?curator=<fid>' }))
