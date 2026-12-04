@@ -1234,6 +1234,16 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  test('Lists → Yours: New list sits inside the column, not on its edge', async () => {
+    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
+    const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) }, { path: '/lists' })
+    const btn = page.getByRole('link', { name: 'New list' })
+    await btn.waitFor({ timeout: 30e3 })
+    const [b, col] = [await btn.boundingBox(), await page.locator('main.col').boundingBox()]
+    assert.ok(col.x + col.width - (b.x + b.width) >= 12, JSON.stringify({ b, col }))
+    await close()
+  })
+
   test("Make it my own starts a new list with someone else's list in it", async () => {
     const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
     // (the fake node has no notifications or direct casts for the account: not this test's)

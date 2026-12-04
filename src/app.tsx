@@ -1728,7 +1728,7 @@ function MyLists() {
   return (
     <>
       <ListRows rows={rows} empty={t('No lists yet.')} />
-      <div class="sheet-btns"><a class="btn small" href="/l/new">{t('New list')}</a></div>
+      <div class="sheet-btns list-new"><a class="btn small" href="/l/new">{t('New list')}</a></div>
     </>
   )
 }
