@@ -307,6 +307,19 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
+  // #1403: on a narrow phone a profile's buttons wrap inside the card, not off its edge
+  test('signed in on a 320 px phone, a profile\'s buttons all stay inside its card', async () => {
+    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
+    const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify(nodeAt) }, { path: '/u/user7', phone: { width: 320, height: 640 } })
+    await page.locator('#app .profile h2', { hasText: 'Seven' }).waitFor({ timeout: 30e3 })
+    const out = await page.evaluate(() => {
+      const card = document.querySelector('#app .profile').getBoundingClientRect()
+      return [...document.querySelectorAll('#app .profile .row-top .btns > *')].map((b) => b.getBoundingClientRect()).filter((b) => b.right > card.right - 16 || b.left < card.left).length
+    })
+    assert.equal(out, 0)
+    await close()
+  })
+
   // #490: browsing as someone shows their Following feed, read-only, with a way out
   const feedText = (page) => page.locator('#app article.cast').allInnerTexts().then((ts) => ts.join('\n'))
   test('signed out, a profile\'s Browse as shows their Following feed, and Exit goes back to Trending', async () => {

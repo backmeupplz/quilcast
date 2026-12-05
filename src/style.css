@@ -130,7 +130,6 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 /* a portable list's page (app.tsx ListView) */
 .caster-list .list-emoji { font-size: 48px; line-height: 72px; }
 .caster-list .list-signed { color: var(--accent); font-weight: 700; }
-.caster-list .row-top .btns { flex-wrap: wrap; justify-content: flex-end; }
 .list-row .list-emoji { font-size: 28px; width: 40px; text-align: center; flex: none; }
 .list-row .muted { font-size: 14px; }
 .list-row .row-main { flex-direction: row; align-items: center; gap: 12px; color: inherit; }
@@ -465,7 +464,9 @@ h1, h2 { margin: 0; letter-spacing: -0.01em; }
 
 /* profile & lists */
 .profile { padding: 16px; }
-.profile .row-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.profile .row-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+/* a profile's, channel's or list's buttons wrap under each other on a phone instead of running off the card */
+.profile .row-top .btns { flex-wrap: wrap; justify-content: flex-end; }
 .profile h2 { font-size: 20px; font-weight: 800; }
 /* a long handle breaks anywhere and each pill wraps whole, so the row never overflows on a phone */
 .profile > .handle { margin-top: 1px; overflow-wrap: anywhere; }
