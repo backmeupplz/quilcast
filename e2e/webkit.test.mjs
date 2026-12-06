@@ -307,11 +307,12 @@ describe('the app in WebKit', { concurrency: true }, () => {
     await close()
   })
 
-  // #1403: on a narrow phone a profile's buttons wrap inside the card, not off its edge
-  test('signed in on a 320 px phone, a profile\'s buttons all stay inside its card', async () => {
-    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 9, username: 'me', done: true }])
-    const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify(nodeAt) }, { path: '/u/user7', phone: { width: 320, height: 640 } })
-    await page.locator('#app .profile h2', { hasText: 'Seven' }).waitFor({ timeout: 30e3 })
+  // #1403: on a narrow phone a profile's buttons wrap inside the card, not off its edge,
+  // and on your own in Russian, where Редактировать профиль alone can't fit beside the avatar
+  for (const [whose, fid, path, name, lang] of [['someone\'s', 9, '/u/user7', 'Seven', 'en'], ['your own, in Russian,', 12, '/u/looky', 'Looky', 'ru']]) test(`signed in on a 320 px phone, ${whose} profile's buttons all stay inside its card`, async () => {
+    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid, username: 'me', done: true }])
+    const { page, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify({ ...nodeAt, lang }) }, { path, phone: { width: 320, height: 640 } })
+    await page.locator('#app .profile h2', { hasText: name }).waitFor({ timeout: 30e3 })
     const out = await page.evaluate(() => {
       const card = document.querySelector('#app .profile').getBoundingClientRect()
       return [...document.querySelectorAll('#app .profile .row-top .btns > *')].map((b) => b.getBoundingClientRect()).filter((b) => b.right > card.right - 16 || b.left < card.left).length
