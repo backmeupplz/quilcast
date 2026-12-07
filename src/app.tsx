@@ -7,7 +7,7 @@ import { account, accounts, amFollowing, articleNow, articleOf, isMe, askUser, b
 import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
-import { castText, composeLink, imagesIn, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
+import { castText, composeLink, imagesIn, listMatch, listWords, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
 import { ago, AppIcon, copyText, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
@@ -1600,6 +1600,10 @@ const loadList = (link: string) => once(listKey(link), async () => {
  *  Hypersnap's feed of up to 100 accounts a request; a word list's by cast search, one stream a word. */
 function listFeed(l: CasterList, status: (s: LocalStatus) => void) {
   if (l.accounts.length && l.accounts.length <= IMPORT_MAX) return localFeed(l.accounts.map((fid) => ({ fid })), status)
+  // a minus word ("-airdrop") hides casts (ListView's keep), so it isn't searched; only minus words is every cast but those
+  const ws = l.words.filter((w) => !w.startsWith('-'))
+  // ponytail: "every cast" is Trending's; the node has no feed of all recent casts
+  if (!l.accounts.length && !ws.length && l.words.length) return (cursor?: string) => get('/v2/farcaster/feed/trending', { limit: 50, cursor }) as Promise<Page>
   const items = (casts: Cast[] | undefined) => (casts || []).map((c) => ({ ts: Date.parse(c.timestamp) || 0, v: c }))
   const chunks: number[][] = []
   for (let i = 0; i < l.accounts.length; i += 100) chunks.push(l.accounts.slice(i, i + 100))
@@ -1610,7 +1614,7 @@ function listFeed(l: CasterList, status: (s: LocalStatus) => void) {
       const r = await localGet('/v2/farcaster/feed', { feed_type: 'filter', filter_type: 'fids', fids: fids.join(), limit: 50, cursor })
       return { items: items(r.casts), cursor: r.next?.cursor || null }
     })
-    : l.words.map((w) => async (cursor) => {
+    : ws.map((w) => async (cursor) => {
       const r = await searchPage(localGet, w, 'recent', cursor)
       return { items: items(r.casts), cursor: r.next.cursor }
     })
@@ -1646,13 +1650,15 @@ function ListView({ link }: { link: string }) {
     return () => void (live = false)
   }, [link])
   const load = useMemo(() => l && listFeed(l, setStatus), [l])
+  // `only` words, and minus words ("-airdrop"), which a word list's search doesn't leave out
+  const shows = useMemo(() => l && listMatch([...l.only, ...l.words.filter((w) => w.startsWith('-'))]), [l])
   if (err) return <div class="note">{t(err)}</div>
   if (!l || !load) return <div class="spinner" />
   // a curator only once their key signed it: anyone can type a fid into a list
   const by = l.curator && l.verified ? users.get(l.curator.fid) || { fid: l.curator.fid } : null
   const mine = !!l.own && !!l.id && !!account?.done && account.fid === l.curator?.fid
-  // top-level casts, and with the list's `only` words just those that have one
-  const keep = (c: Cast) => !c.parent_hash && (!l.only.length || l.only.some((w) => castText(c).toLowerCase().includes(w)))
+  // top-level casts, and with the list's `only` words just those that have one, minus any with a minus word
+  const keep = (c: Cast) => !c.parent_hash && !!shows?.(castText(c))
   return (
     <>
       <section class="profile caster-list">
@@ -1813,7 +1819,7 @@ function ListEditor({ id }: { id?: string }) {
   }, [id])
   if (!account?.done) return <><Header title={t('List')} /><Join /></>
   if (id && !old) return <><Header title={t('List')} /><div class="spinner" /></>
-  const ws = [...new Set(words.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))].slice(0, 10).map((x) => x.slice(0, 40))
+  const ws = listWords(words.split(','))
   const ok = !!name.trim() && (fids.length > 0 || ws.length > 0) && !busy
   const add = async (e: Event) => {
     e.preventDefault()

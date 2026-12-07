@@ -731,7 +731,18 @@ const slavic: Intl.LDMLPluralRule[] = ['one', 'few', 'many']
 // a list's text, words and accounts cut to the spec's sizes, the same each time it's cleaned again: the browser signs
 // what keptList makes, and the server keeps what keptList makes of that
 export const listText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\0-\x1f\x7f]/g, ' ').trim().slice(0, max).trim() : '')
-export const listWords = (xs: unknown) => (Array.isArray(xs) ? [...new Set(xs.map((w) => listText(String(w ?? '').toLowerCase(), 40)).filter(Boolean))].slice(0, 10) : [])
+// up to 10 plain words plus 10 minus words ("-airdrop"), in the order given
+export const listWords = (xs: unknown) => {
+  let plain = 0, minus = 0
+  return Array.isArray(xs) ? [...new Set(xs.map((w) => listText(String(w ?? '').toLowerCase(), 40)).filter(Boolean))].filter((w) => (w.startsWith('-') ? minus++ < 10 : plain++ < 10)) : []
+}
+/** Whether a list's words show a cast's text: any of its plain words (or it has none) and none of its minus words, a
+ *  word with "-" in front ("-airdrop" hides casts with airdrop). Whole words, as muted words (wordsRe). */
+export function listMatch(words: string[]) {
+  const plain = wordsRe(words.filter((w) => !w.startsWith('-')))
+  const minus = wordsRe(words.filter((w) => w.startsWith('-')).map((w) => w.slice(1).trim()).filter(Boolean))
+  return (text: string) => (!plain || plain.test(text)) && !minus?.test(text)
+}
 export const listAccounts = (xs: unknown) => (Array.isArray(xs) ? [...new Set(xs.map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 1000) : [])
 /** One of our lists as it's signed and kept, without its proof (src/write.ts saveCasterList, server/lists.mjs saveList). */
 export const keptList = (d: any, fid: number) => {

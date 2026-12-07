@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { keptList } from '../src/shared.ts'
+import { keptList, listMatch, listWords } from '../src/shared.ts'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,6 +35,24 @@ test("caster-list: a curator's proof checks out until anything signed changes, a
   // the username isn't signed, so a list can't name its curator (the app looks the fid up)
   assert.deepEqual(clean({ ...ok, curator: { fid: 8004, username: 'dwr' } }).curator, { fid: 8004 })
   assert.deepEqual(clean({ ...ok, curator: { fid: 8004, username: 42 } }).curator, { fid: 8004 })
+})
+
+test('caster-list: minus words hide casts, and a list of only minus words shows every other cast', () => {
+  const some = listMatch(['gm', '-airdrop'])
+  assert.ok(some('GM frens'))
+  assert.ok(some('#gm!'))
+  assert.ok(!some('gmx is live'))
+  assert.ok(!some('gm, free airdrop'))
+  assert.ok(!some('gm #Airdrop'))
+  const except = listMatch(['-airdrop', '-'])
+  assert.ok(except('hello'))
+  assert.ok(except('airdrops are over'))
+  assert.ok(!except('claim your airdrop'))
+  assert.ok(listMatch([])('anything'))
+  // 10 plain words and 10 minus words, kept in order
+  const ws = [...Array(12)].flatMap((_, i) => [`w${i}`, `-m${i}`])
+  assert.deepEqual(listWords(ws), ws.filter((w) => +w.replace(/\D/g, '') < 10))
+  assert.deepEqual(listWords(listWords(ws)), listWords(ws))
 })
 
 test("caster-list: a page names its list's JSON with an alternate link", () => {
