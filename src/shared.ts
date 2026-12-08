@@ -830,6 +830,19 @@ export const TRAIN = 'https://quilcast.com/train'
 /** The longest URL embed the hub takes, in bytes. */
 export const EMBED_BYTES = 256
 export const isTrain = (c: { embeds?: { url?: string }[] }) => !!c.embeds?.some((e) => e?.url === TRAIN)
+
+// --- Vibeshift Rooms (src/rooms.ts, server/rooms.mjs): encrypted group chat kept as signed casts ---
+
+/** A room's root cast announces itself with this exact prefix; the text after it is the room's public name. */
+export const ROOM_PREFIX = 'Vibeshift room: '
+/** A room ID names the root cast: the author's decimal FID, a dot, and the full lowercase `0x`-prefixed cast hash. */
+export const ROOM_ID = /^\d{1,15}\.0x[0-9a-f]{40}$/
+/** A room root: a top-level cast carrying the prefix (its replies are the room's messages, so it's never one). */
+export const isRoomRoot = (c: { text?: string; parent_hash?: string | null }) => !c.parent_hash && !!c.text?.startsWith(ROOM_PREFIX)
+export const roomName = (c: { text?: string }) => (c.text || '').slice(ROOM_PREFIX.length).trim()
+/** The room ID of a room's root cast, from its author and full hash (either hash case in, lowercase `0x` out). */
+export const roomIdOf = (c: { author: { fid: number }; hash: string }) =>
+  `${c.author.fid}.0x${c.hash.toLowerCase().replace(/^0x/, '')}`
 /** A train car's media embeds (write.ts trainCar), so the car looks like the cast it joins: that cast's URL embeds
  *  (uploads, links, mini apps), pictures and videos first, then TRAIN. Not its quoted cast (the car quotes the cast
  *  itself), not TRAIN twice, not links its text has (castEmbeds adds those after the quote, as for any post) and not the
@@ -981,6 +994,8 @@ export const P = {
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3',
   user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
   reply: 'M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.9L3 20l1.1-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z',
+  // a swooping follow-up arrow (room replies; the bubble above stays for casts)
+  forward: 'M4 17c0-5.5 3.5-9 10-9h5M15 4l4 4-4 4',
   recast: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   quote: 'M7 7h4v4c0 3-1.5 4.5-4 5M15 7h4v4c0 3-1.5 4.5-4 5',
   like: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z',

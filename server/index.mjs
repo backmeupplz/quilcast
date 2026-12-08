@@ -16,6 +16,7 @@ import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, k
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
+import { rooms } from './rooms.mjs'
 import { cached, unfurl } from './unfurl.mjs'
 import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
@@ -1147,6 +1148,13 @@ const server = createServer(async (req, res) => {
       if (limited(`space:${ip}`, 600)) return json(429, { error: 'Slow down a little.' })
       // like messages: a failure here may hold someone's token, so it isn't logged
       const r = await space(req, sop, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "farcaster.xyz didn't answer." } }))
+      return json(r.status, r.body)
+    }
+
+    const rop = path.match(/^\/api\/rooms\/(\w{1,20})$/)?.[1]
+    if (rop) {
+      if (limited(`rooms:${ip}`, 240)) return json(429, { error: 'Slow down a little.' })
+      const r = await rooms(req, rop, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "Vibeshift didn't answer." } }))
       return json(r.status, r.body)
     }
 
