@@ -3086,6 +3086,13 @@ function App() {
   // Quorum mode's ⋮ row on phones, folded again on every page change
   const [more, setMore] = useState(false)
   useEffect(() => setMore(false), [r0, r1])
+  // rooms this account created here (src/roomhostui.tsx) are tended wherever in the app it is, so a room anyone can
+  // join lets people in without its page open; the module loads only for an account that hosts one
+  useEffect(() => {
+    try {
+      if (account?.done && localStorage.getItem(`quilcast:roomhosted:${account.fid}`)) import('./roomhostui.tsx').then((m) => m.tendAll(), () => {})
+    } catch {}
+  }, [account?.fid])
   // and on Escape or a tap anywhere outside the bar
   useEffect(() => {
     if (!more) return

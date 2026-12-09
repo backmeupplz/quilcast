@@ -73,6 +73,9 @@ const rowsOf = (node, fid, ttl) =>
     if (h) for (const k of h.keys()) if (!rows.some((r) => r.key === k)) h.delete(k)
     return rows
   }))
+/** The keys that may vouch for something beyond a cast: not a cast-only key (X crossposting's, which our own server
+ *  holds), so the server can't sign for an account with it (server/roomhost.mjs device proofs). */
+export const fullKeysOf = (node, fid, ttl = 60e3) => rowsOf(node, fid, ttl).then((rows) => rows.filter((r) => r.exp > Date.now() && !r.cast).map((r) => r.key))
 export const keysOf = (node, fid, ttl = 60e3) => rowsOf(node, fid, ttl).then((rows) => rows.filter((r) => r.exp > Date.now()).map((r) => r.key))
 
 // images are checked once each: fetched up to their cap, so a 1 GB "GIF" stops at the cap and fails

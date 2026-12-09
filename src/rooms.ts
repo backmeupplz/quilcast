@@ -22,12 +22,12 @@ export const MAX_MENTIONS = 10
 
 // --- base64url, unpadded, as the wire format writes every binary field ---
 
-const b64u = (b: Uint8Array) => {
+export const b64u = (b: Uint8Array) => {
   let s = ''
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
-const unb64u = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0))
+export const unb64u = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0))
 /** The UTF-8 byte length the wire formats count. */
 export const bytes = (s: string) => new TextEncoder().encode(s).length
 
@@ -151,6 +151,12 @@ export async function keepRoomKeys(fid: number, room: string, keys: Record<strin
   if ((await unseal(vaultName(fid, room))) !== v) throw new Error(`vault read back something else`)
   held.delete(`${fid}:${room}`)
 }
+/** Take a room's keys off this device (leaving a room Quilcast hosts, or a creator's keys once they're kept under the
+ *  room's own id). */
+export async function dropRoomKeys(fid: number, room: string) {
+  await kv('readwrite', (s) => s.delete(vaultName(fid, room)))
+  held.delete(`${fid}:${room}`)
+}
 /** The newest key version `ks` holds, 0 when none. */
 export const newestKey = (ks: Record<string, string>) => Math.max(0, ...Object.keys(ks).map(Number))
 /** The raw bytes of the newest key, for encrypting. */
@@ -209,19 +215,25 @@ export async function claim(fid: number, room: string, open: (url: string) => vo
     if (!r || r.status === 202) continue
     const j = await said(r)
     if (!r.ok) throw await refused(j)
-    const sealed: { version?: number; sealedKey?: string }[] = Array.isArray(j?.sealedKeys) && j.sealedKeys.length ? j.sealedKeys : j?.sealedKey ? [{ version: 1, sealedKey: j.sealedKey }] : []
-    const keys: Record<string, string> = {}
-    for (const x of sealed) {
-      if (typeof x?.sealedKey !== 'string') continue
-      try {
-        const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, (await deviceKey(fid)).pair.privateKey, unb64u(x.sealedKey)))
-        if (raw.length === 32) keys[String(x.version || 1)] = b64u(raw)
-      } catch {}
-    }
+    const keys = await openSealed((await deviceKey(fid)).pair.privateKey, Array.isArray(j?.sealedKeys) && j.sealedKeys.length ? j.sealedKeys : j?.sealedKey ? [{ version: 1, sealedKey: j.sealedKey }] : [])
     if (!Object.keys(keys).length) throw new Error("Vibeshift's answer held no key this device could open.")
     return keys
   }
   return null
+}
+
+/** Room keys sealed to this device (RSA-OAEP, SHA-256), opened: versions as decimal strings, 32-byte keys as unpadded
+ *  base64url. A key that won't open or isn't 32 bytes is left out. */
+export async function openSealed(key: CryptoKey, sealed: { version?: number; sealedKey?: string }[]) {
+  const keys: Record<string, string> = {}
+  for (const x of sealed) {
+    if (typeof x?.sealedKey !== 'string') continue
+    try {
+      const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, key, unb64u(x.sealedKey)))
+      if (raw.length === 32) keys[String(x.version || 1)] = b64u(raw)
+    } catch {}
+  }
+  return keys
 }
 
 /** A room message ready to show: the envelope parsed, the plaintext opened with the keys at hand. `undefined` when

@@ -16,6 +16,7 @@ import { dropMutes } from './mutes.mjs'
 import { dropAlerts } from './alerts.mjs'
 import { dropPin } from './pins.mjs'
 import { dropLists } from './lists.mjs'
+import { dropRoomHost } from './roomhost.mjs'
 import { dropStickers } from './stickers.mjs'
 import { dropPrefs } from './prefs.mjs'
 import { fail, fetchJson, gate } from './net.mjs'
@@ -108,6 +109,7 @@ async function run(fid, node, site) {
   await dropPrefs(fid)
   await dropPin(fid)
   await dropLists(fid)
+  await dropRoomHost(fid)
   await dropStickers(fid)
   dropAlerts(fid)
   return { media, kept, look, mutes, drafts, translations }

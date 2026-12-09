@@ -658,6 +658,18 @@ async function keyFetch(url: string, what: string, method: string, body = '', tr
   return j
 }
 
+// --- rooms Quilcast hosts (server/roomhost.mjs, src/roomhost.ts) ---
+
+/** A call to Quilcast's room host, signed by the account like its other stores. `quiet` (background work): only with
+ *  the key this browser has, once, so it never asks for the phrase or a wallet, or replaces a key. */
+export const roomHost = (op: string, body: object, quiet = false) =>
+  keyFetch(`/api/roomhost/${op}`, `quilcast-room-${op}`, 'POST', JSON.stringify(body), quiet ? 1 : 3, account!, { 'x-fid': String(account!.fid) }, !quiet)
+/** The account's signature over a device key for a room (src/roomhost.ts proofBody), which whoever seals checks. */
+export async function deviceProof(body: string) {
+  const h = await keySigned('quilcast-room-device', body)
+  return { key: h['x-key'], ts: Number(h['x-ts']), sig: h['x-sig'] }
+}
+
 // --- X crossposting (Settings → X crossposting): Quilcast's crossposting service, server/crosspost.mjs ---
 
 export type Crosspost = { handle?: string; on?: boolean; off?: boolean; error?: string }

@@ -17,6 +17,7 @@ import { loadTranslations, lookup as translations, translate } from './translate
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
 import { rooms } from './rooms.mjs'
+import { connect as roomConnect, descriptor as roomDescriptor, hostOp as roomHostOp, loadRoomHost, roomInfo } from './roomhost.mjs'
 import { cached, unfurl } from './unfurl.mjs'
 import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
@@ -89,6 +90,7 @@ loadPolls(DATA)
 loadPrefs(DATA)
 loadPins(DATA)
 loadLists(DATA, SITE)
+loadRoomHost(DATA, SITE)
 loadStickers(DATA)
 loadThemes(DATA)
 loadStats(DATA)
@@ -1158,6 +1160,25 @@ const server = createServer(async (req, res) => {
       if (limited(`rooms:${ip}`, 240)) return json(429, { error: 'Slow down a little.' })
       const r = await rooms(req, rop, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "Vibeshift didn't answer." } }))
       return json(r.status, r.body)
+    }
+
+    // rooms Quilcast hosts (server/roomhost.mjs): the draft's descriptor and connect API, the room's public facts, and
+    // its members' signed calls
+    const slug = path.match(/^\/farcaster-rooms\/v1\/([A-Za-z0-9_-]{1,64})\.json$/)?.[1]
+    if (slug) {
+      const d = roomDescriptor(slug)
+      return send(req, res, d ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-cache', 'access-control-allow-origin': '*' }, Buffer.from(JSON.stringify(d || { error: 'no such room' })))
+    }
+    const hosted = path.match(/^\/api\/roomhost\/(?:room\/(\d{1,15}\.0x[0-9a-f]{40})|(\w{1,20}))$/)
+    if (hosted) {
+      if (limited(`roomhost:${ip}`, 300)) return json(429, { error: 'Slow down a little.' })
+      if (hosted[1]) return req.method === 'GET' ? answer('roomhost', Promise.resolve().then(() => roomInfo(hosted[1])), 'No such room.') : json(405, { error: 'use GET' })
+      if (req.method !== 'POST') return json(405, { error: 'only POST' })
+      if (hosted[2] === 'connect') {
+        const r = await roomConnect(req, NODE).catch((e) => (e.status || console.error('roomhost', e), { status: e.status || 500, body: { error: e.status ? e.message : "Couldn't reach the room." } }))
+        return json(r.status, r.body)
+      }
+      return answer('roomhost', roomHostOp(req, hosted[2], NODE), "Couldn't reach the room.")
     }
 
     const op = path.match(/^\/api\/dm\/(\w{1,20})$/)?.[1]

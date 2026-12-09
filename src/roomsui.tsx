@@ -9,6 +9,8 @@ import { lang, t, tn } from './i18n.ts'
 import { isRoomRoot, MENTION_NAME, mentionTries, n, ROOM_ID, roomIdOf, roomName } from './shared.ts'
 import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, RichText, toast, useRerenderOn, userPath, w } from './ui.tsx'
 import { post } from './write.ts'
+import { hostedSlug } from './roomhost.ts'
+import { asksIn, HostedBar, HostedPeople, NewRoom, useHosted } from './roomhostui.tsx'
 import { bytes, claim, discover, encrypt, forgetRoom, keepRoomKeys, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type RoomMedia, type RoomReply } from './rooms.ts'
 
 type Open = { e: Envelope; text: string; media?: RoomMedia } | null
@@ -46,6 +48,7 @@ async function resolveMentions(plain: string) {
 export function Rooms() {
   const [rooms, setRooms] = useState<Listed[] | null>(null)
   const [unread, setUnread] = useState<Map<string, number>>(new Map())
+  const [making, setMaking] = useState(false)
   useRerenderOn('rooms')
   const own = ownRooms()
   useEffect(() => {
@@ -68,11 +71,12 @@ export function Rooms() {
   }, [])
   return (
     <>
-      <Header title={t('Rooms')} />
+      <Header title={t('Rooms')} action={account?.done && !making ? <button class="icon-btn" title={t('New room')} aria-label={t('New room')} onClick={() => setMaking(true)}><Icon d={P.plus} /></button> : undefined} />
+      {making && <NewRoom close={() => setMaking(false)} />}
       {!!own.length && (
         <>
           <h3 class="space-h pad">{t('Your rooms')}</h3>
-          {own.map((r) => <RoomRow onForget={() => forgetRoom(r.id)} lastVisit={r.at} newCount={unread.get(r.id)} vibeshift={!!rooms?.some((f) => f.id === r.id)} r={{ id: r.id, fid: Number(r.id.split('.')[0]), hash: r.id.split('.')[1], title: r.title }} />)}
+          {own.map((r) => <RoomRow onForget={() => forgetRoom(r.id)} lastVisit={r.at} newCount={(unread.get(r.id) || 0) + asksIn(r.id)} vibeshift={!!rooms?.some((f) => f.id === r.id)} r={{ id: r.id, fid: Number(r.id.split('.')[0]), hash: r.id.split('.')[1], title: r.title }} />)}
         </>
       )}
       <h3 class="space-h pad">{t('Featured rooms')}</h3>
@@ -123,6 +127,8 @@ export function RoomView({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<RoomReply | null>(null)
   const [showPeople, setShowPeople] = useState(false)
   const roomId = root ? roomIdOf(root) : id
+  // a room Quilcast hosts (its root cast embeds our descriptor) joins and grants here; any other is Vibeshift's
+  const h = useHosted(root ? hostedSlug(root, location.origin) : undefined, roomId, root?.hash || hash, keys, setKeys)
   // a chat opens at its end and stays there while you're at the bottom (a scroll up lets new messages wait) —
   // but the jump waits for the keys: someone still connecting keeps their focus on the prompt at the top
   const stick = useRef(true)
@@ -230,6 +236,7 @@ export function RoomView({ id }: { id: string }) {
   type Item = { sealed: RoomReply[] } | { x: RoomReply; o: Open | undefined }
   const items: Item[] = []
   for (const x of replies || []) {
+    if (h.hidden(x.p.fid, x.p.at)) continue
     const o = open.get(x.p.hash)
     const closed = o === null || (o === undefined && !!parseEnvelope(x.p.text || ''))
     const last = items[items.length - 1]
@@ -243,17 +250,20 @@ export function RoomView({ id }: { id: string }) {
   const same = (a?: Item, b?: Item) => !!a && !!b && !('sealed' in a) && !('sealed' in b) && a.x.p.fid === b.x.p.fid && !gap(a, b)
   return (
     <>
-      <Header title={roomName(root) || t('Untitled room')} action={<a class="icon-btn" href={`${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" title={t('Open in Vibeshift')} aria-label={t('Open in Vibeshift')}><Icon d={P.link} /></a>} />
+      <Header title={roomName(root) || t('Untitled room')} action={h.hosted ? undefined : <a class="icon-btn" href={`${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" title={t('Open in Vibeshift')} aria-label={t('Open in Vibeshift')}><Icon d={P.link} /></a>} />
       <div class="dm room">
         <div class="room-bar">
-          <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room on Vibeshift, then connect this device here to read and write.')}</span>
-          <span class="room-bar-acts">
-            {people.length > 0 && <button class="btn small ghost" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{t('People')} <b>{n(people.length)}</b></button>}
-            {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} />}
-          </span>
-          {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
+          {h.hosted ? <HostedBar h={h} member={member} mine={root.author.fid === account?.fid} /> : <>
+            <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room on Vibeshift, then connect this device here to read and write.')}</span>
+            <span class="room-bar-acts">
+              {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} />}
+            </span>
+            {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
+          </>}
+          {(h.creator ? !!h.inbox?.people?.length : people.length > 0) && <button class="btn small ghost room-people-btn" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{t('People')} <b>{n(h.creator ? h.inbox!.people!.length : people.length)}</b></button>}
         </div>
-        {showPeople && (
+        {showPeople && h.creator && <HostedPeople h={h} userPath={userPath} />}
+        {showPeople && !h.creator && (
           <section class="room-people">
             {people.map((fid) => {
               const u = users.get(fid) || { fid }
@@ -283,14 +293,14 @@ export function RoomView({ id }: { id: string }) {
                 {time}
                 <Message x={it.x} o={it.o} meta={meta} own={account?.fid === it.x.p.fid} first={!same(prev, it)} last={!same(it, items[i + 1])}
                   quote={it.x.parent && lower(it.x.parent.hash) !== lower(root.hash) ? { fid: it.x.parent.fid, text: parent ? open.get(parent.p.hash)?.text : undefined } : undefined}
-                  onReply={member ? () => setReplyTo(it.x) : undefined} />
+                  onReply={member && !h.removed ? () => setReplyTo(it.x) : undefined} />
               </Fragment>
             )
           })}
           {replies && !replies.length && <div class="note">{t('No messages yet.')}</div>}
           <div ref={bottom} />
         </div>
-        {account?.done && member && keys && (
+        {account?.done && member && !h.removed && keys && (
           <Composer
             roomId={roomId}
             root={{ fid: root.author.fid, hash: root.hash }}
