@@ -1,5 +1,5 @@
 """Checks for the shared release scripts: python3 -m unittest discover -s .github/scripts"""
-import contextlib, hashlib, io, json, os, subprocess, sys, tempfile, unittest
+import contextlib, hashlib, io, json, os, subprocess, sys, tempfile, unittest, urllib.error
 from unittest import mock
 
 os.environ.setdefault("APP_STORE_APP_ID", "1")
@@ -14,6 +14,9 @@ class FakeStore:
     """App Store Connect for listings.appstore: versions, one app info, localizations and screenshots, recording writes"""
     def __init__(self, versions, localizations=None, shots=None, build="VALID", pages=()):
         self.build = build
+        # how many times a cancelled submission still reads CANCELING, holding on to its version, and how many more
+        # times adding the version to a submission is refused (409) after that
+        self.canceling, self.held = 0, 0
         self.versions = [{"id": i, "attributes": {"versionString": s, "appStoreState": state}} for i, s, state in versions]
         self.localizations = {locale: {"id": "loc-" + locale, "attributes": dict(a, locale=locale)} for locale, a in (localizations or {}).items()}
         self.writes, self.uploaded, self.count = [], [], 0
@@ -55,11 +58,21 @@ class FakeStore:
             if path == "/v1/reviewSubmissions/sub" and body["data"]["attributes"].get("canceled"):  # cancelling hands the version back
                 for v in self.versions:
                     if v["attributes"]["appStoreState"] in appstore.OPEN: v["attributes"]["appStoreState"] = "DEVELOPER_REJECTED"
+            if path == "/v1/reviewSubmissionItems":
+                items = self.items.setdefault(body["data"]["relationships"]["reviewSubmission"]["data"]["id"], [])
+                if self.canceling or self.held or body["data"] in items:  # the 409s appstore.py carries on from
+                    if self.canceling: self.canceling -= 1  # meanwhile the cancelling goes on
+                    elif self.held: self.held -= 1
+                    return {}
+                items.append(body["data"])
             return new
         if path == "/v1/reviewSubmissions":
             return [s for s in self.submissions if s["attributes"]["state"] in query["filter[state]"].split(",")]
         if path.startswith("/v1/reviewSubmissions/") and path.endswith("/items"):
-            return self.items[path.split("/")[-2]]
+            return self.items.get(path.split("/")[-2], [])
+        if path.startswith("/v1/reviewSubmissions/") and self.canceling:
+            self.canceling -= 1
+            return {"attributes": {"state": "CANCELING"}}
         if path.startswith("/v1/reviewSubmissions/"):  # a cancelled one is done
             return next((s for s in self.submissions if s["id"] == path.split("/")[-1]), {"attributes": {"state": "COMPLETE"}})
         if path == "/v1/builds":
@@ -357,6 +370,103 @@ class Scripts(unittest.TestCase):
         with store, mock.patch.object(appstore, "data", stuck), mock.patch.object(appstore.time, "sleep"), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             appstore.cancel_for_release(print, False)
+
+    def test_a_release_waits_for_a_review_an_earlier_step_left_cancelling(self):
+        # the listing step cancelled it and stopped: App Review waits for it to let go of the version too
+        reads = []
+        def fake(method, path, query=None, **kw):
+            if path == "/v1/reviewSubmissions":
+                return [{"id": "old", "attributes": {"state": "CANCELING"}}] if query["filter[state]"] == "CANCELING" else []
+            reads.append(path)
+            return {"attributes": {"state": "CANCELING" if len(reads) < 3 else "COMPLETE"}}
+        with mock.patch.object(appstore, "data", fake), mock.patch.object(appstore.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            appstore.cancel_for_release(print, False)
+        self.assertEqual(reads, ["/v1/reviewSubmissions/old"] * 3)
+
+    def test_app_review_waits_for_the_cancelled_review_to_let_go_of_the_version(self):
+        def submit(store):
+            with store, mock.patch.object(appstore.time, "sleep"), contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(sys, "argv", ["appstore.py", "1.0.1", "2", "notes.txt"]):
+                appstore.main()
+            return [(m, p) for m, p, b in store.writes if "reviewSubmission" in p]
+        # the cancelling takes a while: the version goes into the new submission once it's done
+        store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")])
+        store.canceling = 3
+        self.assertEqual(submit(store), [("PATCH", "/v1/reviewSubmissions/sub"), ("POST", "/v1/reviewSubmissions"),
+                                         ("POST", "/v1/reviewSubmissionItems"), ("PATCH", "/v1/reviewSubmissions/new-3")])
+        self.assertEqual(store.canceling, 0)
+        # Apple still refuses the version for a moment after that: it's added again rather than an empty submission sent
+        store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")])
+        store.held = 2
+        self.assertEqual([p for m, p in submit(store)].count("/v1/reviewSubmissionItems"), 3)
+        self.assertEqual(store.writes[-1][2]["data"]["attributes"], {"submitted": True})
+        # and if it never lets go, the empty submission isn't sent
+        store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")])
+        store.held = 100
+        with self.assertRaises(SystemExit):
+            submit(store)
+        self.assertNotIn({"submitted": True}, [b["data"].get("attributes") for m, p, b in store.writes])
+        # a draft holding another version (409: already in it) doesn't count as holding this one
+        store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")])
+        store.submissions.append({"id": "draft", "attributes": {"state": "READY_FOR_REVIEW"}})
+        store.items["draft"] = [{"relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": "v0"}}}}]
+        store.held = 100
+        with self.assertRaises(SystemExit):
+            submit(store)
+        # a draft an earlier run filled but couldn't send already holds the version (409): it's sent as it is
+        store = FakeStore([("v1", "1.0.1", "PREPARE_FOR_SUBMISSION")])
+        store.submissions.append({"id": "draft", "attributes": {"state": "READY_FOR_REVIEW"}})
+        store.items["draft"] = [{"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": "draft"}}, "appStoreVersion": {"data": {"type": "appStoreVersions", "id": "v1"}}}}]
+        self.assertEqual(submit(store), [("POST", "/v1/reviewSubmissionItems"), ("PATCH", "/v1/reviewSubmissions/draft")])
+        self.assertEqual(len(store.items["draft"]), 1)
+        # as release.yml runs it: the listing step cancels, then App Review submits while the cancelling still goes on
+        store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")], {"en-US": {"description": "Old"}})
+        with tempfile.TemporaryDirectory() as root, store, mock.patch.object(appstore.time, "sleep"), \
+                mock.patch.object(listings.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            cwd = os.getcwd()
+            try:
+                os.chdir(root)
+                os.makedirs("appstore")
+                with open("appstore/listing.md", "w") as f: f.write("## Name\nQuilcast\n## Description\nNew\n")
+                with open("notes.txt", "w") as f: f.write("Fixes")
+                store.canceling = 3
+                listings.appstore("1.0.1", False, release="2")
+                store.canceling = 2  # what the listing didn't wait out
+                with mock.patch.object(sys, "argv", ["appstore.py", "1.0.1", "2", "notes.txt"]):
+                    appstore.main()
+            finally:
+                os.chdir(cwd)
+        items = [b for m, p, b in store.writes if p == "/v1/reviewSubmissionItems"]
+        self.assertEqual(store.items[items[-1]["data"]["relationships"]["reviewSubmission"]["data"]["id"]][-1]["relationships"]["appStoreVersion"]["data"]["id"], "v1")
+        self.assertEqual(store.writes[-1][2]["data"]["attributes"], {"submitted": True})
+
+    def test_app_store_connect_calls_try_again_on_401_and_a_get_on_5xx(self):
+        def error(code):
+            return urllib.error.HTTPError("https://api", code, "error", {}, io.BytesIO(b'{"errors": []}'))
+        ok = mock.MagicMock()
+        ok.__enter__.return_value.read.return_value = b'{"data": {"id": "x"}}'
+        tokens = iter(range(100))
+        with mock.patch.object(appstore, "token", lambda: str(next(tokens))), mock.patch.object(appstore.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(401), error(503), ok]) as urlopen:
+                self.assertEqual(appstore.data("GET", "/v1/apps/1"), {"id": "x"})
+            # each try signs a fresh token
+            self.assertEqual(len({c.args[0].get_header("Authorization") for c in urlopen.call_args_list}), 3)
+            # a code the caller expects comes back at once, 5xx too
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(500), ok]):
+                self.assertEqual(appstore.api("GET", "/v1/apps/1", ok=(500,)), {})
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(401), ok]):
+                self.assertEqual(appstore.data("POST", "/v1/reviewSubmissions", body={}), {"id": "x"})
+            # a write that answered 5xx may have gone through, so it isn't sent twice
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(503), ok]) as urlopen, \
+                    self.assertRaises(SystemExit):
+                appstore.data("POST", "/v1/reviewSubmissions", body={})
+            self.assertEqual(urlopen.call_count, 1)
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(401)] * 5), self.assertRaises(SystemExit):
+                appstore.data("GET", "/v1/apps/1")
+            with mock.patch.object(appstore.urllib.request, "urlopen", side_effect=[error(409)]):
+                self.assertEqual(appstore.api("POST", "/v1/reviewSubmissionItems", body={}, ok=(409,)), {})
 
     def test_a_release_with_a_broken_build_cancels_nothing(self):
         store = FakeStore([("v1", "1.0.0", "WAITING_FOR_REVIEW")], build="INVALID")

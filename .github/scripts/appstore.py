@@ -45,17 +45,23 @@ def token():
 
 def api(method, path, query=None, body=None, ok=()):
     url = "https://api.appstoreconnect.apple.com" + path + ("?" + urlencode(query) if query else "")
-    request = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
-                                     headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request) as response:
-            return json.loads(response.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        body = e.read().decode()
-        if e.code in ok:  # expected (e.g. the item is already in the submission), but it can also hide the real reason
-            print(f"{method} {path}: {e.code}, carrying on: {body[:3000]}")
-            return {}
-        sys.exit(f"{method} {path}: {e.code} {body}")
+    for attempt in range(5):
+        request = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
+                                         headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request) as response:
+                return json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            answer = e.read().decode()
+            if e.code in ok:  # expected (e.g. the item is already in the submission), but it can also hide the real reason
+                print(f"{method} {path}: {e.code}, carrying on: {answer[:3000]}")
+                return {}
+            # Apple now and then refuses a fresh token (401), which then works, and has its 5xx moments; only a GET is
+            # sent again on a 5xx, since a write that answered 5xx may still have gone through
+            if attempt == 4 or not (e.code == 401 or e.code >= 500 and method == "GET"):
+                sys.exit(f"{method} {path}: {e.code} {answer}")
+            print(f"{method} {path}: {e.code}, trying again")
+        time.sleep(5 * 2 ** attempt)
 
 
 def data(method, path, query=None, **kw):
@@ -80,9 +86,11 @@ def versions():
     return data("GET", f"/v1/apps/{APP}/appStoreVersions", {"filter[platform]": PLATFORM, "limit": 10})
 
 
-def holds_version(submission):
+def holds_version(submission, version_id=None):
+    """whether the submission holds an app version (that one, given its id)"""
     items = data("GET", f"/v1/reviewSubmissions/{submission['id']}/items", {"include": "appStoreVersion", "limit": 50}) or []
-    return any((item.get("relationships", {}).get("appStoreVersion") or {}).get("data") for item in items)
+    held = [(item.get("relationships", {}).get("appStoreVersion") or {}).get("data") for item in items]
+    return any(v and version_id in (None, v["id"]) for v in held)
 
 
 def cancel_for_release(say, dry, why=""):
@@ -107,14 +115,19 @@ def cancel_for_release(say, dry, why=""):
             print(f"Leave the {submission['attributes']['state']} submission {submission['id']} alone: it holds no app version")
     if dry:
         return
+    # one an earlier step cancelled (the listing step, before it stopped) may still be cancelling too
+    earlier = data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": PLATFORM, "filter[state]": "CANCELING"}) or []
     for submission in replaced + room:
         data("PATCH", f"/v1/reviewSubmissions/{submission['id']}", body=resource("reviewSubmissions", submission["id"], {"canceled": True}))
-    for submission in room:  # its slot frees once the cancelling is done
+    # A cancelled submission (it ends up COMPLETE) keeps its version and its review slot until the cancelling is done:
+    # adding the version to a new one before that is a 409, "already added to another reviewSubmission"
+    for submission in replaced + room + earlier:
         for attempt in range(40):
             if data("GET", f"/v1/reviewSubmissions/{submission['id']}")["attributes"]["state"] not in OPEN + ["CANCELING"]: break
             time.sleep(15)
         else:
-            sys.exit(f"The cancelled submission {submission['id']} didn't finish cancelling within 10 minutes, so it still holds a review slot")
+            sys.exit(f"The cancelled submission {submission['id']} didn't finish cancelling within 10 minutes, so it still holds "
+                     + ("a review slot" if submission in room else "its app version"))
 
 
 def main():
@@ -190,9 +203,17 @@ def main():
     drafts = data("GET", "/v1/reviewSubmissions", {"filter[app]": APP, "filter[platform]": PLATFORM, "filter[state]": "READY_FOR_REVIEW"})
     submission = drafts[0] if drafts else data("POST", "/v1/reviewSubmissions", body=resource(
         "reviewSubmissions", attributes={"platform": PLATFORM}, app={"type": "apps", "id": APP}))
-    data("POST", "/v1/reviewSubmissionItems", body=resource(
-        "reviewSubmissionItems", reviewSubmission={"type": "reviewSubmissions", "id": submission["id"]},
-        appStoreVersion={"type": "appStoreVersions", "id": current["id"]}), ok=(409,))
+    # The version can still be held by a submission cancelled a moment ago (a 409 too): wait for it, rather than send an
+    # empty submission
+    for attempt in range(20):
+        if data("POST", "/v1/reviewSubmissionItems", body=resource(
+                "reviewSubmissionItems", reviewSubmission={"type": "reviewSubmissions", "id": submission["id"]},
+                appStoreVersion={"type": "appStoreVersions", "id": current["id"]}), ok=(409,)) or holds_version(submission, current["id"]):
+            break
+        print(f"Version {version} didn't go into submission {submission['id']}, trying again")
+        time.sleep(15)
+    else:
+        sys.exit(f"Couldn't add version {version} to submission {submission['id']} within 5 minutes (see the 409s above), so it was left unsent")
     data("PATCH", f"/v1/reviewSubmissions/{submission['id']}", body=resource("reviewSubmissions", submission["id"], {"submitted": True}))
     print(f"{version} ({build_number}) is waiting for review")
 
