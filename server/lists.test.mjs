@@ -10,6 +10,10 @@ import { alternate, clean, contentHash, exploreLists, keyActive, listsOf, loadLi
 test("caster-list: the spec's test vector hashes as it says", () => {
   const d = { id: '3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a', revision: 4, name: 'Builders', description: 'People shipping on Farcaster & Hypersnap 🛠️', emoji: '🛠️', network: 'combined', accounts: [8004, 4167, 3356316], only: ['base', '"quotes"'] }
   assert.equal(contentHash(d), 'dda02d92493ae7e8f955b3c7d2deacf6488ab3ea827a54ce4ed90d63ae7b2025')
+  // view settings: signed when there are any, and a list without them hashes as before
+  const view = { ...d, revision: 5, hideReplies: true, hideApps: [{ fid: 9152, name: 'Some app' }], languages: ['en', 'ja'] }
+  assert.equal(contentHash(view), 'c3f70cc1dfa9aa401281093f51ceadfa9f280574e29bb4ead7e0f21bf53c4976')
+  assert.equal(contentHash({ ...d, hideReplies: false, hideApps: [], languages: [] }), contentHash(d))
 })
 
 test("caster-list: a curator's proof checks out until anything signed changes, and its own claims don't count", () => {
