@@ -136,6 +136,7 @@ export function RoomView({ id }: { id: string }) {
   }
   const refresh = () => repliesOf(fid, hash, latest.current || [], ask).then(show)
   const jumped = useRef(false)
+  const toEnd = () => scrollTo(0, document.documentElement.scrollHeight)
   const bottom = useRef<HTMLDivElement>(null)
 
   // a room made a moment ago isn't on the node yet: a cast takes a few seconds to be indexed, and one ask would leave
@@ -197,15 +198,21 @@ export function RoomView({ id }: { id: string }) {
     return () => removeEventListener('scroll', f)
   }, [])
   const nMsgs = replies?.length || 0
+  // a room opens at its newest message, as a chat does, once the keys have said which messages fold away (that changes
+  // the page's height); after that it follows new messages while you're at the bottom
   useEffect(() => {
-    if (!nMsgs) return
-    if (!jumped.current) {
-      // the once-per-room jump decides with the keys in hand: members land at the end, strangers stay up top
-      if (!keys) return
-      jumped.current = true
-    }
-    if (stick.current && newestKey(keys!) > 0) requestAnimationFrame(() => bottom.current?.scrollIntoView())
-  }, [nMsgs, keys])
+    if (!nMsgs || !keys || open.size < nMsgs) return
+    if (!jumped.current || stick.current) requestAnimationFrame(toEnd)
+    jumped.current = true
+  }, [nMsgs, keys, open])
+  // pictures and faces load after the jump and push the end down: stay with it unless you've scrolled up
+  useEffect(() => {
+    const chat = bottom.current?.parentElement
+    if (!chat) return
+    const ro = new ResizeObserver(() => jumped.current && stick.current && toEnd())
+    ro.observe(chat)
+    return () => ro.disconnect()
+  }, [!!replies, !!root])
 
   if (!ok || (root && !isRoomRoot(root))) return <><Header title={t('Rooms')} /><div class="note">{t('This is not a Vibeshift room.')}</div></>
   if (!root) return <><Header title={t('Rooms')} />{lost ? <div class="note">{t('This is not a Vibeshift room.')}</div> : <div class="spinner" />}</>

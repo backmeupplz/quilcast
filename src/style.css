@@ -1895,7 +1895,7 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
 .room-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border: var(--bw, 1px) var(--bs, solid) var(--line); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; width: fit-content; }
 /* a room is a group chat drawn as Messages draws one (.dm, .chat, .msg, .bubble), under a bar that says what this
    device can do in it */
-.room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: var(--bw, 1px) var(--bs, solid) var(--line); }
+.room-bar { position: sticky; top: calc(53px + env(safe-area-inset-top)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--bg); border-bottom: var(--bw, 1px) var(--bs, solid) var(--line); }
 .room-status { flex: 1 1 220px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .room-status svg { flex: none; }
 .room-bar-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
