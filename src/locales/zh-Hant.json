@@ -1510,7 +1510,6 @@
   "Account": "帳號",
   "Appearance": "外觀",
   "Connect this device": "連結此裝置",
-  "Encrypted room message": "已加密的房間訊息",
   "Featured rooms": "精選房間",
   "Join this room on Vibeshift, then connect this device here to read and write.": "在 Vibeshift 上加入這個房間，然後在此連結此裝置即可讀寫。",
   "No rooms are featured right now.": "目前沒有精選房間。",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "等待批准 — Vibeshift 已在新分頁中開啟。請在該處批准此裝置；你有五分鐘時間。",
   "Write to the room…": "寫入房間…",
   "{n} member|{n} members": "{n} 位成員|{n} 位成員",
+  "{n} encrypted message|{n} encrypted messages": "{n} 則加密訊息",
   "{n} message|{n} messages": "{n} 則訊息|{n} 則訊息",
   "Your rooms": "你的房間",
   "Featured on Vibeshift": "已在 Vibeshift 上精選"

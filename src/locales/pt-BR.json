@@ -1510,7 +1510,6 @@
   "Account": "Conta",
   "Appearance": "Aparência",
   "Connect this device": "Conectar este dispositivo",
-  "Encrypted room message": "Mensagem de sala criptografada",
   "Featured rooms": "Salas em destaque",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Entre nesta sala no Vibeshift e depois conecte aqui este dispositivo para ler e escrever.",
   "No rooms are featured right now.": "Não há salas em destaque agora.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Esperando a aprovação — o Vibeshift abriu numa nova aba. Aprove este dispositivo lá; você tem cinco minutos.",
   "Write to the room…": "Escreva para a sala…",
   "{n} member|{n} members": "{n} membro|{n} membros",
+  "{n} encrypted message|{n} encrypted messages": "{n} mensagem criptografada|{n} mensagens criptografadas",
   "{n} message|{n} messages": "{n} mensagem|{n} mensagens",
   "Your rooms": "Suas salas",
   "Featured on Vibeshift": "Em destaque no Vibeshift"

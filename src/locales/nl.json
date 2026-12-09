@@ -1510,7 +1510,6 @@
   "Account": "Account",
   "Appearance": "Weergave",
   "Connect this device": "Dit apparaat verbinden",
-  "Encrypted room message": "Versleuteld kamermelding",
   "Featured rooms": "Uitgelichte kamers",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Word lid van deze kamer op Vibeshift en verbind dan hier dit apparaat om te lezen en te schrijven.",
   "No rooms are featured right now.": "Er zijn nu geen uitgelichte kamers.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Wachten op goedkeuring — Vibeshift is in een nieuw tabblad geopend. Keur dit apparaat daar goed; je hebt vijf minuten.",
   "Write to the room…": "Schrijf naar de kamer…",
   "{n} member|{n} members": "{n} lid|{n} leden",
+  "{n} encrypted message|{n} encrypted messages": "{n} versleuteld bericht|{n} versleutelde berichten",
   "{n} message|{n} messages": "{n} bericht|{n} berichten",
   "Your rooms": "Jouw kamers",
   "Featured on Vibeshift": "Uitgelicht op Vibeshift"

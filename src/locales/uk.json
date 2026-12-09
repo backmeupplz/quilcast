@@ -1510,7 +1510,6 @@
   "Account": "Обліковий запис",
   "Appearance": "Вигляд",
   "Connect this device": "Підключити цей пристрій",
-  "Encrypted room message": "Зашифроване повідомлення кімнати",
   "Featured rooms": "Вибрані кімнати",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Приєднайтеся до цієї кімнати у Vibeshift, а потім підключіть цей пристрій тут, щоб читати й писати.",
   "No rooms are featured right now.": "Наразі немає вибраних кімнат.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Очікуємо схвалення — Vibeshift відкрився в новій вкладці. Схваліть цей пристрій там; у вас п’ять хвилин.",
   "Write to the room…": "Написати в кімнату…",
   "{n} member|{n} members": "{n} учасник|{n} учасників",
+  "{n} encrypted message|{n} encrypted messages": "{n} зашифроване повідомлення|{n} зашифровані повідомлення|{n} зашифрованих повідомлень",
   "{n} message|{n} messages": "{n} повідомлення|{n} повідомлень",
   "Your rooms": "Ваші кімнати",
   "Featured on Vibeshift": "Вибрано на Vibeshift"

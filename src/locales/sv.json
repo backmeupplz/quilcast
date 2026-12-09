@@ -1510,7 +1510,6 @@
   "Account": "Konto",
   "Appearance": "Utseende",
   "Connect this device": "Anslut den här enheten",
-  "Encrypted room message": "Krypterat rumsmeddelande",
   "Featured rooms": "Utvalda rum",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Gå med i det här rummet på Vibeshift och anslut sedan den här enheten här för att läsa och skriva.",
   "No rooms are featured right now.": "Inga rum är utvalda just nu.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Väntar på godkännande — Vibeshift har öppnats i en ny flik. Godkänn den här enheten där; du har fem minuter.",
   "Write to the room…": "Skriv i rummet…",
   "{n} member|{n} members": "{n} medlem|{n} medlemmar",
+  "{n} encrypted message|{n} encrypted messages": "{n} krypterat meddelande|{n} krypterade meddelanden",
   "{n} message|{n} messages": "{n} meddelande|{n} meddelanden",
   "Your rooms": "Dina rum",
   "Featured on Vibeshift": "Utvald på Vibeshift"

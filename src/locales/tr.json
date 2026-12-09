@@ -1510,7 +1510,6 @@
   "Account": "Hesap",
   "Appearance": "Görünüm",
   "Connect this device": "Bu cihazı bağla",
-  "Encrypted room message": "Şifreli oda mesajı",
   "Featured rooms": "Öne çıkan odalar",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift üzerinde bu odaya katıl, sonra okumak ve yazmak için bu cihazı burada bağla.",
   "No rooms are featured right now.": "Şu anda öne çıkan oda yok.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Onay bekleniyor — Vibeshift yeni bir sekmede açıldı. Bu cihazı orada onayla; beş dakikan var.",
   "Write to the room…": "Odaya yaz…",
   "{n} member|{n} members": "{n} üye|{n} üye",
+  "{n} encrypted message|{n} encrypted messages": "{n} şifreli mesaj|{n} şifreli mesaj",
   "{n} message|{n} messages": "{n} mesaj|{n} mesaj",
   "Your rooms": "Odaların",
   "Featured on Vibeshift": "Vibeshift üzerinde öne çıkan"

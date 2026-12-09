@@ -1510,7 +1510,6 @@
   "Account": "الحساب",
   "Appearance": "المظهر",
   "Connect this device": "اربط هذا الجهاز",
-  "Encrypted room message": "رسالة غرفة مشفّرة",
   "Featured rooms": "غرف مميزة",
   "Join this room on Vibeshift, then connect this device here to read and write.": "انضم إلى هذه الغرفة على Vibeshift، ثم اربط هذا الجهاز هنا للقراءة والكتابة.",
   "No rooms are featured right now.": "لا توجد غرف مميزة الآن.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "بانتظار الموافقة — فُتح Vibeshift في علامة تبويب جديدة. وافق على هذا الجهاز هناك؛ أمامك خمس دقائق.",
   "Write to the room…": "اكتب إلى الغرفة…",
   "{n} member|{n} members": "{n} عضو|{n} أعضاء",
+  "{n} encrypted message|{n} encrypted messages": "{n} رسالة مشفرة|{n} رسالة مشفرة|{n} رسالتان مشفرتان|{n} رسائل مشفرة|{n} رسالة مشفرة|{n} رسالة مشفرة",
   "{n} message|{n} messages": "{n} رسالة|{n} رسائل",
   "Your rooms": "غرفك",
   "Featured on Vibeshift": "مميز على Vibeshift"

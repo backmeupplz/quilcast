@@ -1510,7 +1510,6 @@
   "Account": "Akun",
   "Appearance": "Tampilan",
   "Connect this device": "Hubungkan perangkat ini",
-  "Encrypted room message": "Pesan ruang terenkripsi",
   "Featured rooms": "Ruang unggulan",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Gabung ke ruang ini di Vibeshift, lalu hubungkan perangkat ini di sini untuk membaca dan menulis.",
   "No rooms are featured right now.": "Tidak ada ruang unggulan saat ini.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Menunggu persetujuan — Vibeshift terbuka di tab baru. Setujui perangkat ini di sana; kamu punya lima menit.",
   "Write to the room…": "Tulis ke ruang…",
   "{n} member|{n} members": "{n} anggota|{n} anggota",
+  "{n} encrypted message|{n} encrypted messages": "{n} pesan terenkripsi",
   "{n} message|{n} messages": "{n} pesan|{n} pesan",
   "Your rooms": "Ruang Anda",
   "Featured on Vibeshift": "Unggulan di Vibeshift"

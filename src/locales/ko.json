@@ -1510,7 +1510,6 @@
   "Account": "계정",
   "Appearance": "화면",
   "Connect this device": "이 기기 연결하기",
-  "Encrypted room message": "암호화된 룸 메시지",
   "Featured rooms": "추천 룸",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift에서 이 룸에 가입한 다음, 읽고 쓰려면 이 기기를 여기서 연결하세요.",
   "No rooms are featured right now.": "지금은 추천 룸이 없습니다.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "승인 대기 중 — Vibeshift가 새 탭에서 열렸습니다. 거기서 이 기기를 승인하세요. 5분이 있습니다.",
   "Write to the room…": "룸에 메시지 쓰기…",
   "{n} member|{n} members": "멤버 {n}명|멤버 {n}명",
+  "{n} encrypted message|{n} encrypted messages": "암호화된 메시지 {n}개",
   "{n} message|{n} messages": "메시지 {n}개|메시지 {n}개",
   "Your rooms": "내 룸",
   "Featured on Vibeshift": "Vibeshift 추천"

@@ -51,7 +51,8 @@ test('v2 and rotated seals round-trip, v1 takes no parent', async () => {
   const e1 = parseEnvelope(env1)
   a.equal(e1?.v, 1)
   a.equal(e1?.room, undefined)
-  a.equal(env1.includes(':k'), false)
+  // no key suffix (a payload may itself start with k, so only `:k<digits>` at the end counts)
+  a.equal(/:k\d+$/.test(env1), false)
   a.equal((await decrypt(e1!, ROOM, 42, undefined, { 1: key(raw) }))?.text, 'plain')
   // the same plaintext seals differently each time (a fresh nonce), and both open
   const again = parseEnvelope(await encrypt(ROOM, 42, 1, raw, 'plain'))

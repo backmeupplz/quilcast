@@ -1510,7 +1510,6 @@
   "Account": "アカウント",
   "Appearance": "外観",
   "Connect this device": "このデバイスを接続",
-  "Encrypted room message": "暗号化されたルームメッセージ",
   "Featured rooms": "注目のルーム",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift でこのルームに参加し、読み書きするにはこのデバイスを接続してください。",
   "No rooms are featured right now.": "現在注目のルームはありません。",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "承認を待っています — Vibeshift が新しいタブで開きました。そこでこのデバイスを承認してください。時間は5分あります。",
   "Write to the room…": "ルームに書き込む…",
   "{n} member|{n} members": "{n}人のメンバー|{n}人のメンバー",
+  "{n} encrypted message|{n} encrypted messages": "暗号化されたメッセージ{n}件",
   "{n} message|{n} messages": "{n}件のメッセージ|{n}件のメッセージ",
   "Your rooms": "あなたのルーム",
   "Featured on Vibeshift": "Vibeshift の注目ルーム"

@@ -2,11 +2,12 @@
 // every message before it's signed (src/rooms.ts). The messages are the replies of the room's root cast and ride
 // the node like any other thread, so people on any client can see that the room is there; only members, with a
 // key Vibeshift released to this device, read and write what's in it.
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { account, byName, get, loadUsers, mine as myLikes, posting, taps, tapped, users, type Cast, type User } from './api.ts'
-import { t, tn } from './i18n.ts'
+import { lang, t, tn } from './i18n.ts'
 import { isRoomRoot, MENTION_NAME, mentionTries, n, ROOM_ID, roomIdOf, roomName } from './shared.ts'
-import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, toast, useRerenderOn, userPath, w } from './ui.tsx'
+import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, RichText, toast, useRerenderOn, userPath, w } from './ui.tsx'
 import { post } from './write.ts'
 import { bytes, claim, discover, encrypt, forgetRoom, keepRoomKeys, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type RoomMedia, type RoomReply } from './rooms.ts'
 
@@ -15,6 +16,7 @@ type Open = { e: Envelope; text: string; media?: RoomMedia } | null
 type Meta = Map<string, { likes: number; liked?: boolean }>
 
 const isoOf = (at: number) => new Date((at + 1609459200) * 1000).toISOString()
+const when = (at: number) => new Date(isoOf(at)).toLocaleString(lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const lower = (h: string) => h.replace(/^0x/, '').toLowerCase()
 /** The node, as repliesOf reads it. */
 const ask = (path: string, q: Record<string, string | number | undefined>) => get(path, q, true)
@@ -216,44 +218,87 @@ export function RoomView({ id }: { id: string }) {
   const lastAt = new Map<number, number>()
   for (const x of replies || []) lastAt.set(x.p.fid, x.p.at)
   const people = [...lastAt.keys()].sort((a, b) => lastAt.get(b)! - lastAt.get(a)!)
+  // the chat as Messages draws a group: a run of one person's messages carries their name on the first and their face
+  // on the last, a break of an hour gets the time, and messages this device can't open fold into one line per run
+  type Item = { sealed: RoomReply[] } | { x: RoomReply; o: Open | undefined }
+  const items: Item[] = []
+  for (const x of replies || []) {
+    const o = open.get(x.p.hash)
+    const closed = o === null || (o === undefined && !!parseEnvelope(x.p.text || ''))
+    const last = items[items.length - 1]
+    if (closed && last && 'sealed' in last) last.sealed.push(x)
+    else items.push(closed ? { sealed: [x] } : { x, o })
+  }
+  const byHash = new Map((replies || []).map((x) => [lower(x.p.hash), x]))
+  const startOf = (it: Item) => ('sealed' in it ? it.sealed[0] : it.x).p.at
+  const endOf = (it: Item) => ('sealed' in it ? it.sealed[it.sealed.length - 1] : it.x).p.at
+  const gap = (a?: Item, b?: Item) => !a || !b || startOf(b) - endOf(a) > 3600
+  const same = (a?: Item, b?: Item) => !!a && !!b && !('sealed' in a) && !('sealed' in b) && a.x.p.fid === b.x.p.fid && !gap(a, b)
   return (
     <>
-      <Header title={roomName(root) || t('Rooms')} action={<a class="icon-btn" href={`${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" title={t('Open in Vibeshift')} aria-label={t('Open in Vibeshift')}><Icon d={P.link} /></a>} />
-      <div class="room-head">
-        <b>{roomName(root) || t('Untitled room')}</b>
-        <small>{member ? t('This device is connected.') : t('Join this room on Vibeshift, then connect this device here to read and write.')}</small>
-        {people.length > 0 && <button class="btn small ghost" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{t('People')} <b>{n(people.length)}</b></button>}
-        {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} />}
-        {seen > held && <div class="note room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
-      </div>
-      {showPeople && (
-        <section class="room-people">
-          {people.map((fid) => {
-            const u = users.get(fid) || { fid }
-            return <a class="row room-person" href={userPath(u)}><Avatar u={u} size={30} /><span class="row-main"><b>{nameOf(u)}</b>{u.username && <span class="row-sub">@{u.username}</span>}</span></a>
+      <Header title={roomName(root) || t('Untitled room')} action={<a class="icon-btn" href={`${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" title={t('Open in Vibeshift')} aria-label={t('Open in Vibeshift')}><Icon d={P.link} /></a>} />
+      <div class="dm room">
+        <div class="room-bar">
+          <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room on Vibeshift, then connect this device here to read and write.')}</span>
+          <span class="room-bar-acts">
+            {people.length > 0 && <button class="btn small ghost" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{t('People')} <b>{n(people.length)}</b></button>}
+            {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} />}
+          </span>
+          {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
+        </div>
+        {showPeople && (
+          <section class="room-people">
+            {people.map((fid) => {
+              const u = users.get(fid) || { fid }
+              return <a class="row room-person" href={userPath(u)}><Avatar u={u} size={30} /><span class="row-main"><b>{nameOf(u)}</b>{u.username && <span class="row-sub">@{u.username}</span>}</span></a>
+            })}
+          </section>
+        )}
+        <div class="chat">
+          {!replies ? <div class="spinner" /> : items.map((it, i) => {
+            const prev = items[i - 1]
+            const time = gap(prev, it) && <time class="msg-note" dateTime={isoOf(startOf(it))}>{when(startOf(it))}</time>
+            if ('sealed' in it) {
+              const fids = [...new Set(it.sealed.map((x) => x.p.fid))].slice(0, 3)
+              return (
+                <Fragment key={it.sealed[0].p.hash}>
+                  {time}
+                  <div class="room-sealed">
+                    <span class="room-faces">{fids.map((f) => <Avatar u={users.get(f) || { fid: f }} size={20} link={false} />)}</span>
+                    <Icon d={P.shield} size={13} /> {tn(it.sealed.length, '{n} encrypted message', '{n} encrypted messages')}
+                  </div>
+                </Fragment>
+              )
+            }
+            const parent = it.x.parent && lower(it.x.parent.hash) !== lower(root.hash) ? byHash.get(lower(it.x.parent.hash)) : undefined
+            return (
+              <Fragment key={it.x.p.hash}>
+                {time}
+                <Message x={it.x} o={it.o} meta={meta} own={account?.fid === it.x.p.fid} first={!same(prev, it)} last={!same(it, items[i + 1])}
+                  quote={it.x.parent && lower(it.x.parent.hash) !== lower(root.hash) ? { fid: it.x.parent.fid, text: parent ? open.get(parent.p.hash)?.text : undefined } : undefined}
+                  onReply={member ? () => setReplyTo(it.x) : undefined} />
+              </Fragment>
+            )
           })}
-        </section>
-      )}
-      <section class="room">
-        {!replies ? <div class="spinner" /> : replies.map((x) => <Message key={x.p.hash} x={x} o={open.get(x.p.hash)} meta={meta} rootHash={root.hash} own={account?.fid === x.p.fid} onReply={() => setReplyTo(x)} viewers={member} />)}
-        {replies && !replies.length && <div class="note">{t('No messages yet.')}</div>}
-        <div ref={bottom} />
-      </section>
-      {account?.done && member && keys && (
-        <Composer
-          roomId={roomId}
-          root={{ fid: root.author.fid, hash: root.hash }}
-          replyTo={replyTo}
-          drop={() => setReplyTo(null)}
-          keys={keys}
-          onSent={(x) => {
-            stick.current = true
-            show([...(latest.current || []), x])
-            setTimeout(() => refresh().catch(() => {}), 2000)
-            setTimeout(() => refresh().catch(() => {}), 7000)
-          }}
-        />
-      )}
+          {replies && !replies.length && <div class="note">{t('No messages yet.')}</div>}
+          <div ref={bottom} />
+        </div>
+        {account?.done && member && keys && (
+          <Composer
+            roomId={roomId}
+            root={{ fid: root.author.fid, hash: root.hash }}
+            replyTo={replyTo}
+            drop={() => setReplyTo(null)}
+            keys={keys}
+            onSent={(x) => {
+              stick.current = true
+              show([...(latest.current || []), x])
+              setTimeout(() => refresh().catch(() => {}), 2000)
+              setTimeout(() => refresh().catch(() => {}), 7000)
+            }}
+          />
+        )}
+      </div>
     </>
   )
 }
@@ -289,13 +334,9 @@ function Connect({ roomId, onKeys }: { roomId: string; onKeys: (ks: Record<strin
   )
 }
 
-function Message({ x, o, meta, rootHash, own, onReply, viewers }: { x: RoomReply; o?: Open; meta: Meta; rootHash: string; own?: boolean; onReply: () => void; viewers?: boolean }) {
+function Message({ x, o, meta, own, first, last, quote, onReply }: { x: RoomReply; o?: Open; meta: Meta; own?: boolean; first: boolean; last: boolean; quote?: { fid: number; text?: string }; onReply?: () => void }) {
   const [, redraw] = useState(0)
   const u = users.get(x.p.fid) || { fid: x.p.fid }
-  const root = x.parent && lower(x.parent.hash) === lower(rootHash)
-  const parent = !root && x.parent ? users.get(x.parent.fid) || { fid: x.parent.fid } : null
-  // while the keys haven't had their say yet, an envelope waits as the quiet placeholder instead of flashing its bytes
-  const blind = o === undefined && !!parseEnvelope(x.p.text || '')
   // a like on the message is a like on its cast: the optimistic tap rides the same book the cards use
   const k = lower(x.p.hash)
   const m0 = meta.get(k)
@@ -307,26 +348,26 @@ function Message({ x, o, meta, rootHash, own, onReply, viewers }: { x: RoomReply
     redraw((v) => v + 1)
     w().then((m) => m.react(1, !liked, { author: { fid: x.p.fid }, hash: x.p.hash })).catch((e) => (before ? taps.set('1' + k, before) : taps.delete('1' + k), redraw((v) => v + 1), toast(e.message)))
   }
+  const to = quote && (users.get(quote.fid) || { fid: quote.fid })
+  // an ordinary reply under the root (not an envelope) shows as it is
+  const text = o ? o.text : x.p.text
   return (
-    <div class={`room-msg${own ? ' mine' : ''}${x.local ? ' local' : ''}`}>
-      <Avatar u={u} size={36} />
-      <div class="b">
-        <div class="room-msg-top">
-          <a href={userPath(u)}>{nameOf(u)}</a>
-          <time dateTime={isoOf(x.p.at)} title={new Date(isoOf(x.p.at)).toLocaleString()}>{ago(isoOf(x.p.at))}</time>
-        </div>
-        {parent && <div class="replying">{t('Replying to')} <a href={userPath(parent)}>@{nameOf(parent)}</a></div>}
-        <div class="room-line">
-          {o === null || blind ? <span class="note room-quiet"><Icon d={P.shield} size={14} /> {t('Encrypted room message')}</span> : o === undefined ? <span class="room-text">{x.p.text}</span> : <span class="room-text">{o.text}</span>}
-          {viewers && <button class="room-act room-reply" aria-label={t('Reply')} onClick={onReply}><Icon d={P.forward} size={14} /></button>}
-        </div>
+    <div class={`msg room-msg${own ? ' mine' : ''}${first ? ' first' : ''}`} title={new Date(isoOf(x.p.at)).toLocaleString()}>
+      {!own && <span class="msg-face">{last && <Avatar u={u} size={28} />}</span>}
+      <div class="msg-col">
+        {first && !own && <a class="msg-who" href={userPath(u)}>{nameOf(u)}</a>}
+        {to && <div class="room-quote">{quote!.text === undefined ? <>{t('Replying to')} <b>{nameOf(to)}</b></> : <><b>{nameOf(to)}</b> {quote!.text}</>}</div>}
         {o?.media?.type === 'image' && <Img class="room-media" src={o.media.url} />}
         {o?.media?.type === 'video' && <video class="room-media" src={o.media.url} controls preload="metadata" />}
-        {viewers && (
-          <div class="room-acts">
-            <button class={`room-act${liked ? ' lk on' : ''}`} aria-pressed={liked} aria-label={t('Like')} onClick={like}><Icon d={P.like} size={15} />{likes > 0 && <small>{likes}</small>}</button>
-          </div>
-        )}
+        <div class="room-line">
+          {text && <div class={`bubble${x.local ? ' sending' : ''}`}><RichText text={text} /></div>}
+          {(onReply || likes > 0) && (
+            <div class="room-acts">
+              {onReply && <button class="room-act" aria-label={t('Reply')} title={t('Reply')} onClick={onReply}><Icon d={P.forward} size={14} /></button>}
+              <button class={`room-act${liked ? ' on' : ''}`} aria-pressed={liked} aria-label={t('Like')} title={t('Like')} onClick={like}><Icon d={P.like} size={14} />{likes > 0 && <small>{n(likes)}</small>}</button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -360,25 +401,24 @@ function Composer({ roomId, root, replyTo, drop, keys, onSent }: { roomId: strin
   const long = bytes(text) > PLAINTEXT_BYTES
   const to = replyTo ? users.get(replyTo.p.fid) || { fid: replyTo.p.fid } : null
   return (
-    <div class="room-compose">
+    <div class="dm-compose room-compose">
       {to && (
-        <div class="replying room-replying">
-          {t('Replying to')} <a href={userPath(to)}>@{nameOf(to)}</a>
+        <div class="room-replying">
+          <Icon d={P.forward} size={14} /> {t('Replying to')} <a href={userPath(to)}>@{nameOf(to)}</a>
           <button class="icon-btn" aria-label={t('Cancel')} onClick={drop}><Icon d={P.x} size={14} /></button>
         </div>
       )}
-      <div class="room-compose-row">
-        <textarea
-          rows={2}
-          value={text}
-          onInput={(e) => setText(e.currentTarget.value)}
-          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void send0() }}
-          placeholder={t('Write to the room…')}
-          aria-label={t('Write to the room…')}
-        />
-        <button class="btn" disabled={busy || !text.trim() || long} onClick={() => void send0()}>{busy ? t('Sending…') : t('Send')}</button>
-      </div>
-      {long && <small class="note">{t('This message is too long for one room message.')}</small>}
+      <textarea
+        dir="auto"
+        rows={1}
+        value={text}
+        onInput={(e) => setText(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), void send0()) }}
+        placeholder={t('Write to the room…')}
+        aria-label={t('Write to the room…')}
+      />
+      <button class="btn small" disabled={busy || !text.trim() || long} onClick={() => void send0()}>{busy ? t('Sending…') : t('Send')}</button>
+      {long && <small class="warn room-long">{t('This message is too long for one room message.')}</small>}
     </div>
   )
 }

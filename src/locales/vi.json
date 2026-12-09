@@ -1510,7 +1510,6 @@
   "Account": "Tài khoản",
   "Appearance": "Giao diện",
   "Connect this device": "Kết nối thiết bị này",
-  "Encrypted room message": "Tin nhắn phòng đã mã hóa",
   "Featured rooms": "Phòng nổi bật",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Tham gia phòng này trên Vibeshift, rồi kết nối thiết bị này tại đây để đọc và viết.",
   "No rooms are featured right now.": "Hiện chưa có phòng nào nổi bật.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Đang chờ chấp thuận — Vibeshift đã mở trong thẻ mới. Hãy chấp thuận thiết bị này ở đó; bạn có năm phút.",
   "Write to the room…": "Viết vào phòng…",
   "{n} member|{n} members": "{n} thành viên|{n} thành viên",
+  "{n} encrypted message|{n} encrypted messages": "{n} tin nhắn được mã hóa",
   "{n} message|{n} messages": "{n} tin nhắn|{n} tin nhắn",
   "Your rooms": "Phòng của bạn",
   "Featured on Vibeshift": "Nổi bật trên Vibeshift"

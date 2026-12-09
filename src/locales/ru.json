@@ -1510,7 +1510,6 @@
   "Account": "Аккаунт",
   "Appearance": "Оформление",
   "Connect this device": "Подключить это устройство",
-  "Encrypted room message": "Зашифрованное сообщение комнаты",
   "Featured rooms": "Избранные комнаты",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Присоединитесь к этой комнате в Vibeshift, затем подключите это устройство здесь, чтобы читать и писать.",
   "No rooms are featured right now.": "Сейчас нет избранных комнат.",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "Ожидаем одобрения — Vibeshift открылся в новой вкладке. Одобрите это устройство там; у вас пять минут.",
   "Write to the room…": "Написать в комнату…",
   "{n} member|{n} members": "{n} участник|{n} участников",
+  "{n} encrypted message|{n} encrypted messages": "{n} зашифрованное сообщение|{n} зашифрованных сообщения|{n} зашифрованных сообщений",
   "{n} message|{n} messages": "{n} сообщение|{n} сообщений",
   "Your rooms": "Ваши комнаты",
   "Featured on Vibeshift": "В избранном на Vibeshift"

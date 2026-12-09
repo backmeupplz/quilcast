@@ -3290,7 +3290,7 @@ function App() {
         </nav>
       )}
       {/* not over the ⋮ menu */}
-      {me && !more && !['join', 'settings', 'messages'].includes(r0) && <button class="fab" aria-label={t('New cast')} onClick={() => setCompose({})}><Icon d={quorum ? P.plus : P.pen} size={22} /></button>}
+      {me && !more && !['join', 'settings', 'messages'].includes(r0) && !(r0 === 'rooms' && r1) && <button class="fab" aria-label={t('New cast')} onClick={() => setCompose({})}><Icon d={quorum ? P.plus : P.pen} size={22} /></button>}
       {me && <Dock />}
       {compose && <Composer {...compose} onClose={() => setCompose(null)} />}
       <Viewer />

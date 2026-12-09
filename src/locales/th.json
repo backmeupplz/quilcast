@@ -1510,7 +1510,6 @@
   "Account": "บัญชี",
   "Appearance": "รูปลักษณ์",
   "Connect this device": "เชื่อมต่ออุปกรณ์นี้",
-  "Encrypted room message": "ข้อความห้องที่เข้ารหัสไว้",
   "Featured rooms": "ห้องแนะนำ",
   "Join this room on Vibeshift, then connect this device here to read and write.": "เข้าร่วมห้องนี้บน Vibeshift แล้วเชื่อมต่ออุปกรณ์นี้ที่นี่เพื่ออ่านและเขียน",
   "No rooms are featured right now.": "ตอนนี้ยังไม่มีห้องแนะนำ",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "กำลังรอการอนุมัติ — Vibeshift เปิดในแท็บใหม่แล้ว อนุมัติอุปกรณ์นี้ที่นั่น คุณมีเวลาห้านาที",
   "Write to the room…": "เขียนถึงห้อง…",
   "{n} member|{n} members": "สมาชิก {n} คน|สมาชิก {n} คน",
+  "{n} encrypted message|{n} encrypted messages": "ข้อความที่เข้ารหัส {n} ข้อความ",
   "{n} message|{n} messages": "ข้อความ {n} รายการ|ข้อความ {n} รายการ",
   "Your rooms": "ห้องของคุณ",
   "Featured on Vibeshift": "แนะนำบน Vibeshift"

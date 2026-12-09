@@ -1510,7 +1510,6 @@
   "Account": "खाता",
   "Appearance": "रूप-रंग",
   "Connect this device": "इस डिवाइस को जोड़ें",
-  "Encrypted room message": "एन्क्रिप्टेड रूम संदेश",
   "Featured rooms": "फ़ीचर्ड रूम",
   "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift पर इस रूम में शामिल हों, फिर पढ़ने और लिखने के लिए यहाँ इस डिवाइस को जोड़ें।",
   "No rooms are featured right now.": "अभी कोई फ़ीचर्ड रूम नहीं है।",
@@ -1528,6 +1527,7 @@
   "Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.": "मंज़ूरी की प्रतीक्षा — Vibeshift नई टैब में खुला है। वहाँ इस डिवाइस को मंज़ूरी दें; आपके पास पाँच मिनट हैं।",
   "Write to the room…": "रूम में लिखें…",
   "{n} member|{n} members": "{n} सदस्य|{n} सदस्य",
+  "{n} encrypted message|{n} encrypted messages": "{n} एन्क्रिप्टेड संदेश|{n} एन्क्रिप्टेड संदेश",
   "{n} message|{n} messages": "{n} संदेश|{n} संदेश",
   "Your rooms": "आपके रूम",
   "Featured on Vibeshift": "Vibeshift पर फ़ीचर्ड"

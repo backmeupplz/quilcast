@@ -1426,6 +1426,7 @@ small.warn { color: var(--warn); }
 .space-row .row-meta { align-items: flex-end; gap: 3px; }
 .space-row .row-meta small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .hint.pad { padding: 12px 16px; }
+.space-h.pad { padding: 0 16px; }
 .space-form { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .space-form h2 { margin: 0 0 4px; font-size: 19px; }
 .space-form textarea { font-size: 15px; border: var(--bw, 1px) var(--bs, solid) var(--line); border-radius: calc(10px * var(--rs, 1)); padding: 8px 10px; min-height: 70px; background: var(--card); }
@@ -1892,27 +1893,38 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
 
 /* --- Vibeshift Rooms (roomsui.tsx) --- */
 .room-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border: var(--bw, 1px) var(--bs, solid) var(--line); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; width: fit-content; }
-.room-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 16px 0; }
-.room-head b { font-size: 17px; }
-.room-head small { color: var(--muted); }
-.room-rotated { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* a room is a group chat drawn as Messages draws one (.dm, .chat, .msg, .bubble), under a bar that says what this
+   device can do in it */
+.room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: var(--bw, 1px) var(--bs, solid) var(--line); }
+.room-status { flex: 1 1 220px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.room-status svg { flex: none; }
+.room-bar-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.room-rotated { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .room-waiting { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
-.room { padding-bottom: 90px; }
-.room-msg { display: flex; gap: 10px; padding: 7px 16px; }
-.room-msg .b { min-width: 0; flex: 1; }
-.room-msg.mine .room-msg-top a { color: var(--accent); }
-.room-msg.local .room-text { opacity: 0.7; }
-.room-msg-top { display: flex; align-items: baseline; gap: 8px; }
-.room-msg-top a { font-weight: 650; color: var(--ink); }
-.room-msg-top time { color: var(--muted); font-size: 12px; }
-.room-acts { display: flex; align-items: center; gap: 2px; margin-top: 2px; margin-inline-start: -4px; }
+/* a run of messages this device can't open: one quiet pill with a few of the faces behind it */
+.room-sealed { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin: 8px 0; padding: 3px 12px 3px 4px; border-radius: calc(99px * var(--rs, 1)); background: var(--soft); color: var(--muted); font-size: 12px; }
+.room-faces { display: inline-flex; }
+.room-faces > * { border-radius: 50%; box-shadow: 0 0 0 2px var(--soft); }
+.room-faces > * + * { margin-inline-start: -6px; }
+.room-msg.mine.first { margin-top: 8px; }
+.room-msg .msg-who { color: var(--muted); font-weight: 600; }
+/* the message a reply answers, one line above its bubble */
+.room-quote { max-width: 100%; margin: 2px 0 3px; padding: 1px 0 1px 8px; border-inline-start: 2px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-quote b { font-weight: 600; }
+.mine .room-quote { padding: 1px 8px 1px 0; border-inline-start: 0; border-inline-end: 2px solid var(--line); }
+/* reply and like under a bubble: there on hover or focus, always once liked, and always on touch screens */
+.room-line { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.mine .room-line { flex-direction: row-reverse; }
+.room-line .bubble { min-width: 0; overflow-wrap: anywhere; }
+.room-acts { display: flex; flex: none; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.15s; }
+.room-msg:hover .room-acts, .room-msg:focus-within .room-acts, .room-acts:has(small) { opacity: 1; }
+@media (hover: none) { .room-acts { opacity: 1; } }
 .room-act { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; line-height: 1; }
 .room-act:hover, .room-act:focus-visible { color: var(--ink); }
 .room-act.on { color: var(--like); }
-/* the reply arrow rides at the end of the message's own line */
-.room-line { min-width: 0; }
-.room-line .room-text, .room-line .note { display: inline; }
-.room-reply { margin-inline-start: 4px; vertical-align: -3px; }
+.room-compose .room-replying { flex-basis: 100%; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.room-compose .room-replying .icon-btn { margin-inline-start: auto; }
+.room-long { flex-basis: 100%; }
 /* Vibeshift's mark on Your rooms that are also featured there (the icon comes from their own site) */
 .room-src { width: 14px; height: 14px; margin-inline-start: 5px; border-radius: 4px; vertical-align: -2px; }
 /* the forget ✕ on Your rooms rows: ghosted like the room actions */
@@ -1924,13 +1936,7 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
 .room-person .row-sub { color: var(--muted); font-size: 12px; }
 /* unread messages since you were last in a room of yours */
 .room-new { min-width: 22px; text-align: center; padding: 2px 7px; border-radius: calc(99px * var(--rs, 1)); background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700; }
-.room-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-.room-media { display: block; max-width: min(360px, 100%); max-height: 320px; margin-top: 6px; border-radius: calc(10px * var(--rs, 1)); }
-.room-quiet { display: inline-flex; align-items: center; gap: 5px; }
-.room-compose { position: sticky; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: var(--bw, 1px) var(--bs, solid) var(--line); display: flex; flex-direction: column; gap: 6px; }
-.room-compose-row { display: flex; gap: 8px; align-items: flex-end; }
-.room-compose-row textarea { flex: 1; resize: none; }
-.room-replying { display: flex; align-items: center; gap: 6px; }
+.room-media { display: block; max-width: 100%; max-height: 320px; margin: 2px 0 3px; border-radius: calc(16px * var(--rs, 1)); }
 /* ---------- Quorum mode (Settings): Quilibrium's Quorum app's layout (quorum-desktop's shell and its upcoming feed),
    under :root[data-quorum]. A narrow sidebar with tinted pills, the feed centered, search and apps on the right, and
    the wallet docked on the right edge, with an open mini app beside it rather than under it when there's room. With
