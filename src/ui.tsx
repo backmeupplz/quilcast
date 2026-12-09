@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, ALERTS, articleNow, articleOf, back, follow, get, getJson, go, read, readArticle, save, mine, mineVersion, taps, tapped, myUser, got, posting, safeUrl, settings, users, type ArticleRead, type Cast, type User } from './api.ts'
 import { ARTICLE, cardOpening, coverOf, headOf, isArticle, segments, type Embed, type Part } from './article.ts'
-import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
+import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
 export { spaceOf }
 import type { AppMeta } from './miniapp.tsx'
 import { legacy } from './channels.ts'
@@ -1702,6 +1702,7 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
       <article class="cast focus" onContextMenu={right}>
         <header><Avatar u={c.author} size={44} /><div class="who">{name}</div>{ch && <a class="chan" href={`/channel/${ch}`} onClick={stop}>/{ch}</a>}</header>
         {isArticle(art) ? <ArticleView c={c} root={art} onParts={onArticle} /> : art ? <ArticlePart c={c} part={art} full /> : <Said c={c} full />}
+        {isRoomRoot(c) && <a class="room-chip" href={`/rooms/${roomIdOf(c)}`} onClick={stop}><Icon d={P.reply} size={14} /> {t('Open room')}</a>}
         <div class="when">{sending ? <span class="posting"><span class="pulse" /> {t('Posting…')}</span> : new Date(c.timestamp).toLocaleString(lang, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric', year: 'numeric' })}</div>
         {stats.length > 0 && <div class="stats">{stats.map(([k, x, word]) => <a href={`/c/${c.hash}/${k}`}><b>{n(x)}</b> {word}</a>)}</div>}
         {actions}
@@ -1723,6 +1724,7 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
         {c.parent_hash && !inThread && <div class="replying">{parentUser ? <>{t('Replying to')} <a href={userPath(parentUser)} onClick={stop}>@{handle(parentUser)}</a></> : t('Replying to a cast')}</div>}
         {peek}
         {isArticle(art) ? <ArticleCard c={c} /> : art ? <ArticlePart c={c} part={art} /> : <Said c={c} />}
+        {isRoomRoot(c) && <a class="room-chip" href={`/rooms/${roomIdOf(c)}`} onClick={stop}><Icon d={P.reply} size={14} /> {t('Open room')}</a>}
         {actions}
       </div>
     </article>

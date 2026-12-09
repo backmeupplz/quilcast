@@ -1,6 +1,6 @@
 // Hypersnap reads plus the locally stored accounts. Writes live in write.ts,
 // loaded on demand so readers never download the crypto.
-import { drop, dropEd, hex, keep, newEd, SECRETS, secretsOf, type Secrets } from './keys.ts'
+import { drop, dropEd, hex, keep, kv, newEd, SECRETS, secretsOf, type Secrets } from './keys.ts'
 import { isLocal } from './local.ts'
 import { classify, classifyPart, fromV2, loadArticle, maybeArticle, partNow, partText, type Article, type Part } from './article.ts'
 import { LINK_RE, queue, safeUrl, toUrl } from './shared.ts'
@@ -51,12 +51,14 @@ function sync(id: string, f: keyof Secrets, v: unknown) {
   lines.set(`${id}:${f}`, run.catch(() => {}))
   return run
 }
+/** An account's Vibeshift room keys and the device key they were sealed to (src/rooms.ts). */
+const dropRooms = (fid: number) => [kv('readwrite', (s) => s.delete(IDBKeyRange.bound(`room:${fid}:`, `room:${fid}:\uffff`))), drop(`roomdev:${fid}`)]
 /** Save the list, put its secrets in the vault, then take out of localStorage what the vault now has. `gone` are
  *  accounts removed from this browser, whose secrets and keys go too. */
 function persist(gone: Account[] = []) {
   save('quilcast:accounts', accounts.map(strip))
   const writes: Promise<unknown>[] = accounts.flatMap((a) => SECRETS.filter((f) => f in a).map((f) => sync(idOf(a), f, a[f])))
-  for (const a of gone) writes.push(...SECRETS.map((f) => sync(idOf(a), f, undefined)), ...[a.pub, a.appPub].flatMap((k) => (k ? [dropEd(k)] : [])), drop(`drafts:${a.fid}`))
+  for (const a of gone) writes.push(...SECRETS.map((f) => sync(idOf(a), f, undefined)), ...[a.pub, a.appPub].flatMap((k) => (k ? [dropEd(k)] : [])), drop(`drafts:${a.fid}`), ...(a.fid && !accounts.some((b) => b.fid === a.fid) ? dropRooms(a.fid) : []))
   // another tab may have saved the list meanwhile, so this only takes secrets out of what's there now
   return Promise.all(writes).then(() => save('quilcast:accounts', read<Account[]>('quilcast:accounts', []).map(strip)), (e) => console.error('vault', e))
 }

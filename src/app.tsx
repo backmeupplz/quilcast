@@ -46,6 +46,8 @@ const Actions = lazy<{ composer?: boolean }>(() => import('./actions.tsx').then(
 const WalletSettings = lazy<{}>(() => import('./walletui.tsx').then((m) => m.WalletSettings))
 const WalletPanel = lazy<{ close: () => void }>(() => import('./walletui.tsx').then((m) => m.WalletPanel))
 const SpaceRoom = lazy<{ id: string }>(() => import('./spaces.tsx').then((m) => m.SpaceRoom))
+const Rooms = lazy<{}>(() => import('./roomsui.tsx').then((m) => m.Rooms))
+const RoomView = lazy<{ id: string }>(() => import('./roomsui.tsx').then((m) => m.RoomView))
 const StickersPage = lazy<{ id?: string }>(() => import('./stickers.tsx').then((m) => m.StickersPage))
 const ArticleEditor = lazy<{}>(() => import('./articles.tsx').then((m) => m.ArticleEditor))
 const ThemeSettings = lazy<{}>(() => import('./themes.tsx').then((m) => m.ThemeSettings))
@@ -3191,11 +3193,12 @@ function App() {
           : r0 === 'wallet' ? (me ? <WalletPage /> : <Join />)
           : r0 === 'stickers' ? <StickersPage key={r1} id={r1 || undefined} />
           : r0 === 'spaces' ? (r1 && me ? <SpaceRoom id={decode(r1)} /> : me ? <Spaces /> : <Join />)
+          : r0 === 'rooms' ? (r1 && me ? <RoomView id={decode(r1)} /> : me ? <Rooms /> : <Join />)
           : r0 === 'design' ? <><Header title={t('Profile design')} /><div class="design-page"><DesignCard id={r1} /></div></>
           : r0 === 'theme' ? <><Header title={t('Theme')} /><div class="design-page"><ThemeCard id={r1} big /></div></>
             : r0 === 'join' ? <><Header /><Join step={r1} /></>
               : <Home />
-  const nav: [string, string, string][] = [['', t('Home'), P.home], ['search', t('Search'), P.search], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['apps', t('Mini apps'), P.apps], ['spaces', t('Spaces'), P.mic], ['write', t('Articles'), P.article]] as [string, string, string][] : []), me ? ['u', t('Profile'), P.user] : ['join', t('Join'), P.user], ['settings', t('Settings'), P.gear], ...(me ? [['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : [])]
+  const nav: [string, string, string][] = [['', t('Home'), P.home], ['search', t('Search'), P.search], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['apps', t('Mini apps'), P.apps], ['spaces', t('Spaces'), P.mic], ['rooms', t('Rooms'), P.reply], ['write', t('Articles'), P.article]] as [string, string, string][] : []), me ? ['u', t('Profile'), P.user] : ['join', t('Join'), P.user], ['settings', t('Settings'), P.gear], ...(me ? [['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : [])]
   const href = (k: string) => (k === 'u' ? userPath(me!) : `/${k}`)
   const active = (k: string) => (k === 'u' ? r0 === 'u' && !!me && userPath(me) === `/u/${r1}` : r0 === k)
   const ico = (k: string, d: string) => <span class="ico"><Icon d={d} size={22} />{unread[k as keyof typeof unread] && <i class="badge" />}</span>
@@ -3205,7 +3208,7 @@ function App() {
     // Quorum's sidebar, in its order, with Quilcast's closest page for each. Governance, Saved posts and Status have
     // none here, so they're left out; Spaces are Quilcast's audio rooms. Profile is in the user card, and Wallet opens
     // the docked panel instead of a page.
-    nav.splice(0, nav.length, ['', t('Home'), P.home], ['search', t('Explore'), P.explore], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['spaces', t('Spaces'), P.mic], ['apps', t('Apps'), P.apps], ['write', t('Articles'), P.article], ['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : []), ...(me ? [] : [['join', t('Join'), P.user]] as [string, string, string][]))
+    nav.splice(0, nav.length, ['', t('Home'), P.home], ['search', t('Explore'), P.explore], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['spaces', t('Spaces'), P.mic], ['rooms', t('Rooms'), P.reply], ['apps', t('Apps'), P.apps], ['write', t('Articles'), P.article], ['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : []), ...(me ? [] : [['join', t('Join'), P.user]] as [string, string, string][]))
   }
   const toggleWallet = (e: Event) => (e.preventDefault(), setWalletOpen(!wallet))
   const navProps = (k: string) => (quorum && k === 'wallet' ? { href: '/wallet', onClick: toggleWallet, 'aria-expanded': wallet } : { href: href(k) })

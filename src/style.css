@@ -1889,6 +1889,48 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
   .sp :is(.sp-claim-row, .sp-custom) input, :is(.space-form, .wallet-form) textarea, .ae-body, .local-export, select.pick { font-size: max(16px, var(--field, 16px)); }
 }
 
+
+/* --- Vibeshift Rooms (roomsui.tsx) --- */
+.room-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border: var(--bw, 1px) var(--bs, solid) var(--line); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; width: fit-content; }
+.room-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 16px 0; }
+.room-head b { font-size: 17px; }
+.room-head small { color: var(--muted); }
+.room-rotated { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.room-waiting { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.room { padding-bottom: 90px; }
+.room-msg { display: flex; gap: 10px; padding: 7px 16px; }
+.room-msg .b { min-width: 0; flex: 1; }
+.room-msg.mine .room-msg-top a { color: var(--accent); }
+.room-msg.local .room-text { opacity: 0.7; }
+.room-msg-top { display: flex; align-items: baseline; gap: 8px; }
+.room-msg-top a { font-weight: 650; color: var(--ink); }
+.room-msg-top time { color: var(--muted); font-size: 12px; }
+.room-acts { display: flex; align-items: center; gap: 2px; margin-top: 2px; margin-inline-start: -4px; }
+.room-act { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; line-height: 1; }
+.room-act:hover, .room-act:focus-visible { color: var(--ink); }
+.room-act.on { color: var(--like); }
+/* the reply arrow rides at the end of the message's own line */
+.room-line { min-width: 0; }
+.room-line .room-text, .room-line .note { display: inline; }
+.room-reply { margin-inline-start: 4px; vertical-align: -3px; }
+/* Vibeshift's mark on Your rooms that are also featured there (the icon comes from their own site) */
+.room-src { width: 14px; height: 14px; margin-inline-start: 5px; border-radius: 4px; vertical-align: -2px; }
+/* the forget ✕ on Your rooms rows: ghosted like the room actions */
+.room-forget { display: inline-flex; align-items: center; border: 0; background: none; box-shadow: none; padding: 5px; color: var(--muted); }
+.room-forget:hover, .room-forget:focus-visible { color: var(--ink); }
+/* the people in the room: everyone who has posted here */
+.room-people { border-bottom: var(--bw, 1px) var(--bs, solid) var(--line); padding-bottom: 6px; }
+.room-person { display: flex; align-items: center; gap: 10px; padding: 5px 16px; color: var(--ink); }
+.room-person .row-sub { color: var(--muted); font-size: 12px; }
+/* unread messages since you were last in a room of yours */
+.room-new { min-width: 22px; text-align: center; padding: 2px 7px; border-radius: calc(99px * var(--rs, 1)); background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700; }
+.room-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.room-media { display: block; max-width: min(360px, 100%); max-height: 320px; margin-top: 6px; border-radius: calc(10px * var(--rs, 1)); }
+.room-quiet { display: inline-flex; align-items: center; gap: 5px; }
+.room-compose { position: sticky; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: var(--bw, 1px) var(--bs, solid) var(--line); display: flex; flex-direction: column; gap: 6px; }
+.room-compose-row { display: flex; gap: 8px; align-items: flex-end; }
+.room-compose-row textarea { flex: 1; resize: none; }
+.room-replying { display: flex; align-items: center; gap: 6px; }
 /* ---------- Quorum mode (Settings): Quilibrium's Quorum app's layout (quorum-desktop's shell and its upcoming feed),
    under :root[data-quorum]. A narrow sidebar with tinted pills, the feed centered, search and apps on the right, and
    the wallet docked on the right edge, with an open mini app beside it rather than under it when there's room. With

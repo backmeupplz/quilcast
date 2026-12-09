@@ -16,6 +16,7 @@ import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, k
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
 import { dm } from './dm.mjs'
 import { space } from './spaces.mjs'
+import { rooms } from './rooms.mjs'
 import { cached, unfurl } from './unfurl.mjs'
 import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
@@ -793,6 +794,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const TRANSLATED = /^\/(?:ar|de|es|fr|hi|id|it|ja|ko|nl|pl|pt-br|pt-pt|ru|sv|th|tr|uk|vi|zh-hans|zh-hant)\/(?:about|safety|delete)$/
 const OLD_LEGAL = /^\/(?:ar|de|es|fr|hi|id|it|ja|ko|nl|pl|pt-br|pt-pt|ru|sv|th|tr|uk|vi|zh-hans|zh-hant)\/(privacy|terms)$/
 const PAGES = { '/about': 'about.html', '/developers/cast-actions': 'developers/cast-actions.html', '/developers/composer-actions': 'developers/composer-actions.html', '/developers/inline-embeds': 'developers/inline-embeds.html', '/developers/mini-apps': 'developers/mini-apps.html', '/developers/stickers': 'developers/stickers.html', '/terms': 'terms.html', '/privacy': 'privacy.html', '/delete': 'delete.html', '/safety': 'safety.html', '/.well-known/apple-app-site-association': '.well-known/apple-app-site-association.json' }
+// a room's page is the app's (src/roomsui.tsx). Its id is <fid>.0x<hash>, and that dot would read as a file's extension
+const ROOM_PAGE = /^\/rooms\/\d{1,15}\.0x[0-9a-f]{40}\/?$/
 
 // dist/ never changes while we run: its files are read once, and compressed once per encoding
 const files = new Map()
@@ -1147,6 +1150,13 @@ const server = createServer(async (req, res) => {
       if (limited(`space:${ip}`, 600)) return json(429, { error: 'Slow down a little.' })
       // like messages: a failure here may hold someone's token, so it isn't logged
       const r = await space(req, sop, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "farcaster.xyz didn't answer." } }))
+      return json(r.status, r.body)
+    }
+
+    const rop = path.match(/^\/api\/rooms\/(\w{1,20})$/)?.[1]
+    if (rop) {
+      if (limited(`rooms:${ip}`, 240)) return json(429, { error: 'Slow down a little.' })
+      const r = await rooms(req, rop, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "Vibeshift didn't answer." } }))
       return json(r.status, r.body)
     }
 
@@ -1524,6 +1534,8 @@ const server = createServer(async (req, res) => {
     if (path === '/') return url.searchParams.has('as') ? app() : homePage()
     const oldLegal = path.match(OLD_LEGAL)
     if (oldLegal) return res.writeHead(301, { location: `${SITE}/${oldLegal[1]}`, 'cache-control': 'public, max-age=86400' }).end()
+    // so it has to be said here, before the dot turns a room's page into a missing file
+    if (ROOM_PAGE.test(path)) return app()
     const file = normalize(join(DIST, PAGES[path] || (TRANSLATED.test(path) ? path.slice(1) + '.html' : path)))
     if (file.startsWith(DIST) && extname(file)) {
       const page = extname(file) === '.html'

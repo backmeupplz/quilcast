@@ -19,13 +19,14 @@ const db = {
       })
       return r
     }
-    t.objectStore = () => ({ get: (k: string) => run(() => vault.get(k)), put: (v: unknown, k: string) => run(() => void vault.set(k, v)), delete: (k: string) => run(() => void vault.delete(k)) })
+    t.objectStore = () => ({ get: (k: string) => run(() => vault.get(k)), put: (v: unknown, k: string) => run(() => void vault.set(k, v)), delete: (k: any) => run(() => void (typeof k === 'string' ? vault.delete(k) : [...vault.keys()].filter((x) => x >= k.lower && x <= k.upper).forEach((x) => vault.delete(x)))) })
     return t
   },
 }
 const store = new Map<string, string>()
 Object.assign(globalThis, {
   addEventListener: () => {}, dispatchEvent: () => true,
+  IDBKeyRange: { bound: (lower: string, upper: string) => ({ lower, upper }) },
   localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
   indexedDB: { open: () => { const r: any = { result: db }; setTimeout(() => (r.onupgradeneeded?.(), r.onsuccess?.())); return r } },
 })
@@ -71,7 +72,11 @@ test('a cleared secret leaves the vault, and signing out leaves nothing behind',
   // a copy of the account without its secrets (another tab's, say) changes nothing in the vault
   await api.updateAccount({ ...JSON.parse(store.get('quilcast:accounts')!)[0], fid: 5 })
   assert.ok(vault.has(`a:${id}:phrase`))
+  // Vibeshift room keys and the device key they're sealed to go with the account; another account's stay
+  for (const k of ['room:5:5.0xab', 'room:5:9.0xcd', 'roomdev:5', 'room:55:5.0xab']) vault.set(k, 'x')
   await api.setAccount(null)
+  assert.deepEqual([...vault.keys()].filter((k) => k !== 'seal'), ['room:55:5.0xab'])
+  vault.delete('room:55:5.0xab')
   assert.deepEqual([...vault.keys()], ['seal'])
   assert.deepEqual(JSON.parse(store.get('quilcast:accounts')!), [])
 })
