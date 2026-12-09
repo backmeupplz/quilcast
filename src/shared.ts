@@ -727,7 +727,8 @@ const two: Intl.LDMLPluralRule[] = ['one', 'other']
 const slavic: Intl.LDMLPluralRule[] = ['one', 'few', 'many']
 /** A portable list's content as its curator's proof hashes it (caster-list v1, step 1 of its checks; server/lists.mjs):
  *  the values as published, so cleaning them first would break it. Lists signed before ids existed leave id and
- *  revision out. */
+ *  revision out. A list with view settings (hideReplies true, or hideApps or languages not empty) adds them at the end:
+ *  hideReplies, hideApps' fids, languages; a list without them hashes as before they existed. */
 // a list's text, words and accounts cut to the spec's sizes, the same each time it's cleaned again: the browser signs
 // what keptList makes, and the server keeps what keptList makes of that
 export const listText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\0-\x1f\x7f]/g, ' ').trim().slice(0, max).trim() : '')
@@ -749,9 +750,12 @@ export const keptList = (d: any, fid: number) => {
   const description = listText(d.description, 200), emoji = listText(d.emoji, 8), words = listWords(d.words), only = listWords(d.only)
   return { format: 'caster-list', version: 1, id: d.id, revision: d.revision, name: listText(d.name, 60), ...(description && { description }), ...(emoji && { emoji }), network: 'combined', accounts: listAccounts(d.accounts), ...(words.length && { words }), ...(only.length && { only }), curator: { network: 'farcaster', fid } }
 }
+const listView = (d: any) => d.hideReplies === true || (Array.isArray(d.hideApps) && d.hideApps.length > 0) || (Array.isArray(d.languages) && d.languages.length > 0)
+  ? [d.hideReplies === true, Array.isArray(d.hideApps) ? d.hideApps.map((a: any) => Number(a?.fid)) : [], d.languages ?? []]
+  : []
 export const listContent = (d: any) => JSON.stringify(d.id
-  ? ['caster-list', 1, d.id, d.revision, d.name, d.description ?? '', d.emoji ?? '', d.network, d.accounts ?? [], d.words ?? [], d.only ?? []]
-  : ['caster-list', 1, d.name, d.description ?? '', d.emoji ?? '', d.network, d.accounts ?? [], d.words ?? [], d.only ?? []])
+  ? ['caster-list', 1, d.id, d.revision, d.name, d.description ?? '', d.emoji ?? '', d.network, d.accounts ?? [], d.words ?? [], d.only ?? [], ...listView(d)]
+  : ['caster-list', 1, d.name, d.description ?? '', d.emoji ?? '', d.network, d.accounts ?? [], d.words ?? [], d.only ?? [], ...listView(d)])
 export const PLURALS = {
   en: two, ar: ['zero', 'one', 'two', 'few', 'many', 'other'], de: two, es: two, fr: two, hi: two, id: ['other'], it: two, ja: ['other'], ko: ['other'],
   nl: two, pl: slavic, 'pt-BR': two, 'pt-PT': two, ru: slavic, sv: two, th: ['other'], tr: two, uk: slavic, vi: ['other'], 'zh-Hans': ['other'], 'zh-Hant': ['other'],
