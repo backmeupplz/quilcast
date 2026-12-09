@@ -794,6 +794,16 @@ test('the Spaces relay mints a token from a signed login and reaches only the au
   assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /connect-src [^;]*wss:\/\/\*\.livekit\.cloud/)
 })
 
+test('a room’s page is the app’s, though its id carries a dot', async () => {
+  // <fid>.0x<hash> reads as a file name with an extension, which turned every room's page into a missing file
+  const room = await fetch(base + '/rooms/3319217.0x8ed934ff5798add3c1990406565312c27c398153')
+  assert.equal(room.status, 200)
+  assert.match(await room.text(), /type="module"/)
+  // a dotted path that is not a room id is still a file, and a missing one is still missing
+  assert.equal((await fetch(base + '/rooms/3319217.0xnothex')).status, 404)
+  assert.equal((await fetch(base + '/nosuch.file.png')).status, 404)
+})
+
 test('mini app notifications: tokens per inbox, the spec answer, rate limits, same-domain targets, drop', async () => {
   const post = (path, body) => fetch(base + path, { method: 'POST', body: JSON.stringify(body) })
   const inbox = 'ab'.repeat(32)

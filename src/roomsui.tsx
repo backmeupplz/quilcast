@@ -3,7 +3,7 @@
 // the node like any other thread, so people on any client can see that the room is there; only members, with a
 // key Vibeshift released to this device, read and write what's in it.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { account, byName, get, loadUsers, mine as myLikes, taps, tapped, users, type Cast, type User } from './api.ts'
+import { account, byName, get, loadUsers, mine as myLikes, posting, taps, tapped, users, type Cast, type User } from './api.ts'
 import { fromNode, type Part } from './article.ts'
 import { t, tn } from './i18n.ts'
 import { isRoomRoot, MENTION_NAME, mentionTries, n, ROOM_ID, roomIdOf, roomName } from './shared.ts'
@@ -139,6 +139,7 @@ export function RoomView({ id }: { id: string }) {
   const ok = ROOM_ID.test(id)
   const [fid, hash] = ok ? [Number(id.split('.')[0]), id.split('.')[1]] : [0, '']
   const [root, setRoot] = useState<Cast | null>(null)
+  const [lost, setLost] = useState(false)
   const [replies, setReplies] = useState<RoomReply[] | null>(null)
   const [keys, setKeys] = useState<Record<string, string>>()
   const [open, setOpen] = useState<Map<string, Open>>(new Map())
@@ -153,7 +154,26 @@ export function RoomView({ id }: { id: string }) {
   const jumped = useRef(false)
   const bottom = useRef<HTMLDivElement>(null)
 
-  useEffect(() => void (ok && fetchCast(hash).then((c) => (setRoot(c), c && isRoomRoot(c) && rememberRoom(roomIdOf(c), roomName(c))), () => {})), [hash])
+  // a room made a moment ago isn't on the node yet: a cast takes a few seconds to be indexed, and one ask would leave
+  // the page waiting for good. Start from what this tab just posted, and keep asking for the node's copy
+  useEffect(() => {
+    if (!ok) return
+    const seeded = posting.get(hash.replace(/^0x/, ''))
+    if (seeded) setRoot(seeded)
+    let stop = false, tries = 0
+    const ask = () =>
+      fetchCast(hash)
+        .then((c) => c ?? null, () => null)
+        .then((c) => {
+          if (stop) return
+          if (c) return setRoot(c), void (isRoomRoot(c) && rememberRoom(roomIdOf(c), roomName(c)))
+          // about a minute of asking; then the room is not there
+          if (++tries < 30) setTimeout(ask, 2000)
+          else setLost(true)
+        })
+    ask()
+    return () => (stop = true)
+  }, [hash])
   useEffect(() => {
     if (!account?.fid) return
     roomKeys(account.fid, roomId).then(setKeys)
@@ -201,7 +221,7 @@ export function RoomView({ id }: { id: string }) {
   }, [nMsgs, keys])
 
   if (!ok || (root && !isRoomRoot(root))) return <><Header title={t('Rooms')} /><div class="note">{t('This is not a Vibeshift room.')}</div></>
-  if (!root) return <><Header title={t('Rooms')} /><div class="spinner" /></>
+  if (!root) return <><Header title={t('Rooms')} />{lost ? <div class="note">{t('This is not a Vibeshift room.')}</div> : <div class="spinner" />}</>
 
   const seen = Math.max(0, ...[...open.values()].map((o) => o?.e.key || 0))
   const held = newestKey(keys || {})
