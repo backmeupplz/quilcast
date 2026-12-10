@@ -1,6 +1,6 @@
 # Every release bumps the version in both manifests; blanking it here keeps the installs below cached
 # until a dependency actually changes.
-FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS manifests
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN node -e 'const fs = require("fs"); for (const f of ["package.json", "package-lock.json"]) { const j = JSON.parse(fs.readFileSync(f)); j.version = "0.0.0"; if (j.packages) j.packages[""].version = "0.0.0"; fs.writeFileSync(f, JSON.stringify(j)) }'
@@ -8,7 +8,7 @@ RUN node -e 'const fs = require("fs"); for (const f of ["package.json", "package
 # stickers (server/stickers.mjs) are made with ffmpeg (a static build: it has libvpx, which Telegram's video stickers
 # need for their alpha) and libwebp's img2webp; the tests make some too, so the build has them as well
 FROM mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab251bd0e0a86f22faa160749c AS ffmpeg
-FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS media
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS media
 # the upgrade takes Debian security fixes the base image doesn't have yet (libpam's CVE-2025-6020, #1117); a cached
 # layer keeps the old packages, so a newer security fix needs a no-cache rebuild
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends webp && rm -rf /var/lib/apt/lists/*
@@ -29,7 +29,7 @@ RUN npm run build && npm test \
 # the runtime's own install, built alongside: browser-only packages (viem, hls.js, preact…) are devDependencies, so
 # this keeps just what server/ imports. Pruning the full install instead took ~4 minutes on the Easypanel host
 # (npm moves every removed file, and each move copies it in the build's overlay filesystem).
-FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS deps
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS deps
 WORKDIR /app
 COPY --from=manifests /app ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --prefer-offline --no-audit --no-fund
