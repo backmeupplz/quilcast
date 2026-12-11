@@ -1947,6 +1947,11 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
 .room-make { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 14px; border-bottom: var(--bw, 1px) var(--bs, solid) var(--line); }
 .room-make .check { margin: 0; }
 .room-make-acts { display: flex; justify-content: flex-end; gap: 8px; }
+/* its two kinds of room, each a radio with a line on what it means */
+.room-kinds { display: flex; flex-direction: column; gap: 8px; }
+.room-kind { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.room-kind input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.room-kind span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 /* Vibeshift's mark on Your rooms that are also featured there (the icon comes from their own site) */
 .room-src { width: 14px; height: 14px; margin-inline-start: 5px; border-radius: 4px; vertical-align: -2px; }
 /* the forget ✕ on Your rooms rows: ghosted like the room actions */
@@ -2164,13 +2169,13 @@ body:has(.lk-edit) .q-wallet { z-index: 29; }
 
   /* fields: Input.scss .quorum-input, filled, with an accent border and ring on focus */
   /* (at the specificity of Quilcast's own field rule: the extra exclusions sit in :where()) */
-  & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], .mv-amt)) { padding: 9px 16px; border: var(--bw, 1px) var(--bs, solid) transparent; border-radius: var(--q-r); background: var(--q-field); font-size: max(16px, var(--field, 16px)); font-weight: 400; line-height: 22px; transition: border-color 0.15s, box-shadow 0.15s; }
+  & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], [type='radio'], .mv-amt)) { padding: 9px 16px; border: var(--bw, 1px) var(--bs, solid) transparent; border-radius: var(--q-r); background: var(--q-field); font-size: max(16px, var(--field, 16px)); font-weight: 400; line-height: 22px; transition: border-color 0.15s, box-shadow 0.15s; }
   & textarea { padding: 9px 16px; border: var(--bw, 1px) var(--bs, solid) transparent; border-radius: var(--q-r); background: var(--q-field); font-size: max(16px, var(--field, 16px)); font-weight: 400; line-height: 22px; }
   & label { font-size: 14px; font-weight: 500; }
   & .prefix span { inset-inline-start: 16px; font-size: 16px; line-height: 22px; }
   & .prefix input { padding-inline-start: 34px !important; }
   & :is(input, textarea)::placeholder { color: var(--muted); }
-  & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], .mv-amt)):focus, & textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--q-ring); }
+  & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], [type='radio'], .mv-amt)):focus, & textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--q-ring); }
   & select { padding: 8px 12px; border: var(--bw, 1px) var(--bs, solid) transparent; border-radius: var(--q-r); background: var(--q-field); color: var(--ink); }
   & .field > span { font-size: 14px; font-weight: 500; color: var(--q-subtle); }
   & .searchbox { height: 40px; padding: 0 12px; border: var(--bw, 1px) var(--bs, solid) var(--q-border); border-radius: var(--q-rm); background: var(--soft); color: var(--q-subtle); }
@@ -2299,7 +2304,7 @@ body:has(.lk-edit) .q-wallet { z-index: 29; }
     & .btn:hover:not(:disabled) { background: var(--q-accent-hi); border-color: var(--q-accent-hi); filter: none; }
     & .btn.ghost:hover:not(:disabled) { background: var(--q-border); border-color: var(--q-strong); color: var(--ink); }
     & .btn.danger:hover:not(:disabled) { background: var(--q-danger); border-color: var(--q-danger); color: #fff; }
-    & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], .mv-amt, :focus)):hover, & :where(textarea:not(:focus)):hover { background: color-mix(in srgb, var(--q-field) 50%, var(--q-s2)); }
+    & input:not([type='checkbox']):not([type='search']):where(:not([type='range'], [type='color'], [type='radio'], .mv-amt, :focus)):hover, & :where(textarea:not(:focus)):hover { background: color-mix(in srgb, var(--q-field) 50%, var(--q-s2)); }
     & .seg button:not(.on):hover { background: var(--q-s2); }
     & .menu button:hover, & .menu a:hover, & .acct:hover { background: var(--soft); text-decoration: none; }
     & .note-row:hover { background: var(--q-s2); }

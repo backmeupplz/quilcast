@@ -3,7 +3,7 @@
 // writer puts them, and everything that isn't an envelope doesn't parse.
 import { strict as a } from 'node:assert'
 import { test } from 'node:test'
-import { activityOf, CONTENT_PREFIX, roomOfMessage, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, repliesOf, withMentions, type RoomReply } from './rooms.ts'
+import { activityOf, CONTENT_PREFIX, roomOfMessage, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, noteHandoff, ownRooms, pickUpRooms, rememberRoom, repliesOf, roomsSince, withMentions, type RoomReply } from './rooms.ts'
 import { isRoomMessage, isRoomRoot, ROOM_ID, ROOM_PREFIX, roomIdOf, roomName } from './shared.ts'
 
 const ROOM = '7.0xabababababababababababababababababababab'
@@ -196,6 +196,47 @@ test('a message out in a feed finds its room: v2 names it, v1 answers the root',
   a.equal(roomOfMessage(parseEnvelope(v1)!, {}), '')
   a.equal(isRoomMessage({ text: v1 }), true)
   a.equal(isRoomMessage({ text: 'vs-room: hi' }), false)
+})
+
+test('a room made on Vibeshift is picked up from the account\'s own newest casts', () => {
+  const cast = (fid: number, hash: string, text: string, at: number, parent?: object) => ({ hash: '0x' + hash.repeat(40), data: { type: 'MESSAGE_TYPE_CAST_ADD', fid, timestamp: at, castAddBody: { text, ...(parent && { parentCastId: parent }) } } })
+  const since = (1609459200 + 1000) * 1000
+  const msgs = [
+    cast(7, 'a', 'Vibeshift room: Old one', 600), // before the trip (past the five minutes' slack)
+    cast(7, 'b', 'Vibeshift room:  Token holders ', 990), // within the slack
+    cast(7, 'c', 'Vibeshift room: Later', 1200),
+    cast(7, 'd', 'Vibeshift room: a reply', 1300, { fid: 1, hash: '0x' + '1'.repeat(40) }),
+    cast(7, 'e', 'just a cast', 1400),
+    cast(8, 'f', 'Vibeshift room: someone else', 1500),
+    { hash: 'nope', data: {} },
+  ]
+  a.deepEqual(roomsSince(msgs, 7, since).map((r) => [r.id, r.title]), [['7.0x' + 'c'.repeat(40), 'Later'], ['7.0x' + 'b'.repeat(40), 'Token holders']])
+})
+
+test('the wait for a gated room outlasts a room already listed, and ends with the new one', async () => {
+  const store = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) } })
+  const now = Math.floor(Date.now() / 1000) - 1609459200
+  const root = (h: string, name: string) => ({ hash: '0x' + h.repeat(40), data: { type: 'MESSAGE_TYPE_CAST_ADD', fid: 7, timestamp: now, castAddBody: { text: 'Vibeshift room: ' + name } } })
+  let casts = [root('a', 'Made here')]
+  const get = async () => ({ messages: casts })
+  rememberRoom('7.0x' + 'a'.repeat(40), 'Made here')
+  noteHandoff(7)
+  // the first trip a minute ago: a second one keeps its start
+  const started = `7:${Date.now() - 60e3}`
+  store.set('quilcast:roomhandoff', started)
+  noteHandoff(7)
+  a.equal(store.get('quilcast:roomhandoff'), started)
+  // another account's trip isn't this one's: its casts aren't searched
+  let asked = 0
+  await pickUpRooms(8, async () => (asked++, { messages: [] }))
+  a.equal(asked, 0)
+  await pickUpRooms(7, get)
+  a.ok(store.has('quilcast:roomhandoff'), 'still waiting: the only room found was listed already')
+  casts = [root('b', 'Token holders'), ...casts]
+  await pickUpRooms(7, get)
+  a.deepEqual(ownRooms().map((r) => r.title), ['Token holders', 'Made here'])
+  a.ok(!store.has('quilcast:roomhandoff'))
 })
 
 // activityOf: a room's last activity and unread count from the node's conversation tree (the Rooms list)

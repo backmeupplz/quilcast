@@ -7,7 +7,7 @@ import { t } from './i18n.ts'
 import { ROOM_PREFIX } from './shared.ts'
 import { Avatar, Icon, nameOf, P, toast } from './ui.tsx'
 import { deviceProof, post, roomHost } from './write.ts'
-import { deviceKey, dropRoomKeys, forgetRoom, keepRoomKeys, newestKey, openSealed, rememberRoom, roomKeys } from './rooms.ts'
+import { deviceKey, dropRoomKeys, forgetRoom, keepRoomKeys, newestKey, noteHandoff, openSealed, rememberRoom, roomKeys, VIBESHIFT } from './rooms.ts'
 import { bannedAt, fullSigners, newKey, plan, proofBody, sealTo, type Inbox, type Request } from './roomhost.ts'
 
 export type Info = { room: string; creator: number; name: string; open: boolean; version: number; members: number; banned: { fid: number; at: number }[] }
@@ -127,14 +127,15 @@ export async function createRoom(name: string, open: boolean) {
   go(`/rooms/${room}`)
 }
 
-/** /rooms' form for a new room. */
+/** /rooms' form for a new room: one Quilcast hosts, or a gated one, which only Vibeshift's own site can make. */
 export function NewRoom({ close }: { close: () => void }) {
+  const [gated, setGated] = useState(false)
   const [name, setName] = useState('')
   const [open, setOpen] = useState(true)
   const [busy, setBusy] = useState(false)
   const make = async (e: Event) => {
     e.preventDefault()
-    if (!name.trim() || busy) return
+    if (gated || !name.trim() || busy) return
     setBusy(true)
     try {
       await createRoom(name, open)
@@ -145,12 +146,20 @@ export function NewRoom({ close }: { close: () => void }) {
   }
   return (
     <form class="room-make" onSubmit={make}>
-      <input value={name} maxLength={80} placeholder={t('Room name')} aria-label={t('Room name')} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
-      <label class="check"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.currentTarget.checked)} /> {t('Anyone can join')}</label>
-      <small class="muted">{open ? t('Your device lets each person in when they ask, while Quilcast is open on it.') : t('You let each person in yourself.')}</small>
+      <div class="room-kinds" role="radiogroup" aria-label={t('New room')}>
+        <label class="room-kind"><input type="radio" name="room-kind" checked={!gated} onChange={() => setGated(false)} /><span><b>{t('Quilcast room')}</b><small class="muted">{t('People ask to join and your device lets them in. Everyone you let in can read the whole room, earlier messages too, and what they’ve read can’t be taken back. Removing someone changes the key, so they can’t read what comes after.')}</small></span></label>
+        <label class="room-kind"><input type="radio" name="room-kind" checked={gated} onChange={() => setGated(true)} /><span><b>{t('Gated room')}</b><small class="muted">{t('Vibeshift checks each person’s wallet when they join, for example for an NFT or a token. The room can also be open to anyone or ask for a password.')}</small></span></label>
+      </div>
+      {gated ? <small class="muted">{t('You make it on Vibeshift and type its name there. Come back here afterwards and it shows up under Your rooms.')}</small> : <>
+        <input value={name} maxLength={80} placeholder={t('Room name')} aria-label={t('Room name')} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
+        <label class="check"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.currentTarget.checked)} /> {t('Anyone can join')}</label>
+        <small class="muted">{open ? t('Your device lets each person in when they ask, while Quilcast is open on it.') : t('You let each person in yourself.')}</small>
+      </>}
       <span class="room-make-acts">
         <button type="button" class="btn small ghost" onClick={close}>{t('Cancel')}</button>
-        <button class="btn small" disabled={busy || !name.trim()}>{busy ? t('Creating…') : t('Create room')}</button>
+        {gated
+          ? <a class="btn small" href={`${VIBESHIFT}/rooms`} target="_blank" rel="noopener" onClick={() => (noteHandoff(account?.fid), close())} onAuxClick={(e) => e.button === 1 && noteHandoff(account?.fid)}>{t('Create on Vibeshift')}</a>
+          : <button class="btn small" disabled={busy || !name.trim()}>{busy ? t('Creating…') : t('Create room')}</button>}
       </span>
     </form>
   )

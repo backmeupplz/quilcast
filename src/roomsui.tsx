@@ -11,7 +11,7 @@ import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, R
 import { post, roomSigner } from './write.ts'
 import { hostedSlug } from './roomhost.ts'
 import { asksIn, HostedBar, HostedPeople, NewRoom, useHosted } from './roomhostui.tsx'
-import { activityOf, bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, lockOf, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Lock, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
+import { activityOf, bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, lockOf, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, pickUpRooms, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Lock, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
 
 type Open = { e: Envelope; text: string; media?: RoomMedia } | null
 /** Public reaction counts the bulk refetch fills in (v2 casts by hash). */
@@ -58,6 +58,16 @@ export function Rooms() {
       setRooms(rs)
     })
   }, [])
+  // back from making a room on Vibeshift: its root cast takes a moment to reach the node, so keep looking while here
+  useEffect(() => {
+    const fid = account?.fid
+    if (!fid) return
+    const look = () => document.visibilityState === 'visible' && void pickUpRooms(fid, ask)
+    look()
+    const timer = setInterval(look, 15e3)
+    document.addEventListener('visibilitychange', look)
+    return () => (clearInterval(timer), document.removeEventListener('visibilitychange', look))
+  }, [account?.fid])
   // per room, the whole conversation for its newest message and the ones newer than the last read, plus the newest
   // direct messages for a room too big for the tree; every room at once so the list reorders only one time, and a
   // room that hangs gives up after 10 s
@@ -76,8 +86,10 @@ export function Rooms() {
     Promise.all(own.map((r) => Promise.race([one(r).catch(() => []), new Promise<[]>((ok) => setTimeout(() => ok([]), 10_000))])))
       .then((rs) => setAct(new Map(rs.flat())))
   }, [])
-  // newest activity first; a room the node didn't answer for keeps its place after them
-  const sorted = [...own].sort((a, b) => (act.get(b.id)?.last ?? -1) - (act.get(a.id)?.last ?? -1))
+  // newest activity first; a room without any (the node didn't answer, or it was picked up from Vibeshift after the
+  // list loaded) goes by when this device took it in
+  const last = (r: (typeof own)[number]) => act.get(r.id)?.last ?? r.at / 1000 - 1609459200
+  const sorted = [...own].sort((a, b) => last(b) - last(a))
   return (
     <>
       <Header title={t('Rooms')} action={account?.done && !making ? <button class="icon-btn" title={t('New room')} aria-label={t('New room')} onClick={() => setMaking(true)}><Icon d={P.plus} /></button> : undefined} />

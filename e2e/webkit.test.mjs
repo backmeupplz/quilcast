@@ -96,6 +96,8 @@ const node = createServer((q, r) => {
   }
   // "seven" is an fname whose account goes by another username, like vbuterin's vitalik.eth
   if ((at.pathname === '/v2/farcaster/user/by-username' && ['user7', 'seven'].includes(at.searchParams.get('username'))) || (at.pathname === '/v2/farcaster/user' && at.searchParams.get('fid') === '7')) return r.end(JSON.stringify({ user: seven }))
+  // #1497: @maker's newest casts: the gated room they just made on Vibeshift
+  if (at.pathname === '/v1/castsByFid' && at.searchParams.get('fid') === '51') return r.end(JSON.stringify({ messages: [{ hash: '0x' + '51'.repeat(20), data: { type: 'MESSAGE_TYPE_CAST_ADD', fid: 51, timestamp: Math.floor(Date.now() / 1000) - 1609459200, castAddBody: { text: 'Vibeshift room: Token holders', parentCastId: null } } }], nextPageToken: '' }))
   // @user7's casts as the hub lists them (0x hashes), for searching a profile (#495), and in full (bare hashes)
   if (at.pathname === '/v1/castsByFid' && at.searchParams.get('fid') === '7') return r.end(JSON.stringify({ messages: sevens.map((c) => ({ data: { type: 'MESSAGE_TYPE_CAST_ADD', fid: 7, castAddBody: { text: c.text } }, hash: c.hash })), nextPageToken: '' }))
   if (at.pathname === '/v2/farcaster/casts') {
@@ -1269,6 +1271,31 @@ describe('the app in WebKit', { concurrency: true }, () => {
     assert.ok(emoji.width < 80 && name.width > 300 && Math.abs(emoji.y - name.y) < 2, JSON.stringify({ emoji, name }))
     assert.equal(await page.getByRole('button', { name: 'Delete' }).count(), 0)
     assert.equal(await page.locator('.list-editor .row').count(), 1)
+    await close()
+  })
+
+  // #1497: New room offers both kinds of room; a gated one is made on Vibeshift, and comes back under Your rooms
+  test('New room: a Quilcast room, or a gated one made on Vibeshift that shows up under Your rooms on return', async () => {
+    const me = JSON.stringify([{ phrase: '', custody: '0x' + '0'.repeat(39) + '1', fid: 51, username: 'maker', done: true }])
+    const { page, ctx, close } = await open({ 'quilcast:accounts': me, 'quilcast:settings': JSON.stringify({ node: `http://127.0.0.1:${nodePort}` }) }, { path: '/rooms' })
+    await page.getByRole('button', { name: 'New room' }).click({ timeout: 30e3 })
+    const [quilcast, gated] = [page.getByRole('radio', { name: /^Quilcast room/ }), page.getByRole('radio', { name: /^Gated room/ })]
+    assert.ok(await quilcast.isChecked())
+    await page.getByLabel('Room name').waitFor()
+    // a radio, not stretched by the field rules
+    assert.ok((await quilcast.boundingBox()).width < 30)
+    // (nothing made yet, so nothing picked up)
+    assert.equal(await page.getByText('Token holders').count(), 0)
+    await gated.check()
+    assert.equal(await page.getByLabel('Room name').count(), 0)
+    const make = page.getByRole('link', { name: 'Create on Vibeshift' })
+    assert.equal(await make.getAttribute('href'), 'https://vibeshift.onchain.cooking/rooms')
+    await Promise.all([ctx.waitForEvent('page'), make.click()])
+    // back in this tab: the room's root cast is found and listed
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.getByText('Token holders').waitFor({ timeout: 20e3 })
+    assert.equal(await page.evaluate(() => localStorage.getItem('quilcast:roomhandoff')), null)
+    // (the fake node has no likes or notifications for the account: not this test's)
     await close()
   })
 })

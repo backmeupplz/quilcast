@@ -10,7 +10,7 @@
 // (keys.ts), one entry per account and room, and nothing about them goes to localStorage.
 import { fromNode, type Part } from './article.ts'
 import { hex, kv, seal, unseal } from './keys.ts'
-import { MENTION_NAME, ROOM_ID } from './shared.ts'
+import { MENTION_NAME, ROOM_ID, ROOM_PREFIX } from './shared.ts'
 
 /** Vibeshift's site, where rooms are joined, approved and created. */
 export const VIBESHIFT = 'https://vibeshift.onchain.cooking'
@@ -419,6 +419,49 @@ export const markSeen = (id: string, at: number) => {
   try {
     localStorage.setItem(OWN, JSON.stringify(out))
     dispatchEvent(new Event('rooms'))
+  } catch {}
+}
+// --- a gated room made on Vibeshift: it can't be made from here (Vibeshift creates rooms only on its own site), so
+// /rooms remembers when the account went there and picks the new room's root cast up off the node on the way back ---
+
+const HANDOFF = 'quilcast:roomhandoff'
+/** When `fid` went to Vibeshift to make a room (ms), or 0: none, another account's, or a day old. */
+const handoffOf = (fid: number) => {
+  try {
+    const [f, at] = (localStorage.getItem(HANDOFF) || '').split(':').map(Number)
+    return f === fid && Date.now() - at <= 864e5 ? at : 0
+  } catch {
+    return 0
+  }
+}
+/** Note that `fid` went to Vibeshift to make a room; a trip still being waited on keeps its start, so a room made on
+ *  the first one still counts. */
+export const noteHandoff = (fid?: number) => {
+  try {
+    if (fid && !handoffOf(fid)) localStorage.setItem(HANDOFF, `${fid}:${Date.now()}`)
+  } catch {}
+}
+/** The rooms among `messages` (the node's casts of `fid`) whose root went out from `since` on (ms, five minutes'
+ *  slack for clocks), newest first. */
+export const roomsSince = (messages: any[], fid: number, since: number) =>
+  messages.flatMap((m) => {
+    const p = fromNode(m)
+    if (!p || p.fid !== fid || m.data.castAddBody.parentCastId || !p.text.startsWith(ROOM_PREFIX) || (p.at + 1609459200) * 1000 < since - 300e3) return []
+    return [{ id: `${fid}.0x${p.hash}`, title: p.text.slice(ROOM_PREFIX.length).trim(), at: p.at }]
+  }).sort((a, b) => b.at - a.at)
+/** After `fid`'s trip to Vibeshift, look at its newest casts for the room made there and put it under Your rooms.
+ *  Done once a new room turns up, or after a day of none. */
+export async function pickUpRooms(fid: number, get: (path: string, q: Record<string, string | number>) => Promise<any>) {
+  const since = handoffOf(fid)
+  if (!since) return
+  const found = roomsSince((await get('/v1/castsByFid', { fid, pageSize: 100, reverse: 'true' }).catch(() => null))?.messages || [], fid, since)
+  // a room already listed (a Quilcast room made a moment before) isn't the one being waited for
+  const known = new Set(ownRooms().map((x) => x.id))
+  const fresh = found.filter((r) => !known.has(r.id))
+  if (!fresh.length) return
+  for (const r of fresh.reverse()) rememberRoom(r.id, r.title)
+  try {
+    localStorage.removeItem(HANDOFF)
   } catch {}
 }
 /** Take a room off the device's list (opening it again puts it back). */
