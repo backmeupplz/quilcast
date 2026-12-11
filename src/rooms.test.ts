@@ -3,8 +3,8 @@
 // writer puts them, and everything that isn't an envelope doesn't parse.
 import { strict as a } from 'node:assert'
 import { test } from 'node:test'
-import { CONTENT_PREFIX, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, repliesOf, withMentions, type RoomReply } from './rooms.ts'
-import { isRoomRoot, ROOM_ID, ROOM_PREFIX, roomIdOf, roomName } from './shared.ts'
+import { CONTENT_PREFIX, roomOfMessage, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, repliesOf, withMentions, type RoomReply } from './rooms.ts'
+import { isRoomMessage, isRoomRoot, ROOM_ID, ROOM_PREFIX, roomIdOf, roomName } from './shared.ts'
 
 const ROOM = '7.0xabababababababababababababababababababab'
 const KEY1 = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8'
@@ -186,4 +186,14 @@ test("a room's messages: answers to recent messages and to answers show, and sta
   casts.push({ hash: h(0xb3), parent: h(1), at: now })
   const answered = await repliesOf(5, '0x' + ROOT, [...landed, reply], node)
   a.ok(!answered.find((x) => x.p.hash === h(0xb3))!.local)
+})
+
+test('a message out in a feed finds its room: v2 names it, v1 answers the root', () => {
+  const v1 = 'vs-room:v1:AAECAwQFBgcICQoLD2e6d6rFpGniLLfZ3oYVHrM9zuDvqxbbGVMlzRjb0Ro'
+  const v2 = 'vs-room:v2:7.0xabababababababababababababababababababab:EBESExQVFhcYGRobaLiTfiBjc-AHPVUEpqfUQBnkuzZPcJSbVGH25jMtseoQAlnt:k2'
+  a.equal(roomOfMessage(parseEnvelope(v1)!, { parent_hash: '0xABABABABABABABABABABABABABABABABABABABAB', parent_author: { fid: 7 } }), '7.0xabababababababababababababababababababab')
+  a.equal(roomOfMessage(parseEnvelope(v2)!, { parent_hash: '0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd', parent_author: { fid: 11 } }), '7.0xabababababababababababababababababababab')
+  a.equal(roomOfMessage(parseEnvelope(v1)!, {}), '')
+  a.equal(isRoomMessage({ text: v1 }), true)
+  a.equal(isRoomMessage({ text: 'vs-room: hi' }), false)
 })

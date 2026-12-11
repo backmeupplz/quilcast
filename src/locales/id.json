@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Gabung di Vibeshift",
   "Join this room to read and write.": "Gabung ke ruang ini untuk membaca dan menulis.",
   "Room password": "Kata sandi ruang",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift tidak memberikan kunci ruang. Coba lagi."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift tidak memberikan kunci ruang. Coba lagi.",
+  "Encrypted room message": "Pesan ruang terenkripsi"
 }

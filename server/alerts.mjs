@@ -16,7 +16,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { castText, isTrain, mutedText, PLURALS, proxied, quotesOf, wordsRe } from '../src/shared.ts'
+import { castText, isRoomMessage, isTrain, mutedText, PLURALS, proxied, quotesOf, wordsRe } from '../src/shared.ts'
 import { articleRootOf } from '../src/article.ts'
 import removed from '../src/removed.json' with { type: 'json' }
 import { keySigned } from './looks.mjs'
@@ -366,7 +366,7 @@ const sweep = (now) => {
 
 const nameOf = (u) => cut(String(u.display_name || (u.username && !u.username.startsWith('fid:') ? `@${u.username}` : `!${u.fid}`)), 60)
 const pathOf = (u) => `/u/${u.username && !u.username.startsWith('fid:') ? u.username : u.fid}`
-const excerpt = (c, lang) => cut(castText(c || {}).replace(/\s+/g, ' ').trim(), 140) || say(lang, 'Your cast')
+const excerpt = (c, lang) => isRoomMessage(c) ? say(lang, 'Encrypted room message') : cut(castText(c || {}).replace(/\s+/g, ' ').trim(), 140) || say(lang, 'Your cast')
 
 /** One push for a group, in `lang`. A `tag` makes the next one for the same cast (or the follows) replace it. */
 export function message(g, lang) {

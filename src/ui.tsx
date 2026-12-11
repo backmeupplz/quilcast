@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, ALERTS, articleNow, articleOf, back, follow, get, getJson, go, read, readArticle, save, mine, mineVersion, taps, tapped, myUser, got, posting, safeUrl, settings, users, type ArticleRead, type Cast, type User } from './api.ts'
 import { ARTICLE, cardOpening, coverOf, headOf, isArticle, segments, type Embed, type Part } from './article.ts'
-import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
+import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, isRoomMessage, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
 export { spaceOf }
 import type { AppMeta } from './miniapp.tsx'
 import { legacy } from './channels.ts'
@@ -16,6 +16,7 @@ import { holdTip, setHoldTip, tipOk, tipSheet, tipTold } from './tipask.ts'
 import { pinKey, pinnedCast, setPinnedCast, usePinnedCast } from './castpin.ts'
 import { noTranslate, offersTranslation, translatableFrom } from './lang.ts'
 import { bound, FIT, TAP_ZOOM, zoomAt, type Zoom } from './zoom.ts'
+import { openMessage, parseEnvelope, roomKeys, roomOfMessage, type Envelope, type RoomMedia } from './rooms.ts'
 
 // keys and crypto load only when someone signs in or writes
 export const w = () => import('./write.ts')
@@ -360,6 +361,39 @@ export const langName = (code: string) => {
 /** A cast's words, translated when it's in another language and the reader asked (or someone did before), and its
  *  embeds under them, less the inline custom emojis the words shown draw. */
 function Said({ c, full }: { c: Cast; full?: boolean }) {
+  const e = parseEnvelope(c.text || '')
+  return e ? <RoomSaid c={c} e={e} full={full} /> : <Words c={c} full={full} />
+}
+
+/** A Vibeshift room message out in a feed (rooms.ts): its words opened with the keys this device holds for the room,
+ *  or a sealed note when it holds none, and a way into the room either way. Nothing of it goes to the translator. */
+function RoomSaid({ c, e, full }: { c: Cast; e: Envelope; full?: boolean }) {
+  const room = roomOfMessage(e, c)
+  const [o, setO] = useState<{ text: string; media?: RoomMedia } | null>(null)
+  useEffect(() => {
+    let live = true
+    setO(null)
+    if (room) roomKeys(account?.fid, room).then((ks) => openMessage(room, c, ks)).then((r) => live && setO(r || null), () => {})
+    return () => void (live = false)
+  }, [c.hash, room, account?.fid])
+  return (
+    <>
+      {o ? (
+        <>
+          {o.text && (full ? <RichText text={o.text} /> : <Folded text={o.text} />)}
+          {o.media?.type === 'image' && <Media urls={[o.media.url]} images />}
+          {o.media?.type === 'video' && <Video src={o.media.url} />}
+        </>
+      ) : (
+        <div class="room-locked"><Icon d={P.shield} size={14} /> {t('Encrypted room message')}</div>
+      )}
+      {room && <a class="room-chip" href={`/rooms/${room}`} onClick={stop}><Icon d={P.reply} size={14} /> {t('Open room')}</a>}
+    </>
+  )
+}
+
+/** An ordinary cast's words (Said). */
+function Words({ c, full }: { c: Cast; full?: boolean }) {
   const text = castText(c)
   // the languages the reader reads (Settings → Don't translate from, and the app's own) get no translation at all
   const reads = noTranslate(lang, settings.noTranslate)
@@ -1158,7 +1192,7 @@ export function QuoteCard({ hash, c: given }: { hash?: string; c?: Cast }) {
   if (!c) return <div class="quote skeleton" />
   if (hides(c)) return <div class="quote muted">{t('Hidden by your mutes.')}</div>
   const { img, video, link, quote } = peekOf(urlsOf(c), quotedOf(c))
-  const text = castText(c, true).trim()
+  const text = isRoomMessage(c) ? t('Encrypted room message') : castText(c, true).trim()
   return (
     <a class="quote" href={`/c/${c.hash}`} onClick={stop}>
       <div class="meta"><Avatar u={c.author} size={18} link={false} /><b>{nameOf(c.author)}</b><span>@{handle(c.author)} · {ago(c.timestamp)}</span></div>
@@ -1647,6 +1681,8 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
   // a cast opened on its own page shows whatever mutes say
   if (gone || (!focus && hides(c, owner))) return null
   const sending = posting.get(c.hash) === c
+  // a room message is answered inside its room, sealed; a plain reply would land in the room in the clear
+  const envelope = parseEnvelope(c.text || ''), inRoom = envelope && roomOfMessage(envelope, c)
   const ch = channelOf(c.parent_url)
   const parentUser = c.parent_author?.fid ? users.get(c.parent_author.fid) : undefined
   const like = <button class={`act lk${liked ? ' on' : ''}${charge}`} aria-label={t('Like')} title={account?.done && account.fid !== c.author.fid && holdTip() ? t('Like (hold to tip $1)') : t('Like')} onPointerDown={press} onPointerUp={release} onPointerLeave={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()} onClick={() => (fired.current ? (fired.current = false) : toggle(1, !liked, c.reactions.likes_count))}><Icon d={P.like} fill={liked} /><span>{likes ? n(likes) : ''}</span></button>
@@ -1654,7 +1690,7 @@ export function CastCard({ c, focus, line, inThread, quotes = 0, owner, onTop, o
     <footer onClick={stop}>
       {/* Quorum mode's order is Like, Reply, Recast */}
       {settings.quorum && like}
-      <button class="act" aria-label={t('Reply')} onClick={() => requireAccount() && shell.compose({ parent: c })}><Icon d={P.reply} /><span>{c.replies.count ? n(c.replies.count) : ''}</span></button>
+      <button class="act" aria-label={t('Reply')} onClick={() => (inRoom ? go(`/rooms/${inRoom}`) : requireAccount() && shell.compose({ parent: c }))}><Icon d={P.reply} /><span>{c.replies.count ? n(c.replies.count) : ''}</span></button>
       <span class="wrap-menu">
         <button class={`act rc${recast ? ' on' : ''}`} aria-label={t('Recast or quote')} aria-haspopup="menu" onClick={() => setMenu(!menu)}><Icon d={P.recast} /><span>{recasts ? n(recasts) : ''}</span></button>
         {menu && (

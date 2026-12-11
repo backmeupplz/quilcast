@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "在 Vibeshift 上加入",
   "Join this room to read and write.": "加入這個房間即可閱讀和發言。",
   "Room password": "房間密碼",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift 沒有發放房間金鑰。請再試一次。"
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift 沒有發放房間金鑰。請再試一次。",
+  "Encrypted room message": "加密的房間訊息"
 }

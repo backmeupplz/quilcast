@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Tham gia trên Vibeshift",
   "Join this room to read and write.": "Tham gia phòng này để đọc và viết.",
   "Room password": "Mật khẩu phòng",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift chưa cấp khóa của phòng. Hãy thử lại."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift chưa cấp khóa của phòng. Hãy thử lại.",
+  "Encrypted room message": "Tin nhắn phòng đã mã hóa"
 }

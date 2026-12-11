@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { account, accounts, findUsers, go, idOf, loadUsers, myUser, posting, users, type Account, type Cast, type User } from './api.ts'
 import { lang, t } from './i18n.ts'
 import { GifPicker } from './gifs.tsx'
-import { castText, embedRoom, emojisSent, sendsAs, MAX_EMOJIS, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
+import { castText, isRoomMessage, embedRoom, emojisSent, sendsAs, MAX_EMOJIS, SEND_EMOJIS, unmarkdown, fillPost, safeUrl, TRAIN, format, n, isImg, isVid, linkify, markdown, holdsPicture, unholdPicture, pictureSpot, pictureToken, postMedia, remap, sentFiles, settlePicture, textLinks, TYPING_MENTION, withGif, type Format } from './shared.ts'
 import { ago, AppIcon, Avatar, composerActions, fetchCast, handle, Icon, launchApp, LinkCard, Media, Menu, nameOf, P, QuoteCard, RichText, toast, w, type CastAction, type Drafting } from './ui.tsx'
 import type { Draft, Scheduled, ThreadStart } from './write.ts'
 import { trainOk } from './trainask.ts'
@@ -765,7 +765,7 @@ export function Composer({ channel: initial, text = '', embeds: given = [], onDo
         {parent && !drafts && !scheduledOpen && (
           <div class="ctx">
             <Avatar u={parent.author} size={28} link={false} />
-            <div><b>{nameOf(parent.author)}</b> <span class="handle">@{handle(parent.author)}</span>{unmarkdown(castText(parent)) && <p>{unmarkdown(castText(parent)).slice(0, 200)}</p>}</div>
+            <div><b>{nameOf(parent.author)}</b> <span class="handle">@{handle(parent.author)}</span>{isRoomMessage(parent) ? <p>{t('Encrypted room message')}</p> : unmarkdown(castText(parent)) && <p>{unmarkdown(castText(parent)).slice(0, 200)}</p>}</div>
           </div>
         )}
         {gifs === 'gif' && <GifPicker cast start="trending" pick={gif} close={() => setGifs(false)} />}

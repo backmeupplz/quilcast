@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Unirse en Vibeshift",
   "Join this room to read and write.": "Únete a esta sala para leer y escribir.",
   "Room password": "Contraseña de la sala",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift no entregó las claves de la sala. Inténtalo de nuevo."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift no entregó las claves de la sala. Inténtalo de nuevo.",
+  "Encrypted room message": "Mensaje de sala cifrado"
 }

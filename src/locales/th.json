@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "เข้าร่วมบน Vibeshift",
   "Join this room to read and write.": "เข้าร่วมห้องนี้เพื่ออ่านและเขียน",
   "Room password": "รหัสผ่านห้อง",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ไม่ได้ให้กุญแจของห้อง ลองอีกครั้ง"
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ไม่ได้ให้กุญแจของห้อง ลองอีกครั้ง",
+  "Encrypted room message": "ข้อความห้องที่เข้ารหัส"
 }

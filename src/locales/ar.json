@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "انضم على Vibeshift",
   "Join this room to read and write.": "انضم إلى هذه الغرفة للقراءة والكتابة.",
   "Room password": "كلمة مرور الغرفة",
-  "Vibeshift didn't release the room's keys. Try again.": "لم يُصدر Vibeshift مفاتيح الغرفة. حاول مرة أخرى."
+  "Vibeshift didn't release the room's keys. Try again.": "لم يُصدر Vibeshift مفاتيح الغرفة. حاول مرة أخرى.",
+  "Encrypted room message": "رسالة غرفة مشفّرة"
 }

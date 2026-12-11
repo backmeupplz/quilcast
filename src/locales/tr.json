@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Vibeshift'te katıl",
   "Join this room to read and write.": "Okumak ve yazmak için bu odaya katıl.",
   "Room password": "Oda şifresi",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift odanın anahtarlarını vermedi. Tekrar dene."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift odanın anahtarlarını vermedi. Tekrar dene.",
+  "Encrypted room message": "Şifreli oda mesajı"
 }

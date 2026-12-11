@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Gå med på Vibeshift",
   "Join this room to read and write.": "Gå med i det här rummet för att läsa och skriva.",
   "Room password": "Rummets lösenord",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift lämnade inte ut rummets nycklar. Försök igen."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift lämnade inte ut rummets nycklar. Försök igen.",
+  "Encrypted room message": "Krypterat rumsmeddelande"
 }

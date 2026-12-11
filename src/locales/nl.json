@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Deelnemen op Vibeshift",
   "Join this room to read and write.": "Neem deel aan deze ruimte om te lezen en te schrijven.",
   "Room password": "Wachtwoord van de ruimte",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift heeft de sleutels van de ruimte niet vrijgegeven. Probeer het opnieuw."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift heeft de sleutels van de ruimte niet vrijgegeven. Probeer het opnieuw.",
+  "Encrypted room message": "Versleuteld ruimtebericht"
 }

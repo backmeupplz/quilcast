@@ -843,6 +843,8 @@ export const ROOM_PREFIX = 'Vibeshift room: '
 export const ROOM_ID = /^\d{1,15}\.0x[0-9a-f]{40}$/
 /** A room root: a top-level cast carrying the prefix (its replies are the room's messages, so it's never one). */
 export const isRoomRoot = (c: { text?: string; parent_hash?: string | null }) => !c.parent_hash && !!c.text?.startsWith(ROOM_PREFIX)
+/** A Vibeshift room message: a reply whose text is an encrypted envelope (rooms.ts parseEnvelope reads it). */
+export const isRoomMessage = (c: { text?: string } | null | undefined) => /^vs-room:v[12]:/.test(c?.text || '')
 export const roomName = (c: { text?: string }) => (c.text || '').slice(ROOM_PREFIX.length).trim()
 /** The room ID of a room's root cast, from its author and full hash (either hash case in, lowercase `0x` out). */
 export const roomIdOf = (c: { author: { fid: number }; hash: string }) =>

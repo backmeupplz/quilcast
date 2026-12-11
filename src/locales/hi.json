@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Vibeshift पर जुड़ें",
   "Join this room to read and write.": "पढ़ने और लिखने के लिए इस रूम से जुड़ें।",
   "Room password": "रूम का पासवर्ड",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ने रूम की कुंजियाँ जारी नहीं कीं। फिर से कोशिश करें।"
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ने रूम की कुंजियाँ जारी नहीं कीं। फिर से कोशिश करें।",
+  "Encrypted room message": "एन्क्रिप्टेड रूम संदेश"
 }

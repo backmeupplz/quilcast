@@ -7,7 +7,7 @@ import { account, accounts, amFollowing, articleNow, articleOf, isMe, askUser, b
 import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
-import { castText, composeLink, imagesIn, listMatch, listWords, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
+import { castText, isRoomMessage, composeLink, imagesIn, listMatch, listWords, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
 import { ago, AppIcon, copyText, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
@@ -829,7 +829,7 @@ function NoteRow({ g }: { g: Group }) {
 // the link, one that only quotes another cast says so
 function NotePeek({ c }: { c: Cast }) {
   const raw = castText(c)
-  const text = unmarkdown(raw)
+  const text = isRoomMessage(c) ? t('Encrypted room message') : unmarkdown(raw)
   // a picture the text puts in with Markdown reads as nothing in the text, so it shows here as the thumbnail
   const { img = text ? undefined : imagesIn(raw)[0], video, link, quote } = peekOf(text ? [] : urlsOf(c), text ? undefined : quotedOf(c))
   return img ? <Img class="qimg" src={sized(img, 'w=240')} /> : video ? <VidPeek small /> : <span class="note-cast">{text || link || (quote && quotedLine(quote)) || (c.author.fid === account?.fid ? t('Your cast') : t('Cast'))}</span>

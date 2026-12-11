@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Vibeshift에서 참여",
   "Join this room to read and write.": "이 방에 참여하면 읽고 쓸 수 있어요.",
   "Room password": "방 비밀번호",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift가 방 키를 내주지 않았어요. 다시 시도하세요."
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift가 방 키를 내주지 않았어요. 다시 시도하세요.",
+  "Encrypted room message": "암호화된 방 메시지"
 }

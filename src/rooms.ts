@@ -58,6 +58,11 @@ export function parseEnvelope(text: string): Envelope | null {
   return { v: v as 1 | 2, room, payload, key: k !== undefined ? +k : 1 }
 }
 
+/** The room a message belongs to: a v2 envelope names it, a v1 message answers the room's root. '' when that can't
+ *  be told (a v1 envelope whose parent isn't known). */
+export const roomOfMessage = (e: Envelope, c: { parent_hash?: string | null; parent_author?: { fid: number | null } | null }) =>
+  e.room ?? (c.parent_hash && c.parent_author?.fid ? `${c.parent_author.fid}.${lower0x(c.parent_hash)}` : '')
+
 const lower0x = (h: string) => (h.startsWith('0x') ? h : '0x' + h).toLowerCase()
 /** The authenticated data the envelope is bound to: the room, who signed the reply and, for v2, the room message it
  *  answers. A rotated key adds its version, so a seal made for key 2 never opens under key 3. */

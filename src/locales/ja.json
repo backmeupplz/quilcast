@@ -1568,5 +1568,6 @@
   "Join on Vibeshift": "Vibeshiftで参加",
   "Join this room to read and write.": "このルームに参加すると読み書きできます。",
   "Room password": "ルームのパスワード",
-  "Vibeshift didn't release the room's keys. Try again.": "Vibeshiftがルームの鍵を渡しませんでした。もう一度お試しください。"
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshiftがルームの鍵を渡しませんでした。もう一度お試しください。",
+  "Encrypted room message": "暗号化されたルームメッセージ"
 }
