@@ -1511,7 +1511,6 @@
   "Appearance": "外観",
   "Connect this device": "このデバイスを接続",
   "Featured rooms": "注目のルーム",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift でこのルームに参加し、読み書きするにはこのデバイスを接続してください。",
   "No rooms are featured right now.": "現在注目のルームはありません。",
   "Open in Vibeshift": "Vibeshift で開く",
   "Open room": "ルームを開く",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Quilcastが開いている間、あなたのデバイスがリクエストした人を入れます。",
   "{name} asks to join.": "{name}が参加をリクエストしています。",
   "{name} lets people into this room. Only its members can read it.": "{name}がこのルームに人を入れます。読めるのはメンバーだけです。",
-  "You were removed from this room.": "このルームから削除されました。"
+  "You were removed from this room.": "このルームから削除されました。",
+  "Join on Vibeshift": "Vibeshiftで参加",
+  "Join this room to read and write.": "このルームに参加すると読み書きできます。",
+  "Room password": "ルームのパスワード",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshiftがルームの鍵を渡しませんでした。もう一度お試しください。"
 }

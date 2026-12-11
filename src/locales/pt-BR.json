@@ -1511,7 +1511,6 @@
   "Appearance": "Aparência",
   "Connect this device": "Conectar este dispositivo",
   "Featured rooms": "Salas em destaque",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Entre nesta sala no Vibeshift e depois conecte aqui este dispositivo para ler e escrever.",
   "No rooms are featured right now.": "Não há salas em destaque agora.",
   "Open in Vibeshift": "Abrir no Vibeshift",
   "Open room": "Abrir sala",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Seu dispositivo deixa entrar quem pedir, enquanto o Quilcast estiver aberto nele.",
   "{name} asks to join.": "{name} pede para entrar.",
   "{name} lets people into this room. Only its members can read it.": "{name} deixa as pessoas entrarem nesta sala. Só os membros podem lê-la.",
-  "You were removed from this room.": "Você foi removido desta sala."
+  "You were removed from this room.": "Você foi removido desta sala.",
+  "Join on Vibeshift": "Entrar pelo Vibeshift",
+  "Join this room to read and write.": "Entre nesta sala para ler e escrever.",
+  "Room password": "Senha da sala",
+  "Vibeshift didn't release the room's keys. Try again.": "O Vibeshift não liberou as chaves da sala. Tente de novo."
 }

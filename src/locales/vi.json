@@ -1511,7 +1511,6 @@
   "Appearance": "Giao diện",
   "Connect this device": "Kết nối thiết bị này",
   "Featured rooms": "Phòng nổi bật",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Tham gia phòng này trên Vibeshift, rồi kết nối thiết bị này tại đây để đọc và viết.",
   "No rooms are featured right now.": "Hiện chưa có phòng nào nổi bật.",
   "Open in Vibeshift": "Mở trong Vibeshift",
   "Open room": "Mở phòng",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Thiết bị của bạn cho bất kỳ ai xin vào, khi Quilcast đang mở trên đó.",
   "{name} asks to join.": "{name} xin vào.",
   "{name} lets people into this room. Only its members can read it.": "{name} cho mọi người vào phòng này. Chỉ thành viên mới đọc được.",
-  "You were removed from this room.": "Bạn đã bị xoá khỏi phòng này."
+  "You were removed from this room.": "Bạn đã bị xoá khỏi phòng này.",
+  "Join on Vibeshift": "Tham gia trên Vibeshift",
+  "Join this room to read and write.": "Tham gia phòng này để đọc và viết.",
+  "Room password": "Mật khẩu phòng",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift chưa cấp khóa của phòng. Hãy thử lại."
 }

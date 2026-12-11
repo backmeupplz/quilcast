@@ -1511,7 +1511,6 @@
   "Appearance": "รูปลักษณ์",
   "Connect this device": "เชื่อมต่ออุปกรณ์นี้",
   "Featured rooms": "ห้องแนะนำ",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "เข้าร่วมห้องนี้บน Vibeshift แล้วเชื่อมต่ออุปกรณ์นี้ที่นี่เพื่ออ่านและเขียน",
   "No rooms are featured right now.": "ตอนนี้ยังไม่มีห้องแนะนำ",
   "Open in Vibeshift": "เปิดใน Vibeshift",
   "Open room": "เปิดห้อง",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "อุปกรณ์ของคุณจะให้ทุกคนที่ขอเข้า ขณะที่ Quilcast เปิดอยู่บนอุปกรณ์นั้น",
   "{name} asks to join.": "{name} ขอเข้าร่วม",
   "{name} lets people into this room. Only its members can read it.": "{name} ให้คนเข้าห้องนี้ มีแค่สมาชิกที่อ่านได้",
-  "You were removed from this room.": "คุณถูกนำออกจากห้องนี้แล้ว"
+  "You were removed from this room.": "คุณถูกนำออกจากห้องนี้แล้ว",
+  "Join on Vibeshift": "เข้าร่วมบน Vibeshift",
+  "Join this room to read and write.": "เข้าร่วมห้องนี้เพื่ออ่านและเขียน",
+  "Room password": "รหัสผ่านห้อง",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ไม่ได้ให้กุญแจของห้อง ลองอีกครั้ง"
 }

@@ -1,6 +1,6 @@
 // /api/rooms/<op>: Vibeshift Rooms (encrypted chat rooms kept as casts on the Farcaster network, src/rooms.ts).
-// Discovery of featured rooms needs no sign-in, and the connected-clients key exchange carries only a device's
-// public key and its sealed answer — but Vibeshift's API answers only origins it knows, so the browser's calls
+// Discovery of featured rooms needs no sign-in, and the connected-clients key exchange carries a device's public
+// key, the account signer's proof and its sealed answer (and, joining a password room, the password the member typed) — but Vibeshift's API answers only origins it knows, so the browser's calls
 // pass through here like direct casts do (dm.mjs). Nothing is stored or logged: requests are relayed and the
 // answers go back, and the room keys themselves are sealed to a key that never leaves the member's browser.
 import { fail, fresh, readJson as json } from './net.mjs'

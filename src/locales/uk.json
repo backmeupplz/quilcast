@@ -1511,7 +1511,6 @@
   "Appearance": "Вигляд",
   "Connect this device": "Підключити цей пристрій",
   "Featured rooms": "Вибрані кімнати",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Приєднайтеся до цієї кімнати у Vibeshift, а потім підключіть цей пристрій тут, щоб читати й писати.",
   "No rooms are featured right now.": "Наразі немає вибраних кімнат.",
   "Open in Vibeshift": "Відкрити у Vibeshift",
   "Open room": "Відкрити кімнату",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Твій пристрій впускає кожного, хто попросить, поки на ньому відкритий Quilcast.",
   "{name} asks to join.": "{name} просить увійти.",
   "{name} lets people into this room. Only its members can read it.": "{name} впускає людей до цієї кімнати. Читати її можуть лише учасники.",
-  "You were removed from this room.": "Тебе видалили з цієї кімнати."
+  "You were removed from this room.": "Тебе видалили з цієї кімнати.",
+  "Join on Vibeshift": "Приєднатися у Vibeshift",
+  "Join this room to read and write.": "Приєднайтеся до цієї кімнати, щоб читати й писати.",
+  "Room password": "Пароль кімнати",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift не видав ключі кімнати. Спробуйте ще раз."
 }

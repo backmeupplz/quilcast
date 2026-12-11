@@ -1511,7 +1511,6 @@
   "Appearance": "화면",
   "Connect this device": "이 기기 연결하기",
   "Featured rooms": "추천 룸",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift에서 이 룸에 가입한 다음, 읽고 쓰려면 이 기기를 여기서 연결하세요.",
   "No rooms are featured right now.": "지금은 추천 룸이 없습니다.",
   "Open in Vibeshift": "Vibeshift에서 열기",
   "Open room": "룸 열기",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Quilcast가 열려 있는 동안 기기가 요청한 사람을 들여보내요.",
   "{name} asks to join.": "{name} 님이 참여를 요청했어요.",
   "{name} lets people into this room. Only its members can read it.": "{name} 님이 이 방에 사람을 들여보내요. 멤버만 읽을 수 있어요.",
-  "You were removed from this room.": "이 방에서 내보내졌어요."
+  "You were removed from this room.": "이 방에서 내보내졌어요.",
+  "Join on Vibeshift": "Vibeshift에서 참여",
+  "Join this room to read and write.": "이 방에 참여하면 읽고 쓸 수 있어요.",
+  "Room password": "방 비밀번호",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift가 방 키를 내주지 않았어요. 다시 시도하세요."
 }

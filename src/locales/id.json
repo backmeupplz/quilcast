@@ -1511,7 +1511,6 @@
   "Appearance": "Tampilan",
   "Connect this device": "Hubungkan perangkat ini",
   "Featured rooms": "Ruang unggulan",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Gabung ke ruang ini di Vibeshift, lalu hubungkan perangkat ini di sini untuk membaca dan menulis.",
   "No rooms are featured right now.": "Tidak ada ruang unggulan saat ini.",
   "Open in Vibeshift": "Buka di Vibeshift",
   "Open room": "Buka ruang",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Perangkatmu mengizinkan setiap orang yang meminta untuk masuk selama Quilcast terbuka di sana.",
   "{name} asks to join.": "{name} minta bergabung.",
   "{name} lets people into this room. Only its members can read it.": "{name} mengizinkan orang masuk ke ruang ini. Hanya anggotanya yang bisa membacanya.",
-  "You were removed from this room.": "Kamu dikeluarkan dari ruang ini."
+  "You were removed from this room.": "Kamu dikeluarkan dari ruang ini.",
+  "Join on Vibeshift": "Gabung di Vibeshift",
+  "Join this room to read and write.": "Gabung ke ruang ini untuk membaca dan menulis.",
+  "Room password": "Kata sandi ruang",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift tidak memberikan kunci ruang. Coba lagi."
 }

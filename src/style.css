@@ -1900,6 +1900,8 @@ body:has(.wa-bar) .space-bar { bottom: calc(64px + env(safe-area-inset-bottom));
 .room-status svg { flex: none; }
 .room-bar-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .room-rotated { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.room-pw { display: flex; gap: 8px; align-items: center; }
+.room-pw input { width: 160px; min-width: 0; padding: 6px 10px; }
 .room-waiting { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 /* a run of messages this device can't open: one quiet pill with a few of the faces behind it */
 .room-sealed { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin: 8px 0; padding: 3px 12px 3px 4px; border-radius: calc(99px * var(--rs, 1)); background: var(--soft); color: var(--muted); font-size: 12px; }

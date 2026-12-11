@@ -1511,7 +1511,6 @@
   "Appearance": "Weergave",
   "Connect this device": "Dit apparaat verbinden",
   "Featured rooms": "Uitgelichte kamers",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Word lid van deze kamer op Vibeshift en verbind dan hier dit apparaat om te lezen en te schrijven.",
   "No rooms are featured right now.": "Er zijn nu geen uitgelichte kamers.",
   "Open in Vibeshift": "Openen in Vibeshift",
   "Open room": "Kamer openen",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Je apparaat laat iedereen binnen die het vraagt, zolang Quilcast erop openstaat.",
   "{name} asks to join.": "{name} vraagt om mee te doen.",
   "{name} lets people into this room. Only its members can read it.": "{name} laat mensen in deze ruimte. Alleen leden kunnen haar lezen.",
-  "You were removed from this room.": "Je bent uit deze ruimte verwijderd."
+  "You were removed from this room.": "Je bent uit deze ruimte verwijderd.",
+  "Join on Vibeshift": "Deelnemen op Vibeshift",
+  "Join this room to read and write.": "Neem deel aan deze ruimte om te lezen en te schrijven.",
+  "Room password": "Wachtwoord van de ruimte",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift heeft de sleutels van de ruimte niet vrijgegeven. Probeer het opnieuw."
 }

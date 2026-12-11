@@ -670,6 +670,12 @@ export async function deviceProof(body: string) {
   return { key: h['x-key'], ts: Number(h['x-ts']), sig: h['x-sig'] }
 }
 
+/** The account's Hypersnap signer, which vouches for this device when it joins a Vibeshift room (rooms.ts join). */
+export async function roomSigner(a = account!) {
+  await ensureSigner(fresh(a))
+  return signerOf(fresh(a)).catch(() => replaceSigner(fresh(a)).then(() => signerOf(fresh(a))))
+}
+
 // --- X crossposting (Settings → X crossposting): Quilcast's crossposting service, server/crosspost.mjs ---
 
 export type Crosspost = { handle?: string; on?: boolean; off?: boolean; error?: string }

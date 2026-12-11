@@ -1511,7 +1511,6 @@
   "Appearance": "المظهر",
   "Connect this device": "اربط هذا الجهاز",
   "Featured rooms": "غرف مميزة",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "انضم إلى هذه الغرفة على Vibeshift، ثم اربط هذا الجهاز هنا للقراءة والكتابة.",
   "No rooms are featured right now.": "لا توجد غرف مميزة الآن.",
   "Open in Vibeshift": "افتح في Vibeshift",
   "Open room": "افتح الغرفة",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "يسمح جهازك بدخول كل من يطلب، ما دام Quilcast مفتوحًا عليه.",
   "{name} asks to join.": "{name} يطلب الانضمام.",
   "{name} lets people into this room. Only its members can read it.": "{name} يسمح للناس بدخول هذه الغرفة. لا يقرؤها إلا أعضاؤها.",
-  "You were removed from this room.": "تمت إزالتك من هذه الغرفة."
+  "You were removed from this room.": "تمت إزالتك من هذه الغرفة.",
+  "Join on Vibeshift": "انضم على Vibeshift",
+  "Join this room to read and write.": "انضم إلى هذه الغرفة للقراءة والكتابة.",
+  "Room password": "كلمة مرور الغرفة",
+  "Vibeshift didn't release the room's keys. Try again.": "لم يُصدر Vibeshift مفاتيح الغرفة. حاول مرة أخرى."
 }

@@ -4,11 +4,12 @@
 // Room rules, membership and the room keys live on Vibeshift's backend; the casts themselves ride any node, so
 // this client reads the room like any other thread and publishes through the ordinary signed write. Keys reach a
 // device through Vibeshift's connected-clients flow: an RSA-OAEP key generated here and never extractable gets the
-// room's AES keys sealed to it once the member approves in Vibeshift (the two calls relay through server/rooms.mjs,
-// since Vibeshift's API answers only origins it knows). Room keys are secrets: they're sealed in the vault
+// room's AES keys sealed to it once the member approves in Vibeshift, or at once when the account's signer vouches
+// for the device and the room's rules let it in (join; a room's password, when it has one, rides along once). The
+// calls relay through server/rooms.mjs, since Vibeshift's API answers only origins it knows. Room keys are secrets: they're sealed in the vault
 // (keys.ts), one entry per account and room, and nothing about them goes to localStorage.
 import { fromNode, type Part } from './article.ts'
-import { kv, seal, unseal } from './keys.ts'
+import { hex, kv, seal, unseal } from './keys.ts'
 import { MENTION_NAME, ROOM_ID } from './shared.ts'
 
 /** Vibeshift's site, where rooms are joined, approved and created. */
@@ -201,17 +202,30 @@ export const discover = async (): Promise<Listed[]> => {
 
 /** Ask Vibeshift to release `room`'s keys to this device for `fid`: `open` gets the approval URL (open it in a
  *  top-level tab), the member approves there within five minutes, and the sealed keys that come back unwrap here.
+ *  When the room's creator enabled this origin for every member, Vibeshift answers `approved` and no tab is needed.
  *  Resolves null when no approval came in time; throws when Vibeshift refused outright (the room's creator never
  *  enabled this origin, say). A claim consumes its request: connecting again means approving again. */
 export async function claim(fid: number, room: string, open: (url: string) => void): Promise<Record<string, string> | null> {
   const start = await post({ action: 'start', room, fid, deviceKey: (await deviceKey(fid)).spki })
   const s = await said(start)
-  if (!start.ok || typeof s?.id !== 'string' || typeof s?.claimToken !== 'string' || typeof s?.approvalUrl !== 'string') throw await refused(s)
-  open(s.approvalUrl)
+  if (!start.ok || typeof s?.id !== 'string' || typeof s?.claimToken !== 'string' || (!s.approved && typeof s?.approvalUrl !== 'string')) throw await refused(s)
+  // only ever Vibeshift's page: its answer has named other hosts (https://0.0.0.0:3000/rooms/connect…)
+  if (!s.approved) open(onVibeshift(s.approvalUrl))
+  return collect(fid, s.id, s.claimToken, !!s.approved)
+}
+
+/** `url`'s path and query on Vibeshift's own origin, whatever host it named. */
+const onVibeshift = (url: string) => {
+  const u = new URL(url, VIBESHIFT)
+  return VIBESHIFT + u.pathname + u.search
+}
+
+/** Claim an approved (or soon approved) request and open its sealed keys; null when approval never came. */
+async function collect(fid: number, id: string, claimToken: string, now: boolean) {
   // approval expires in five minutes; three seconds a ask covers it, and the clock here may run behind
   for (let i = 0; i < 110; i++) {
-    await new Promise((r) => setTimeout(r, 3000))
-    const r = await post({ action: 'claim', id: s.id, claimToken: s.claimToken }).catch(() => null)
+    if (!now || i) await new Promise((r) => setTimeout(r, 3000))
+    const r = await post({ action: 'claim', id, claimToken }).catch(() => null)
     if (!r || r.status === 202) continue
     const j = await said(r)
     if (!r.ok) throw await refused(j)
@@ -220,6 +234,35 @@ export async function claim(fid: number, room: string, open: (url: string) => vo
     return keys
   }
   return null
+}
+
+/** What the account's signer signs to join a room straight from here (Vibeshift's `join`, purpose
+ *  `vibeshift-room-admit-v1`): this origin, the room, the account and the device key, a fresh nonce and an expiry. */
+export const admitMessage = (origin: string, room: string, fid: number, deviceKey: string, signer: string, nonce: string, expiresAt: number) =>
+  JSON.stringify(['vibeshift-room-admit-v1', VIBESHIFT, origin, room, fid, deviceKey, 'hypersnap', signer, nonce, expiresAt])
+
+/** A refusal from a direct join: Vibeshift's own words, its `code` (room_password_required, room_invite_only…) and,
+ *  when only Vibeshift's own page can admit the account, that page. */
+export type Refusal = Error & { code?: string; joinUrl?: string; status?: number }
+
+/** Join `room` as `fid` (or connect another device of a member) with no stop at Vibeshift: the account's Hypersnap
+ *  signer vouches for this device's key and Vibeshift checks the room's rules on the spot — invites, linked wallets'
+ *  tokens, and `password` when it asks for one (sent once, never kept). Works only in rooms whose creator enabled this
+ *  origin; throws a Refusal otherwise. Every try signs a new nonce. */
+export async function join(fid: number, room: string, signer: { pub: Uint8Array; sign: (m: Uint8Array) => Promise<Uint8Array> }, password?: string) {
+  const d = (await deviceKey(fid)).spki
+  const pub = '0x' + hex(signer.pub)
+  const nonce = b64u(crypto.getRandomValues(new Uint8Array(16)))
+  // Vibeshift takes at most two minutes ahead; one leaves room for a clock that runs fast
+  const expiresAt = Date.now() + 60_000
+  const signature = '0x' + hex(await signer.sign(new TextEncoder().encode(admitMessage(location.origin, room, fid, d, pub, nonce, expiresAt))))
+  const r = await post({ action: 'join', room, fid, deviceKey: d, ...(password && { password }), proof: { signer: pub, signature, keyOn: 'hypersnap', nonce, expiresAt } })
+  const j = await said(r)
+  if (!r.ok || typeof j?.id !== 'string' || typeof j?.claimToken !== 'string')
+    throw Object.assign(refused(j), { status: r.status, code: typeof j?.code === 'string' ? j.code : undefined, joinUrl: typeof j?.joinUrl === 'string' && j.joinUrl.startsWith(VIBESHIFT + '/') ? j.joinUrl : undefined }) as Refusal
+  const keys = await collect(fid, j.id, j.claimToken, true)
+  if (!keys) throw new Error("Vibeshift didn't release the room's keys. Try again.")
+  return keys
 }
 
 /** Room keys sealed to this device (RSA-OAEP, SHA-256), opened: versions as decimal strings, 32-byte keys as unpadded

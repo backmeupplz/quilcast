@@ -8,10 +8,10 @@ import { account, byName, get, loadUsers, mine as myLikes, posting, taps, tapped
 import { lang, t, tn } from './i18n.ts'
 import { isRoomRoot, MENTION_NAME, mentionTries, n, ROOM_ID, roomIdOf, roomName } from './shared.ts'
 import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, RichText, toast, useRerenderOn, userPath, w } from './ui.tsx'
-import { post } from './write.ts'
+import { post, roomSigner } from './write.ts'
 import { hostedSlug } from './roomhost.ts'
 import { asksIn, HostedBar, HostedPeople, NewRoom, useHosted } from './roomhostui.tsx'
-import { bytes, claim, discover, encrypt, forgetRoom, keepRoomKeys, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type RoomMedia, type RoomReply } from './rooms.ts'
+import { bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
 
 type Open = { e: Envelope; text: string; media?: RoomMedia } | null
 /** Public reaction counts the bulk refetch fills in (v2 casts by hash). */
@@ -254,9 +254,9 @@ export function RoomView({ id }: { id: string }) {
       <div class="dm room">
         <div class="room-bar">
           {h.hosted ? <HostedBar h={h} member={member} mine={root.author.fid === account?.fid} /> : <>
-            <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room on Vibeshift, then connect this device here to read and write.')}</span>
+            <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room to read and write.')}</span>
             <span class="room-bar-acts">
-              {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} />}
+              {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} label={t('Join')} />}
             </span>
             {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
           </>}
@@ -320,35 +320,71 @@ export function RoomView({ id }: { id: string }) {
   )
 }
 
-/** Get the room's keys released to this device: approve in the tab Vibeshift opens. */
-function Connect({ roomId, onKeys }: { roomId: string; onKeys: (ks: Record<string, string>) => void }) {
-  const [busy, setBusy] = useState(false)
-  const go = async () => {
-    setBusy(true)
+/** Get the room's keys released to this device. First straight from here (rooms.ts join), asking for the room's
+ *  password when it has one; when Vibeshift wants the member on its own page (a gated room, or one whose creator
+ *  hasn't enabled Quilcast), the older way: join there, then approve this device in the tab Vibeshift opens. */
+function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Record<string, string>) => void; label?: string }) {
+  const [busy, setBusy] = useState<'' | 'join' | 'tab'>('')
+  // the room's password, while Vibeshift asks for one; never kept past this prompt
+  const [pw, setPw] = useState<string | null>(null)
+  // Vibeshift's own join page, once a direct join was turned away
+  const [host, setHost] = useState<string | null>(null)
+  const got = async (ks: Record<string, string>) => {
+    await keepRoomKeys(account!.fid!, roomId, ks)
+    onKeys(ks)
+    toast(t('This device is connected.'))
+  }
+  const direct = async (e?: Event) => {
+    e?.preventDefault()
+    setBusy('join')
+    try {
+      await got(await join(account!.fid!, roomId, await roomSigner(), pw || undefined))
+      setPw(null)
+    } catch (err) {
+      const r = err as Refusal
+      if (r.code === 'room_password_required') setPw('')
+      else {
+        // a wrong or rate-limited password can be tried again; a refusal also offers Vibeshift's own page, with Join
+        // still there (a 503 or a dropped connection can pass)
+        if (r.status && !r.code?.startsWith('room_password_')) setPw(null), setHost(r.joinUrl || `${VIBESHIFT}/rooms?room=${roomId}`)
+        toast(r.message)
+      }
+    }
+    setBusy('')
+  }
+  const approve = async () => {
+    setBusy('tab')
     // the tab opens inside the tap, before the request goes, so the browser doesn't count it a popup
     const tab = window.open('', '_blank')
     try {
       const ks = await claim(account!.fid!, roomId, (url) => (tab ? (tab.location.href = url) : window.open(url, '_blank')))
-      if (ks) {
-        await keepRoomKeys(account!.fid!, roomId, ks)
-        onKeys(ks)
-        toast(t('This device is connected.'))
-        tab?.close()
-      } else {
-        tab?.close()
-        toast(t("Vibeshift didn't get an approval in time. Connect again to try once more."))
-      }
+      tab?.close()
+      if (ks) await got(ks)
+      else toast(t("Vibeshift didn't get an approval in time. Connect again to try once more."))
     } catch (e: any) {
       tab?.close()
       toast(e.message)
     }
-    setBusy(false)
+    setBusy('')
   }
-  return busy ? (
-    <small class="room-waiting"><span class="pulse" /> {t('Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.')}</small>
-  ) : (
-    <button class="btn small" onClick={() => void go()}>{t('Connect this device')}</button>
-  )
+  if (busy === 'tab') return <small class="room-waiting"><span class="pulse" /> {t('Waiting for approval — Vibeshift has opened in a new tab. Approve this device there; you have five minutes.')}</small>
+  if (pw != null)
+    return (
+      <form class="room-pw" onSubmit={direct}>
+        <input type="password" value={pw} placeholder={t('Room password')} aria-label={t('Room password')} autoComplete="off" onInput={(e) => setPw(e.currentTarget.value)} autoFocus />
+        <button class="btn small" disabled={!!busy || !pw}>{t('Join')}</button>
+      </form>
+    )
+  const joinBtn = <button class="btn small" disabled={!!busy} onClick={() => void direct()}>{busy ? t('Joining…') : label || t('Connect this device')}</button>
+  if (host)
+    return (
+      <>
+        {label && joinBtn}
+        <a class="btn small ghost" href={host} target="_blank" rel="noopener">{t('Join on Vibeshift')}</a>
+        <button class="btn small" onClick={() => void approve()}>{t('Connect this device')}</button>
+      </>
+    )
+  return joinBtn
 }
 
 function Message({ x, o, meta, own, first, last, quote, onReply }: { x: RoomReply; o?: Open; meta: Meta; own?: boolean; first: boolean; last: boolean; quote?: { fid: number; text?: string }; onReply?: () => void }) {

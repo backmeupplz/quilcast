@@ -1511,7 +1511,6 @@
   "Appearance": "Utseende",
   "Connect this device": "Anslut den här enheten",
   "Featured rooms": "Utvalda rum",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Gå med i det här rummet på Vibeshift och anslut sedan den här enheten här för att läsa och skriva.",
   "No rooms are featured right now.": "Inga rum är utvalda just nu.",
   "Open in Vibeshift": "Öppna i Vibeshift",
   "Open room": "Öppna rummet",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Din enhet släpper in alla som frågar, medan Quilcast är öppet på den.",
   "{name} asks to join.": "{name} ber om att gå med.",
   "{name} lets people into this room. Only its members can read it.": "{name} släpper in folk i det här rummet. Bara medlemmar kan läsa det.",
-  "You were removed from this room.": "Du har tagits bort från det här rummet."
+  "You were removed from this room.": "Du har tagits bort från det här rummet.",
+  "Join on Vibeshift": "Gå med på Vibeshift",
+  "Join this room to read and write.": "Gå med i det här rummet för att läsa och skriva.",
+  "Room password": "Rummets lösenord",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift lämnade inte ut rummets nycklar. Försök igen."
 }

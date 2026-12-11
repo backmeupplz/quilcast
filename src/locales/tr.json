@@ -1511,7 +1511,6 @@
   "Appearance": "Görünüm",
   "Connect this device": "Bu cihazı bağla",
   "Featured rooms": "Öne çıkan odalar",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "Vibeshift üzerinde bu odaya katıl, sonra okumak ve yazmak için bu cihazı burada bağla.",
   "No rooms are featured right now.": "Şu anda öne çıkan oda yok.",
   "Open in Vibeshift": "Vibeshift içinde aç",
   "Open room": "Odayı aç",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "Cihazın, üzerinde Quilcast açıkken isteyen herkesi içeri alır.",
   "{name} asks to join.": "{name} katılmak istiyor.",
   "{name} lets people into this room. Only its members can read it.": "{name} insanları bu odaya alıyor. Yalnızca üyeleri okuyabilir.",
-  "You were removed from this room.": "Bu odadan çıkarıldın."
+  "You were removed from this room.": "Bu odadan çıkarıldın.",
+  "Join on Vibeshift": "Vibeshift'te katıl",
+  "Join this room to read and write.": "Okumak ve yazmak için bu odaya katıl.",
+  "Room password": "Oda şifresi",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift odanın anahtarlarını vermedi. Tekrar dene."
 }

@@ -1511,7 +1511,6 @@
   "Appearance": "外觀",
   "Connect this device": "連結此裝置",
   "Featured rooms": "精選房間",
-  "Join this room on Vibeshift, then connect this device here to read and write.": "在 Vibeshift 上加入這個房間，然後在此連結此裝置即可讀寫。",
   "No rooms are featured right now.": "目前沒有精選房間。",
   "Open in Vibeshift": "在 Vibeshift 中開啟",
   "Open room": "開啟房間",
@@ -1565,5 +1564,9 @@
   "Your device lets each person in when they ask, while Quilcast is open on it.": "只要裝置上開著 Quilcast，它就會讓每個請求的人進入。",
   "{name} asks to join.": "{name} 請求加入。",
   "{name} lets people into this room. Only its members can read it.": "{name} 讓人們進入這個房間。只有成員能閱讀。",
-  "You were removed from this room.": "你已被移出這個房間。"
+  "You were removed from this room.": "你已被移出這個房間。",
+  "Join on Vibeshift": "在 Vibeshift 上加入",
+  "Join this room to read and write.": "加入這個房間即可閱讀和發言。",
+  "Room password": "房間密碼",
+  "Vibeshift didn't release the room's keys. Try again.": "Vibeshift 沒有發放房間金鑰。請再試一次。"
 }
