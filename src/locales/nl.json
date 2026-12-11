@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Neem deel aan deze ruimte om te lezen en te schrijven.",
   "Room password": "Wachtwoord van de ruimte",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift heeft de sleutels van de ruimte niet vrijgegeven. Probeer het opnieuw.",
-  "Encrypted room message": "Versleuteld ruimtebericht"
+  "Encrypted room message": "Versleuteld ruimtebericht",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "De maker van deze ruimte heeft Quilcast er niet voor aangezet, en laat het misschien bewust uit. Je kunt de ruimte nog steeds lezen op Vibeshift, of de maker vragen Quilcast aan te zetten in de instellingen van de ruimte.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Deze ruimte is alleen op uitnodiging. Vraag de maker om een uitnodiging, word dan lid op Vibeshift en verbind dit apparaat.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "Je gekoppelde wallets hebben niet wat deze ruimte vraagt. Vibeshift laat de eisen zien.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Deze ruimte heeft regels die alleen Vibeshift controleert. Word lid op Vibeshift en verbind daarna dit apparaat.",
+  "This room isn’t taking new members right now.": "Deze ruimte neemt nu geen nieuwe leden aan.",
+  "This room’s creator has removed you from it.": "De maker van deze ruimte heeft je eruit verwijderd.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "De moderators van Vibeshift hebben deze ruimte gepauzeerd, dus ze neemt voorlopig geen nieuwe leden aan."
 }

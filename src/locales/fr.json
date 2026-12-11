@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Rejoignez ce salon pour lire et écrire.",
   "Room password": "Mot de passe du salon",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift n'a pas transmis les clés du salon. Réessayez.",
-  "Encrypted room message": "Message de salon chiffré"
+  "Encrypted room message": "Message de salon chiffré",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "La personne qui a créé ce salon n’y a pas activé Quilcast, et elle peut le laisser désactivé exprès. Tu peux toujours lire le salon sur Vibeshift, ou lui demander d’activer Quilcast dans les réglages du salon.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Ce salon est sur invitation uniquement. Demande une invitation à la personne qui l’a créé, puis rejoins-le sur Vibeshift et connecte cet appareil.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "Tes wallets liés ne détiennent pas ce que demande ce salon. Vibeshift en affiche les conditions.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ce salon a des règles que seul Vibeshift vérifie. Rejoins-le sur Vibeshift, puis connecte cet appareil.",
+  "This room isn’t taking new members right now.": "Ce salon n’accepte pas de nouveaux membres pour le moment.",
+  "This room’s creator has removed you from it.": "La personne qui a créé ce salon t’en a retiré.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Les modérateurs de Vibeshift ont mis ce salon en pause, il n’accepte donc pas de nouveaux membres pour l’instant."
 }

@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Gå med i det här rummet för att läsa och skriva.",
   "Room password": "Rummets lösenord",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift lämnade inte ut rummets nycklar. Försök igen.",
-  "Encrypted room message": "Krypterat rumsmeddelande"
+  "Encrypted room message": "Krypterat rumsmeddelande",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "Den som skapade rummet har inte slagit på Quilcast för det, och kanske låter det vara avstängt med flit. Du kan fortfarande läsa rummet på Vibeshift, eller be skaparen slå på Quilcast i rummets inställningar.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Det här rummet kräver inbjudan. Be skaparen om en inbjudan, gå sedan med på Vibeshift och anslut den här enheten.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "Dina länkade plånböcker har inte det som rummet kräver. Vibeshift visar kraven.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Det här rummet har regler som bara Vibeshift kontrollerar. Gå med på Vibeshift och anslut sedan den här enheten.",
+  "This room isn’t taking new members right now.": "Det här rummet tar inte emot nya medlemmar just nu.",
+  "This room’s creator has removed you from it.": "Den som skapade rummet har tagit bort dig från det.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshifts moderatorer har pausat rummet, så det tar inte emot nya medlemmar för tillfället."
 }

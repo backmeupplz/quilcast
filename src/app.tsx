@@ -3200,7 +3200,7 @@ function App() {
           : r0 === 'wallet' ? (me ? <WalletPage /> : <Join />)
           : r0 === 'stickers' ? <StickersPage key={r1} id={r1 || undefined} />
           : r0 === 'spaces' ? (r1 && me ? <SpaceRoom id={decode(r1)} /> : me ? <Spaces /> : <Join />)
-          : r0 === 'rooms' ? (r1 && me ? <RoomView id={decode(r1)} /> : me ? <Rooms /> : <Join />)
+          : r0 === 'rooms' ? (r1 && me ? <RoomView key={r1} id={decode(r1)} /> : me ? <Rooms /> : <Join />)
           : r0 === 'design' ? <><Header title={t('Profile design')} /><div class="design-page"><DesignCard id={r1} /></div></>
           : r0 === 'theme' ? <><Header title={t('Theme')} /><div class="design-page"><ThemeCard id={r1} big /></div></>
             : r0 === 'join' ? <><Header /><Join step={r1} /></>

@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Tham gia phòng này để đọc và viết.",
   "Room password": "Mật khẩu phòng",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift chưa cấp khóa của phòng. Hãy thử lại.",
-  "Encrypted room message": "Tin nhắn phòng đã mã hóa"
+  "Encrypted room message": "Tin nhắn phòng đã mã hóa",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "Người tạo phòng này chưa bật Quilcast cho phòng, và có thể cố ý để tắt. Bạn vẫn có thể đọc phòng trên Vibeshift, hoặc nhờ người tạo bật Quilcast trong cài đặt phòng.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Phòng này chỉ dành cho người được mời. Hãy xin lời mời từ người tạo, rồi tham gia trên Vibeshift và kết nối thiết bị này.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "Các ví đã liên kết của bạn không có thứ phòng này yêu cầu. Vibeshift hiển thị các yêu cầu.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Phòng này có quy tắc chỉ Vibeshift kiểm tra. Hãy tham gia trên Vibeshift, rồi kết nối thiết bị này.",
+  "This room isn’t taking new members right now.": "Phòng này hiện không nhận thành viên mới.",
+  "This room’s creator has removed you from it.": "Người tạo phòng này đã xóa bạn khỏi phòng.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Đội kiểm duyệt của Vibeshift đã tạm dừng phòng này, nên hiện phòng không nhận thành viên mới."
 }

@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Okumak ve yazmak için bu odaya katıl.",
   "Room password": "Oda şifresi",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift odanın anahtarlarını vermedi. Tekrar dene.",
-  "Encrypted room message": "Şifreli oda mesajı"
+  "Encrypted room message": "Şifreli oda mesajı",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "Bu odanın kurucusu Quilcast’i bu oda için açmadı ve bilerek kapalı tutuyor olabilir. Odayı Vibeshift’te okumaya devam edebilir ya da kurucudan oda ayarlarında Quilcast’i açmasını isteyebilirsin.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Bu oda yalnızca davetle. Kurucusundan davet iste, sonra Vibeshift’te katıl ve bu cihazı bağla.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "Bağlı cüzdanlarında bu odanın istediği yok. Şartları Vibeshift gösteriyor.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Bu odanın yalnızca Vibeshift’in denetlediği kuralları var. Vibeshift’te katıl, sonra bu cihazı bağla.",
+  "This room isn’t taking new members right now.": "Bu oda şu anda yeni üye almıyor.",
+  "This room’s creator has removed you from it.": "Bu odanın kurucusu seni odadan çıkardı.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift moderatörleri bu odayı duraklattı, bu yüzden şimdilik yeni üye almıyor."
 }

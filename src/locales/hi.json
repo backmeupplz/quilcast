@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "पढ़ने और लिखने के लिए इस रूम से जुड़ें।",
   "Room password": "रूम का पासवर्ड",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ने रूम की कुंजियाँ जारी नहीं कीं। फिर से कोशिश करें।",
-  "Encrypted room message": "एन्क्रिप्टेड रूम संदेश"
+  "Encrypted room message": "एन्क्रिप्टेड रूम संदेश",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "इस रूम के निर्माता ने इसके लिए Quilcast चालू नहीं किया है, और हो सकता है वे इसे जानबूझकर बंद रखें। आप अब भी Vibeshift पर रूम पढ़ सकते हैं, या निर्माता से रूम की सेटिंग में Quilcast चालू करने को कह सकते हैं।",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "यह रूम केवल आमंत्रण से है। इसके निर्माता से आमंत्रण माँगें, फिर Vibeshift पर जुड़ें और इस डिवाइस को कनेक्ट करें।",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "आपके जुड़े वॉलेट में वह नहीं है जो यह रूम माँगता है। Vibeshift इसकी शर्तें दिखाता है।",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "इस रूम के नियम केवल Vibeshift जाँचता है। Vibeshift पर जुड़ें, फिर इस डिवाइस को कनेक्ट करें।",
+  "This room isn’t taking new members right now.": "यह रूम अभी नए सदस्य नहीं ले रहा है।",
+  "This room’s creator has removed you from it.": "इस रूम के निर्माता ने आपको इससे हटा दिया है।",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift के मॉडरेटरों ने इस रूम को रोक दिया है, इसलिए यह अभी नए सदस्य नहीं ले रहा है।"
 }

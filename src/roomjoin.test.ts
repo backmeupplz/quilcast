@@ -35,7 +35,7 @@ Object.assign(globalThis, {
     return new Response(JSON.stringify(j), { status })
   },
 })
-const { claim, join, onVibeshift, b64u, unb64u } = await import('./rooms.ts')
+const { claim, join, lockOf, onVibeshift, b64u, unb64u } = await import('./rooms.ts')
 
 const priv = new Uint8Array(32).fill(7)
 const signer = { pub: ed25519.getPublicKey(priv), sign: async (m: Uint8Array) => ed25519.sign(m, priv) }
@@ -100,4 +100,32 @@ test('an approval URL that would still lead off Vibeshift is refused', () => {
   assert.equal(onVibeshift('https://0.0.0.0:3000//evil.example/x?id=1'), 'https://vibeshift.onchain.cooking//evil.example/x?id=1')
   assert.throws(() => onVibeshift('x:.evil.example/phish'))
   assert.throws(() => onVibeshift('mailto:a@evil.example'))
+})
+
+// #1498: what Vibeshift actually answers (probed 2026-12-11). "Not enabled" comes with no code, on join and on start
+// alike, so both in-app ways in are shut; a bad proof is a code-less 403 as well, and stays an ordinary refusal
+test('a room whose creator never enabled Quilcast is told apart from refusals that can pass', async () => {
+  const notEnabled = async (): Promise<[number, object]> => [403, { error: 'The creator has not enabled this client for this room.' }]
+  answer = notEnabled
+  await assert.rejects(join(42, room, signer), (e: any) => lockOf(e) === 'client')
+  await assert.rejects(claim(42, room, () => assert.fail('no approval page')), (e: any) => e.status === 403 && lockOf(e) === 'client')
+  for (const [status, body, want] of [
+    [403, { error: 'This room connection is unavailable for your account.' }, undefined],
+    [403, { error: 'This room is invite-only.', code: 'room_invite_only' }, 'invite'],
+    [403, { error: 'No.', code: 'room_wallet_requirement' }, 'wallet'],
+    [403, { error: 'No.', code: 'room_host_join_required', joinUrl: 'https://vibeshift.onchain.cooking/rooms?room=x' }, 'gated'],
+    [409, { error: 'Closed.', code: 'room_signups_closed' }, 'closed'],
+    [403, { error: 'Banned.', code: 'room_banned' }, 'banned'],
+    [409, { error: 'Paused.', code: 'room_moderation_paused' }, 'paused'],
+    [403, { error: 'Wrong password.', code: 'room_password_incorrect' }, undefined],
+    [429, { error: 'Slow down.', code: 'room_password_rate_limited' }, undefined],
+    [503, { error: 'Try later.', code: 'room_wallet_verification_unavailable' }, undefined],
+    [503, { error: 'The creator has not enabled this client for this room.' }, undefined],
+    [403, { error: 'Odd.', code: 'toString' }, undefined],
+  ] as const) {
+    answer = async () => [status, body]
+    await assert.rejects(join(42, room, signer), (e: any) => lockOf(e) === want, `${status} ${JSON.stringify(body)}`)
+  }
+  // a dropped connection has no status at all
+  assert.equal(lockOf(new Error('Failed to fetch')), undefined)
 })

@@ -196,7 +196,24 @@ export const deviceKey = (fid: number): Promise<DeviceKey> => {
 
 const post = (body: object) => fetch('/api/rooms/connect', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 const said = (r: Response) => r.json().catch(() => ({} as any))
-const refused = (j: any) => new Error(typeof j?.error === 'string' && j.error ? j.error : 'Vibeshift refused the request.')
+/** Vibeshift's answer as a Refusal: its words, and its status and `code` when the answer came over HTTP. */
+const refused = (j: any, r?: Response): Refusal =>
+  Object.assign(new Error(typeof j?.error === 'string' && j.error ? j.error : 'Vibeshift refused the request.'), {
+    status: r?.status,
+    code: typeof j?.code === 'string' ? j.code : undefined,
+    joinUrl: typeof j?.joinUrl === 'string' && j.joinUrl.startsWith(VIBESHIFT + '/') ? j.joinUrl : undefined,
+  })
+
+/** Why a room keeps this account out for good, as far as trying again here goes: 'client' when the creator hasn't
+ *  enabled Quilcast (nothing here can get in, not even an approval on Vibeshift), the rest by Vibeshift's codes.
+ *  Undefined for what can pass or be answered here: a password, a wait, a 503, a dropped connection. */
+export type Lock = 'client' | 'invite' | 'wallet' | 'gated' | 'closed' | 'banned' | 'paused'
+const LOCKS: Record<string, Lock> = { room_invite_only: 'invite', room_wallet_requirement: 'wallet', room_host_join_required: 'gated', room_signups_closed: 'closed', room_banned: 'banned', room_moderation_paused: 'paused' }
+export const lockOf = (r: Refusal): Lock | undefined =>
+  (r.code && Object.hasOwn(LOCKS, r.code) ? LOCKS[r.code] : undefined) ??
+  // ponytail: Vibeshift sends this one with no code, so its English words are all there is to tell it by (a bad
+  // proof is a code-less 403 too); match a code instead once Vibeshift sends one
+  (r.status === 403 && !r.code && /not enabled this client/i.test(r.message) ? 'client' : undefined)
 
 export type Listed = { id: string; fid: number; hash: string; title?: string; memberCount?: number; messageCount?: number; gated?: boolean }
 /** The rooms Vibeshift features, no sign-in anywhere. */
@@ -213,7 +230,7 @@ export const discover = async (): Promise<Listed[]> => {
 export async function claim(fid: number, room: string, open: (url: string) => void): Promise<Record<string, string> | null> {
   const start = await post({ action: 'start', room, fid, deviceKey: (await deviceKey(fid)).spki })
   const s = await said(start)
-  if (!start.ok || typeof s?.id !== 'string' || typeof s?.claimToken !== 'string' || (!s.approved && typeof s?.approvalUrl !== 'string')) throw await refused(s)
+  if (!start.ok || typeof s?.id !== 'string' || typeof s?.claimToken !== 'string' || (!s.approved && typeof s?.approvalUrl !== 'string')) throw refused(s, start)
   // only ever Vibeshift's page: its answer has named other hosts (https://0.0.0.0:3000/rooms/connect…)
   if (!s.approved) open(onVibeshift(s.approvalUrl))
   return collect(fid, s.id, s.claimToken, !!s.approved)
@@ -236,7 +253,7 @@ async function collect(fid: number, id: string, claimToken: string, now: boolean
     const r = await post({ action: 'claim', id, claimToken }).catch(() => null)
     if (!r || r.status === 202) continue
     const j = await said(r)
-    if (!r.ok) throw await refused(j)
+    if (!r.ok) throw refused(j, r)
     const keys = await openSealed((await deviceKey(fid)).pair.privateKey, Array.isArray(j?.sealedKeys) && j.sealedKeys.length ? j.sealedKeys : j?.sealedKey ? [{ version: 1, sealedKey: j.sealedKey }] : [])
     if (!Object.keys(keys).length) throw new Error("Vibeshift's answer held no key this device could open.")
     return keys
@@ -267,7 +284,7 @@ export async function join(fid: number, room: string, signer: { pub: Uint8Array;
   const r = await post({ action: 'join', room, fid, deviceKey: d, ...(password && { password }), proof: { signer: pub, signature, keyOn: 'hypersnap', nonce, expiresAt } })
   const j = await said(r)
   if (!r.ok || typeof j?.id !== 'string' || typeof j?.claimToken !== 'string')
-    throw Object.assign(refused(j), { status: r.status, code: typeof j?.code === 'string' ? j.code : undefined, joinUrl: typeof j?.joinUrl === 'string' && j.joinUrl.startsWith(VIBESHIFT + '/') ? j.joinUrl : undefined }) as Refusal
+    throw refused(j, r)
   // admitted means approved already: a few asks, not the five minutes an approval in a tab gets
   const keys = await collect(fid, j.id, j.claimToken, true, 5)
   if (!keys) throw new Error("Vibeshift didn't release the room's keys. Try again.")

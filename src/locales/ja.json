@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "このルームに参加すると読み書きできます。",
   "Room password": "ルームのパスワード",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshiftがルームの鍵を渡しませんでした。もう一度お試しください。",
-  "Encrypted room message": "暗号化されたルームメッセージ"
+  "Encrypted room message": "暗号化されたルームメッセージ",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "このルームの作成者はQuilcastを有効にしていません。意図的にオフにしている場合もあります。ルームはVibeshiftで読めます。作成者にルーム設定でQuilcastを有効にするよう頼むこともできます。",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "このルームは招待制です。作成者に招待を頼み、Vibeshiftで参加してからこのデバイスを接続してください。",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "リンクしたウォレットがこのルームの条件を満たしていません。条件はVibeshiftで確認できます。",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "このルームにはVibeshiftだけが確認するルールがあります。Vibeshiftで参加してから、このデバイスを接続してください。",
+  "This room isn’t taking new members right now.": "このルームは現在、新しいメンバーを受け付けていません。",
+  "This room’s creator has removed you from it.": "このルームの作成者があなたをルームから外しました。",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshiftのモデレーターがこのルームを一時停止しているため、今は新しいメンバーを受け付けていません。"
 }

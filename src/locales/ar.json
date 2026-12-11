@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "انضم إلى هذه الغرفة للقراءة والكتابة.",
   "Room password": "كلمة مرور الغرفة",
   "Vibeshift didn't release the room's keys. Try again.": "لم يُصدر Vibeshift مفاتيح الغرفة. حاول مرة أخرى.",
-  "Encrypted room message": "رسالة غرفة مشفّرة"
+  "Encrypted room message": "رسالة غرفة مشفّرة",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "لم يفعّل منشئ هذه الغرفة Quilcast لها، وقد يُبقيه معطّلًا عن قصد. لا يزال بإمكانك قراءة الغرفة على Vibeshift، أو أن تطلب من منشئها تفعيل Quilcast في إعدادات الغرفة.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "هذه الغرفة بالدعوة فقط. اطلب دعوة من منشئها، ثم انضم عبر Vibeshift واربط هذا الجهاز.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "محافظك المرتبطة لا تملك ما تطلبه هذه الغرفة. يعرض Vibeshift شروطها.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "لهذه الغرفة شروط لا يتحقق منها إلا Vibeshift. انضم إليها عبر Vibeshift، ثم اربط هذا الجهاز.",
+  "This room isn’t taking new members right now.": "هذه الغرفة لا تستقبل أعضاء جددًا حاليًا.",
+  "This room’s creator has removed you from it.": "أزالك منشئ هذه الغرفة منها.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "أوقف مشرفو Vibeshift هذه الغرفة مؤقتًا، لذا لا تستقبل أعضاء جددًا الآن."
 }

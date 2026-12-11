@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "Приєднайтеся до цієї кімнати, щоб читати й писати.",
   "Room password": "Пароль кімнати",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift не видав ключі кімнати. Спробуйте ще раз.",
-  "Encrypted room message": "Зашифроване повідомлення кімнати"
+  "Encrypted room message": "Зашифроване повідомлення кімнати",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "Творець цієї кімнати не ввімкнув для неї Quilcast і, можливо, залишає його вимкненим навмисно. Кімнату й далі можна читати у Vibeshift або попросити творця ввімкнути Quilcast у налаштуваннях кімнати.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "Ця кімната лише за запрошеннями. Попросіть запрошення в творця, потім приєднайтеся через Vibeshift і підключіть цей пристрій.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "У прив’язаних гаманцях немає того, чого вимагає ця кімната. Умови показано у Vibeshift.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ця кімната має правила, які перевіряє лише Vibeshift. Приєднайтеся через Vibeshift, потім підключіть цей пристрій.",
+  "This room isn’t taking new members right now.": "Ця кімната зараз не приймає нових учасників.",
+  "This room’s creator has removed you from it.": "Творець цієї кімнати вилучив вас із неї.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Модератори Vibeshift призупинили цю кімнату, тож поки вона не приймає нових учасників."
 }

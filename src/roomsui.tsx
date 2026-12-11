@@ -4,14 +4,14 @@
 // key Vibeshift released to this device, read and write what's in it.
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { account, byName, get, loadUsers, mine as myLikes, posting, taps, tapped, users, type Cast, type User } from './api.ts'
+import { account, byName, get, loadUsers, mine as myLikes, posting, settings, taps, tapped, users, type Cast, type User } from './api.ts'
 import { lang, t, tn } from './i18n.ts'
 import { isRoomRoot, MENTION_NAME, mentionTries, n, ROOM_ID, roomIdOf, roomName } from './shared.ts'
 import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, RichText, toast, useRerenderOn, userPath, w } from './ui.tsx'
 import { post, roomSigner } from './write.ts'
 import { hostedSlug } from './roomhost.ts'
 import { asksIn, HostedBar, HostedPeople, NewRoom, useHosted } from './roomhostui.tsx'
-import { bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
+import { bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, lockOf, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Lock, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
 
 type Open = { e: Envelope; text: string; media?: RoomMedia } | null
 /** Public reaction counts the bulk refetch fills in (v2 casts by hash). */
@@ -127,6 +127,12 @@ export function RoomView({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<RoomReply | null>(null)
   const [showPeople, setShowPeople] = useState(false)
   const roomId = root ? roomIdOf(root) : id
+  // what Vibeshift said keeps this account out of this room (rooms.ts lockOf); another account or room starts afresh,
+  // and keys that arrive after all (an invite accepted on Vibeshift, then Connect this device) put it away
+  const [locked, setLocked] = useState<{ fid?: number; room: string; lock: Lock }>()
+  const lock = locked && locked.fid === account?.fid && locked.room === roomId ? locked.lock : undefined
+  const onLock = (l: Lock) => setLocked({ fid: account?.fid, room: roomId, lock: l })
+  useEffect(() => setLocked(undefined), [keys])
   // a room Quilcast hosts (its root cast embeds our descriptor) joins and grants here; any other is Vibeshift's
   const h = useHosted(root ? hostedSlug(root, location.origin) : undefined, roomId, root?.hash || hash, keys, setKeys)
   // a chat opens at its end and stays there while you're at the bottom (a scroll up lets new messages wait) —
@@ -256,9 +262,9 @@ export function RoomView({ id }: { id: string }) {
           {h.hosted ? <HostedBar h={h} member={member} mine={root.author.fid === account?.fid} /> : <>
             <span class="room-status"><Icon d={P.shield} size={14} /> {member ? t('This device is connected.') : t('Join this room to read and write.')}</span>
             <span class="room-bar-acts">
-              {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} label={t('Join')} />}
+              {account?.done && !member && <Connect roomId={roomId} onKeys={setKeys} label={t('Join')} lock={lock} onLock={onLock} />}
             </span>
-            {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} />}</div>}
+            {seen > held && <div class="room-rotated">{t("The room's key changed. Connect this device again to read the new messages.")} {account?.done && <Connect roomId={roomId} onKeys={(ks) => setKeys((old) => ({ ...old, ...ks }))} lock={lock} onLock={onLock} />}</div>}
           </>}
           {(h.creator ? !!h.inbox?.people?.length : people.length > 0) && <button class="btn small ghost room-people-btn" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{t('People')} <b>{n(h.creator ? h.inbox!.people!.length : people.length)}</b></button>}
         </div>
@@ -297,7 +303,9 @@ export function RoomView({ id }: { id: string }) {
               </Fragment>
             )
           })}
-          {replies && !replies.length && <div class="note">{t('No messages yet.')}</div>}
+          {!lock && replies && !replies.length && <div class="note">{t('No messages yet.')}</div>}
+          {/* there before the notice is, so screen readers say it when it comes */}
+          <div class="room-shut-live" role="status">{lock && <Locked lock={lock} />}</div>
           <div ref={bottom} />
         </div>
         {account?.done && member && !h.removed && keys && (
@@ -320,11 +328,54 @@ export function RoomView({ id }: { id: string }) {
   )
 }
 
+/** Why the room keeps this account out, said where the messages would be, with @cassie (in a Santa hat in December
+ *  and into January) so a closed door reads a bit kinder. */
+function Locked({ lock }: { lock: Lock }) {
+  const [, loaded] = useState(0)
+  useEffect(() => void loadUsers([CASSIE]).then(() => loaded(1), () => {}), [])
+  const d = new Date()
+  // Settings → Holiday themes off leaves the hat off too
+  const festive = settings.holidays !== false && (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))
+  // each said in full here, so every language file has them (scripts/i18n-keys.mjs reads t('…') calls)
+  const says = {
+    client: t('This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.'),
+    invite: t('This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.'),
+    wallet: t('Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.'),
+    gated: t('This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.'),
+    closed: t('This room isn’t taking new members right now.'),
+    banned: t('This room’s creator has removed you from it.'),
+    paused: t('Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.'),
+  }
+  return (
+    <div class="room-shut">
+      <span class={`room-cassie${festive ? ' festive' : ''}`} aria-hidden="true">
+        <Avatar u={users.get(CASSIE) || { fid: CASSIE }} size={56} link={false} />
+        {festive && (
+          <svg class="room-hat" viewBox="0 0 40 32" aria-hidden="true">
+            <path d="M5 26 C8 12 18 3 30 6 C33 12 34 18 35 26 Z" fill="#d42b2b" />
+            <circle cx="31" cy="6" r="4.5" fill="#fff" />
+            <rect x="2" y="23" width="36" height="8" rx="4" fill="#fff" />
+          </svg>
+        )}
+      </span>
+      <p>{says[lock]}</p>
+    </div>
+  )
+}
+/** @cassie, whose face makes a refusal friendlier. */
+const CASSIE = 1325
+
 /** Get the room's keys released to this device. First straight from here (rooms.ts join), asking for the room's
- *  password when it has one; when Vibeshift wants the member on its own page (a gated room, or one whose creator
- *  hasn't enabled Quilcast), the older way: join there, then approve this device in the tab Vibeshift opens. */
-function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Record<string, string>) => void; label?: string }) {
+ *  password when it has one; when Vibeshift wants the member on its own page (a gated room), the older way: join
+ *  there, then approve this device in the tab Vibeshift opens. Both need the creator to have enabled Quilcast; a
+ *  refusal that trying again won't change goes to `onLock`, and only the ways still open stay on offer. */
+function Connect({ roomId, onKeys, label, lock, onLock }: { roomId: string; onKeys: (ks: Record<string, string>) => void; label?: string; lock?: Lock; onLock: (l: Lock) => void }) {
   const [busy, setBusy] = useState<'' | 'join' | 'tab'>('')
+  // the button tapped is gone once the room says no: the way that's left takes the focus
+  const left = useRef<HTMLAnchorElement>(null)
+  // only when the lock comes, not when a second Connect (the key-changed bar) mounts under one already there
+  const was = useRef(lock)
+  useEffect(() => void (lock && !was.current && left.current?.focus(), (was.current = lock)), [lock])
   // the room's password, while Vibeshift asks for one; never kept past this prompt
   const [pw, setPw] = useState<string | null>(null)
   // Vibeshift's own join page, once a direct join was turned away
@@ -344,7 +395,9 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
       setPw(null)
     } catch (err) {
       const r = err as Refusal
+      const l = lockOf(r)
       if (r.code === 'room_password_required') setPw('')
+      else if (l) setPw(null), setHost(r.joinUrl || `${VIBESHIFT}/rooms?room=${roomId}`), onLock(l)
       else {
         // a wrong or rate-limited password can be tried again; a refusal also offers Vibeshift's own page, with Join
         // still there (a 503 or a dropped connection can pass)
@@ -366,7 +419,8 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
       else toast(t("Vibeshift didn't get an approval in time. Connect again to try once more."))
     } catch (e: any) {
       tab?.close()
-      toast(e.message)
+      const l = lockOf(e)
+      l ? onLock(l) : toast(e.message)
     }
     setBusy('')
   }
@@ -379,6 +433,16 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
         <button type="button" class="btn small ghost" disabled={!!busy} onClick={() => setPw(null)}>{t('Cancel')}</button>
         <a class="btn small ghost" href={host || `${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" rel="noopener">{t('Join on Vibeshift')}</a>
       </form>
+    )
+  const vs = host || `${VIBESHIFT}/rooms?room=${roomId}`
+  // Quilcast not enabled or a ban: no tap here can get in, Vibeshift's page is what's left. An invite, the wallets or a
+  // gated room's rules are met on Vibeshift, and a member already in a closed or paused room may still approve this device
+  if (lock)
+    return (
+      <>
+        <a ref={left} class="btn small" href={vs} target="_blank" rel="noopener">{t('Join on Vibeshift')}</a>
+        {lock !== 'client' && lock !== 'banned' && <button class="btn small ghost" disabled={!!busy} onClick={() => void approve()}>{t('Connect this device')}</button>}
+      </>
     )
   const joinBtn = <button class="btn small" disabled={!!busy} onClick={() => void direct()}>{busy ? t('Joining…') : label || (host ? t('Try again') : t('Connect this device'))}</button>
   if (host)

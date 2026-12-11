@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "加入這個房間即可閱讀和發言。",
   "Room password": "房間密碼",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift 沒有發放房間金鑰。請再試一次。",
-  "Encrypted room message": "加密的房間訊息"
+  "Encrypted room message": "加密的房間訊息",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "這個房間的建立者沒有為它開啟 Quilcast，也可能是刻意關閉的。你仍可以在 Vibeshift 上閱讀這個房間，或請建立者在房間設定中開啟 Quilcast。",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "這個房間僅限受邀加入。請向建立者索取邀請，然後在 Vibeshift 上加入並連接此裝置。",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "你連結的錢包不符合這個房間的要求。Vibeshift 上列有具體要求。",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "這個房間有只由 Vibeshift 檢查的規則。請在 Vibeshift 上加入，然後連接此裝置。",
+  "This room isn’t taking new members right now.": "這個房間目前不接受新成員。",
+  "This room’s creator has removed you from it.": "這個房間的建立者已將你移出。",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift 的管理員暫停了這個房間，所以暫時不接受新成員。"
 }

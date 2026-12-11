@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "이 방에 참여하면 읽고 쓸 수 있어요.",
   "Room password": "방 비밀번호",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift가 방 키를 내주지 않았어요. 다시 시도하세요.",
-  "Encrypted room message": "암호화된 방 메시지"
+  "Encrypted room message": "암호화된 방 메시지",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "이 방의 개설자가 Quilcast를 켜지 않았으며, 일부러 꺼 둘 수도 있습니다. Vibeshift에서 방을 계속 읽을 수 있고, 개설자에게 방 설정에서 Quilcast를 켜 달라고 요청할 수도 있습니다.",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "이 방은 초대 전용입니다. 개설자에게 초대를 요청한 뒤 Vibeshift에서 참여하고 이 기기를 연결하세요.",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "연결된 지갑이 이 방의 조건을 충족하지 않습니다. 조건은 Vibeshift에서 확인할 수 있습니다.",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "이 방에는 Vibeshift만 확인하는 규칙이 있습니다. Vibeshift에서 참여한 뒤 이 기기를 연결하세요.",
+  "This room isn’t taking new members right now.": "이 방은 지금 새 멤버를 받지 않습니다.",
+  "This room’s creator has removed you from it.": "이 방의 개설자가 회원님을 방에서 내보냈습니다.",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift 운영진이 이 방을 일시 중지해서 지금은 새 멤버를 받지 않습니다."
 }

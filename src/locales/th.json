@@ -1569,5 +1569,12 @@
   "Join this room to read and write.": "เข้าร่วมห้องนี้เพื่ออ่านและเขียน",
   "Room password": "รหัสผ่านห้อง",
   "Vibeshift didn't release the room's keys. Try again.": "Vibeshift ไม่ได้ให้กุญแจของห้อง ลองอีกครั้ง",
-  "Encrypted room message": "ข้อความห้องที่เข้ารหัส"
+  "Encrypted room message": "ข้อความห้องที่เข้ารหัส",
+  "This room’s creator hasn’t turned on Quilcast for it, and they may keep it off on purpose. You can still read the room on Vibeshift, or ask its creator to turn Quilcast on in the room’s settings.": "ผู้สร้างห้องนี้ยังไม่ได้เปิด Quilcast ให้ห้องนี้ และอาจตั้งใจปิดไว้ คุณยังอ่านห้องนี้บน Vibeshift ได้ หรือขอให้ผู้สร้างเปิด Quilcast ในการตั้งค่าห้อง",
+  "This room is invite-only. Ask its creator for an invitation, then join on Vibeshift and connect this device.": "ห้องนี้เข้าได้เฉพาะผู้ได้รับเชิญ ขอคำเชิญจากผู้สร้าง แล้วเข้าร่วมบน Vibeshift และเชื่อมต่ออุปกรณ์นี้",
+  "Your linked wallets don’t hold what this room asks for. Vibeshift shows its requirements.": "วอลเล็ตที่เชื่อมไว้ไม่มีสิ่งที่ห้องนี้ต้องการ ดูเงื่อนไขได้บน Vibeshift",
+  "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "ห้องนี้มีกฎที่ Vibeshift เท่านั้นตรวจสอบ เข้าร่วมบน Vibeshift แล้วเชื่อมต่ออุปกรณ์นี้",
+  "This room isn’t taking new members right now.": "ห้องนี้ยังไม่รับสมาชิกใหม่ในตอนนี้",
+  "This room’s creator has removed you from it.": "ผู้สร้างห้องนี้นำคุณออกจากห้องแล้ว",
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "ผู้ดูแลของ Vibeshift หยุดห้องนี้ไว้ชั่วคราว จึงยังไม่รับสมาชิกใหม่ในตอนนี้"
 }
