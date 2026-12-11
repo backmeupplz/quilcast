@@ -3,7 +3,7 @@
 // writer puts them, and everything that isn't an envelope doesn't parse.
 import { strict as a } from 'node:assert'
 import { test } from 'node:test'
-import { CONTENT_PREFIX, roomOfMessage, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, repliesOf, withMentions, type RoomReply } from './rooms.ts'
+import { activityOf, CONTENT_PREFIX, roomOfMessage, decrypt, encrypt, newestKey, newestRaw, openMessage, parseContent, parseEnvelope, repliesOf, withMentions, type RoomReply } from './rooms.ts'
 import { isRoomMessage, isRoomRoot, ROOM_ID, ROOM_PREFIX, roomIdOf, roomName } from './shared.ts'
 
 const ROOM = '7.0xabababababababababababababababababababab'
@@ -196,4 +196,26 @@ test('a message out in a feed finds its room: v2 names it, v1 answers the root',
   a.equal(roomOfMessage(parseEnvelope(v1)!, {}), '')
   a.equal(isRoomMessage({ text: v1 }), true)
   a.equal(isRoomMessage({ text: 'vs-room: hi' }), false)
+})
+
+// activityOf: a room's last activity and unread count from the node's conversation tree (the Rooms list)
+const fcAt = (s: number) => new Date((s + 1609459200) * 1000).toISOString()
+test('activityOf finds the newest message wherever it sits in the tree, and unread counts nested answers', () => {
+  const root = { timestamp: fcAt(100), direct_replies: [
+    { timestamp: fcAt(300), direct_replies: [] },
+    { timestamp: fcAt(200), direct_replies: [{ timestamp: fcAt(250), direct_replies: [{ timestamp: fcAt(400) }] }] },
+  ] }
+  a.deepEqual(activityOf(root, 260), { last: 400, unread: 2 })
+  a.deepEqual(activityOf(root), { last: 400, unread: 0 })
+  // nobody has written yet: the root cast's time
+  a.deepEqual(activityOf({ timestamp: fcAt(123), direct_replies: [] }, 0), { last: 123, unread: 0 })
+  // a room past the node's 500-cast tree: the newest direct messages come from the reverse page instead
+  a.deepEqual(activityOf(root, 260, [900, 800, 300]), { last: 900, unread: 3 })
+  a.deepEqual(activityOf(root, 260, [900, 800, 700, 600]), { last: 900, unread: 4 })
+  // a node that sends null where it means none doesn't throw
+  a.deepEqual(activityOf({ timestamp: fcAt(5), direct_replies: null }, 0, []), { last: 5, unread: 0 })
+  a.deepEqual(activityOf({ timestamp: fcAt(5), direct_replies: [null, { timestamp: fcAt(9) }] }, 0, []), { last: 9, unread: 1 })
+  // no tree (the node didn't answer it): the newest direct messages alone; nothing at all gives no time
+  a.deepEqual(activityOf(undefined, 50, [70, 60, 40]), { last: 70, unread: 2 })
+  a.equal(Number.isFinite(activityOf(undefined, 50, []).last), false)
 })

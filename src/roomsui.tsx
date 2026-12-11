@@ -11,7 +11,7 @@ import { ago, Avatar, fetchCast, Header, Icon, Img, nameOf, P, requireAccount, R
 import { post, roomSigner } from './write.ts'
 import { hostedSlug } from './roomhost.ts'
 import { asksIn, HostedBar, HostedPeople, NewRoom, useHosted } from './roomhostui.tsx'
-import { bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, lockOf, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Lock, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
+import { activityOf, bytes, claim, discover, join, encrypt, forgetRoom, keepRoomKeys, lockOf, markSeen, newestKey, newestRaw, openMessage, ownRooms, parseEnvelope, PLAINTEXT_BYTES, rememberRoom, repliesOf, roomKeys, VIBESHIFT, withMentions, type Envelope, type Listed, type Lock, type Refusal, type RoomMedia, type RoomReply } from './rooms.ts'
 
 type Open = { e: Envelope; text: string; media?: RoomMedia } | null
 /** Public reaction counts the bulk refetch fills in (v2 casts by hash). */
@@ -47,7 +47,8 @@ async function resolveMentions(plain: string) {
 /** /rooms: the rooms this device has opened, and what Vibeshift features. */
 export function Rooms() {
   const [rooms, setRooms] = useState<Listed[] | null>(null)
-  const [unread, setUnread] = useState<Map<string, number>>(new Map())
+  // each own room's last message time and unread count, all at once so the list reorders only one time
+  const [act, setAct] = useState<Map<string, { last: number; unread: number }>>(new Map())
   const [making, setMaking] = useState(false)
   useRerenderOn('rooms')
   const own = ownRooms()
@@ -57,18 +58,26 @@ export function Rooms() {
       setRooms(rs)
     })
   }, [])
-  // "new" is countable from the open casts: the replies newer than the last read (one small ask per room)
+  // per room, the whole conversation for its newest message and the ones newer than the last read, plus the newest
+  // direct messages for a room too big for the tree; every room at once so the list reorders only one time, and a
+  // room that hangs gives up after 10 s
   useEffect(() => {
-    for (const r of own) {
+    const one = (r: (typeof own)[number]) => {
       const [fid, hash] = [Number(r.id.split('.')[0]), r.id.split('.')[1]]
-      get('/v1/castsByParent', { fid, hash, pageSize: 25, reverse: 'true' }, true).then((res) => {
-        const msgs: any[] = res?.messages || []
-        const seen = r.seen
-        if (!msgs.length || seen === undefined) return
-        setUnread((old) => new Map(old).set(r.id, msgs.filter((m) => m?.data?.timestamp > seen).length))
-      }, () => {})
+      return Promise.all([
+        get('/v2/farcaster/cast/conversation', { identifier: hash.replace(/^0x/, ''), type: 'hash', reply_depth: 5 }, true).then((res) => res?.conversation?.cast, () => undefined),
+        get('/v1/castsByParent', { fid, hash, pageSize: 25, reverse: 'true' }, true).then((res) => ((res?.messages || []) as any[]).map((m) => m?.data?.timestamp).filter(Number.isFinite), () => []),
+      ]).then(([root, newest]) => {
+        // a room opened while nobody had written yet has no `seen`: what came after that visit is new
+        const a = activityOf(root, r.seen ?? r.at / 1000 - 1609459200, newest)
+        return Number.isFinite(a.last) ? [[r.id, a] as const] : []
+      })
     }
+    Promise.all(own.map((r) => Promise.race([one(r).catch(() => []), new Promise<[]>((ok) => setTimeout(() => ok([]), 10_000))])))
+      .then((rs) => setAct(new Map(rs.flat())))
   }, [])
+  // newest activity first; a room the node didn't answer for keeps its place after them
+  const sorted = [...own].sort((a, b) => (act.get(b.id)?.last ?? -1) - (act.get(a.id)?.last ?? -1))
   return (
     <>
       <Header title={t('Rooms')} action={account?.done && !making ? <button class="icon-btn" title={t('New room')} aria-label={t('New room')} onClick={() => setMaking(true)}><Icon d={P.plus} /></button> : undefined} />
@@ -76,7 +85,7 @@ export function Rooms() {
       {!!own.length && (
         <>
           <h3 class="space-h pad">{t('Your rooms')}</h3>
-          {own.map((r) => <RoomRow onForget={() => forgetRoom(r.id)} lastVisit={r.at} newCount={(unread.get(r.id) || 0) + asksIn(r.id)} vibeshift={!!rooms?.some((f) => f.id === r.id)} r={{ id: r.id, fid: Number(r.id.split('.')[0]), hash: r.id.split('.')[1], title: r.title }} />)}
+          {sorted.map((r) => <RoomRow key={r.id} onForget={() => forgetRoom(r.id)} last={act.get(r.id)?.last} newCount={(act.get(r.id)?.unread || 0) + asksIn(r.id)} vibeshift={!!rooms?.some((f) => f.id === r.id)} r={{ id: r.id, fid: Number(r.id.split('.')[0]), hash: r.id.split('.')[1], title: r.title }} />)}
         </>
       )}
       <h3 class="space-h pad">{t('Featured rooms')}</h3>
@@ -84,14 +93,14 @@ export function Rooms() {
         // a room this device already remembers sits in Your rooms above; it doesn't repeat here
         const seen = new Set(own.map((r) => r.id))
         const featured = rooms.filter((r) => !seen.has(r.id))
-        return featured.length ? featured.map((r) => <RoomRow r={r} />) : rooms.length ? null : <div class="note">{t('No rooms are featured right now.')}</div>
+        return featured.length ? featured.map((r) => <RoomRow key={r.id} r={r} />) : rooms.length ? null : <div class="note">{t('No rooms are featured right now.')}</div>
       })()}
       <p class="hint pad">{t('Rooms are encrypted group chats on Vibeshift, kept as ordinary casts: anyone can see that a room is there, and only its members read what is in it.')}</p>
     </>
   )
 }
 
-function RoomRow({ r, vibeshift, onForget, lastVisit, newCount }: { r: Listed; vibeshift?: boolean; onForget?: () => void; lastVisit?: number; newCount?: number }) {
+function RoomRow({ r, vibeshift, onForget, last, newCount }: { r: Listed; vibeshift?: boolean; onForget?: () => void; last?: number; newCount?: number }) {
   const host = users.get(r.fid)
   return (
     <a class="row space-row" href={`/rooms/${r.id}`}>
@@ -104,8 +113,8 @@ function RoomRow({ r, vibeshift, onForget, lastVisit, newCount }: { r: Listed; v
         {r.gated && <small>{t('Members only')}</small>}
         {r.memberCount !== undefined && <small>{tn(r.memberCount, '{n} member', '{n} members')}</small>}
         {r.messageCount !== undefined && <small>{tn(r.messageCount, '{n} message', '{n} messages')}</small>}
-        {lastVisit !== undefined && <small>{ago(new Date(lastVisit).toISOString())}</small>}
-        {newCount !== undefined && newCount > 0 && <b class="room-new">{newCount >= 25 ? '25+' : n(newCount)}</b>}
+        {last !== undefined && <small>{ago(isoOf(last))}</small>}
+        {newCount !== undefined && newCount > 0 && <b class="room-new">{n(newCount)}</b>}
       </span>
       {onForget && (
         <button class="room-forget" aria-label={t('Forget')} title={t('Forget')} onClick={(e) => (e.preventDefault(), e.stopPropagation(), onForget())}><Icon d={P.x} size={14} /></button>

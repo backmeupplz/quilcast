@@ -360,6 +360,30 @@ export async function repliesOf(fid: number, hash: string, known: RoomReply[], g
   return [...out.values()].sort((a, b) => a.p.at - b.p.at)
 }
 
+/** A room's activity from the node's conversation tree (v2 cast/conversation, its root cast with nested
+ *  direct_replies): the newest message's time, or the root's while nobody has written, and how many messages are
+ *  newer than `seen`. `newest` are the times of the newest direct replies (v1 castsByParent, reverse), which the tree
+ *  misses once it is full. Times are Farcaster epoch seconds, like `seen`. */
+export function activityOf(root: { timestamp: string; direct_replies?: any[] | null } | undefined, seen?: number, newest: number[] = []) {
+  // ponytail: the node builds the tree from the oldest 500 casts and five replies deep; past that, `newest` covers
+  // the direct messages but an answer nested under a recent one is missed. A newest-first option on the node fixes it
+  const at = (c: { timestamp: string }) => Date.parse(c.timestamp) / 1000 - 1609459200
+  // a time that doesn't parse, or no tree at all (the node didn't answer), leaves the others; none at all gives -Infinity
+  let last = Math.max(...[root ? at(root) : NaN, ...newest].filter(Number.isFinite)), unread = 0
+  const walk = (cs?: any[] | null) => {
+    for (const c of cs || []) {
+      if (!c) continue
+      const t = at(c)
+      if (t > last) last = t
+      if (seen !== undefined && t > seen) unread++
+      walk(c.direct_replies)
+    }
+  }
+  walk(root?.direct_replies)
+  if (seen !== undefined) unread = Math.max(unread, newest.filter((t) => t > seen).length)
+  return { last, unread }
+}
+
 // --- rooms this device has opened: one tap back, whatever Vibeshift features ---
 
 export type Own = { id: string; title?: string; at: number; seen?: number }
