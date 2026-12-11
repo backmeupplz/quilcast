@@ -672,7 +672,10 @@ export async function deviceProof(body: string) {
 
 /** The account's Hypersnap signer, which vouches for this device when it joins a Vibeshift room (rooms.ts join). */
 export async function roomSigner(a = account!) {
+  const had = hasKey(fresh(a))
   await ensureSigner(fresh(a))
+  // Vibeshift checks the key on the node, which takes a few seconds to list one just added
+  for (let i = 0; !had && i < 10 && !(await signerListed(fresh(a))); i++) await sleep(3000)
   return signerOf(fresh(a)).catch(() => replaceSigner(fresh(a)).then(() => signerOf(fresh(a))))
 }
 

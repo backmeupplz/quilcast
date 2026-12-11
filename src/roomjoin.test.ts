@@ -35,7 +35,7 @@ Object.assign(globalThis, {
     return new Response(JSON.stringify(j), { status })
   },
 })
-const { claim, join, b64u, unb64u } = await import('./rooms.ts')
+const { claim, join, onVibeshift, b64u, unb64u } = await import('./rooms.ts')
 
 const priv = new Uint8Array(32).fill(7)
 const signer = { pub: ed25519.getPublicKey(priv), sign: async (m: Uint8Array) => ed25519.sign(m, priv) }
@@ -94,4 +94,10 @@ test("the approval page opens on Vibeshift, whatever host its answer named", asy
   const opened: string[] = []
   assert.deepEqual(await claim(42, room, (u) => opened.push(u)), { 1: b64u(roomKey) })
   assert.deepEqual(opened, ['https://vibeshift.onchain.cooking/rooms/connect?id=r2'])
+})
+
+test('an approval URL that would still lead off Vibeshift is refused', () => {
+  assert.equal(onVibeshift('https://0.0.0.0:3000//evil.example/x?id=1'), 'https://vibeshift.onchain.cooking//evil.example/x?id=1')
+  assert.throws(() => onVibeshift('x:.evil.example/phish'))
+  assert.throws(() => onVibeshift('mailto:a@evil.example'))
 })

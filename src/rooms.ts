@@ -214,16 +214,19 @@ export async function claim(fid: number, room: string, open: (url: string) => vo
   return collect(fid, s.id, s.claimToken, !!s.approved)
 }
 
-/** `url`'s path and query on Vibeshift's own origin, whatever host it named. */
-const onVibeshift = (url: string) => {
+/** `url`'s path and query on Vibeshift's own origin, whatever host it named; refused when the path would still lead
+ *  elsewhere (`x:.evil.example` has no leading slash, so it would run on into the host name). */
+export const onVibeshift = (url: string) => {
   const u = new URL(url, VIBESHIFT)
-  return VIBESHIFT + u.pathname + u.search
+  const to = VIBESHIFT + u.pathname + u.search
+  if (new URL(to).origin !== VIBESHIFT) throw refused({})
+  return to
 }
 
 /** Claim an approved (or soon approved) request and open its sealed keys; null when approval never came. */
-async function collect(fid: number, id: string, claimToken: string, now: boolean) {
+async function collect(fid: number, id: string, claimToken: string, now: boolean, tries = 110) {
   // approval expires in five minutes; three seconds a ask covers it, and the clock here may run behind
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < tries; i++) {
     if (!now || i) await new Promise((r) => setTimeout(r, 3000))
     const r = await post({ action: 'claim', id, claimToken }).catch(() => null)
     if (!r || r.status === 202) continue
@@ -260,7 +263,8 @@ export async function join(fid: number, room: string, signer: { pub: Uint8Array;
   const j = await said(r)
   if (!r.ok || typeof j?.id !== 'string' || typeof j?.claimToken !== 'string')
     throw Object.assign(refused(j), { status: r.status, code: typeof j?.code === 'string' ? j.code : undefined, joinUrl: typeof j?.joinUrl === 'string' && j.joinUrl.startsWith(VIBESHIFT + '/') ? j.joinUrl : undefined }) as Refusal
-  const keys = await collect(fid, j.id, j.claimToken, true)
+  // admitted means approved already: a few asks, not the five minutes an approval in a tab gets
+  const keys = await collect(fid, j.id, j.claimToken, true, 5)
   if (!keys) throw new Error("Vibeshift didn't release the room's keys. Try again.")
   return keys
 }

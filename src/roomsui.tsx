@@ -329,16 +329,18 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
   const [pw, setPw] = useState<string | null>(null)
   // Vibeshift's own join page, once a direct join was turned away
   const [host, setHost] = useState<string | null>(null)
-  const got = async (ks: Record<string, string>) => {
-    await keepRoomKeys(account!.fid!, roomId, ks)
+  // the keys go to the account that asked for them, even when another one is picked meanwhile
+  const got = async (fid: number, ks: Record<string, string>) => {
+    await keepRoomKeys(fid, roomId, ks)
     onKeys(ks)
     toast(t('This device is connected.'))
   }
   const direct = async (e?: Event) => {
     e?.preventDefault()
     setBusy('join')
+    const a = account!
     try {
-      await got(await join(account!.fid!, roomId, await roomSigner(), pw || undefined))
+      await got(a.fid!, await join(a.fid!, roomId, await roomSigner(a), pw || undefined))
       setPw(null)
     } catch (err) {
       const r = err as Refusal
@@ -356,10 +358,11 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
     setBusy('tab')
     // the tab opens inside the tap, before the request goes, so the browser doesn't count it a popup
     const tab = window.open('', '_blank')
+    const fid = account!.fid!
     try {
-      const ks = await claim(account!.fid!, roomId, (url) => (tab ? (tab.location.href = url) : window.open(url, '_blank')))
+      const ks = await claim(fid, roomId, (url) => (tab ? (tab.location.href = url) : window.open(url, '_blank')))
       tab?.close()
-      if (ks) await got(ks)
+      if (ks) await got(fid, ks)
       else toast(t("Vibeshift didn't get an approval in time. Connect again to try once more."))
     } catch (e: any) {
       tab?.close()
@@ -373,15 +376,17 @@ function Connect({ roomId, onKeys, label }: { roomId: string; onKeys: (ks: Recor
       <form class="room-pw" onSubmit={direct}>
         <input type="password" value={pw} placeholder={t('Room password')} aria-label={t('Room password')} autoComplete="off" onInput={(e) => setPw(e.currentTarget.value)} autoFocus />
         <button class="btn small" disabled={!!busy || !pw}>{t('Join')}</button>
+        <button type="button" class="btn small ghost" disabled={!!busy} onClick={() => setPw(null)}>{t('Cancel')}</button>
+        <a class="btn small ghost" href={host || `${VIBESHIFT}/rooms?room=${roomId}`} target="_blank" rel="noopener">{t('Join on Vibeshift')}</a>
       </form>
     )
-  const joinBtn = <button class="btn small" disabled={!!busy} onClick={() => void direct()}>{busy ? t('Joining…') : label || t('Connect this device')}</button>
+  const joinBtn = <button class="btn small" disabled={!!busy} onClick={() => void direct()}>{busy ? t('Joining…') : label || (host ? t('Try again') : t('Connect this device'))}</button>
   if (host)
     return (
       <>
-        {label && joinBtn}
+        {joinBtn}
         <a class="btn small ghost" href={host} target="_blank" rel="noopener">{t('Join on Vibeshift')}</a>
-        <button class="btn small" onClick={() => void approve()}>{t('Connect this device')}</button>
+        <button class="btn small" disabled={!!busy} onClick={() => void approve()}>{t('Connect this device')}</button>
       </>
     )
   return joinBtn
