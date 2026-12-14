@@ -9,7 +9,7 @@ import { t } from './i18n.ts'
 import { Icon, P, shortAddr as short, toast, useRerenderOn } from './ui.tsx'
 import { allowance, approveTx, quote, SENDCLAP_CONTRACT, SENDCLAP_PERIOD, sendclapAllowance, sendclapOk, tokensOn, tipAddress, transferStatus, transferTx, USDC, type ListedToken, type Quote } from './tokens.ts'
 import { activeWallet, signerOf, type WalletEntry } from './vault.ts'
-import { CHAINS, Coin, type Holding } from './walletui.tsx'
+import { CHAINS, Coin, holdingOf, type Holding, type Preset } from './walletui.tsx'
 
 const VIEM: Record<number, Chain> = { 8453: base, 1: mainnet, 10: optimism, 42161: arbitrum, 137: polygon }
 // our RPC per chain (viem's default for Polygon now wants a key)
@@ -267,10 +267,10 @@ const amountOf = (v: string, h: Holding) => {
 
 // --- send ---
 
-export function SendSheet({ w, holdings, close, sent }: { w: WalletEntry; holdings: Holding[]; close: () => void; sent: () => void }) {
-  const [i, setI] = useState(0)
-  const [to, setTo] = useState('')
-  const [amt, setAmt] = useState('')
+export function SendSheet({ w, holdings, close, sent, preset }: { w: WalletEntry; holdings: Holding[]; close: () => void; sent: () => void; preset?: Preset }) {
+  const [i, setI] = useState(() => Math.max(0, holdingOf(holdings, preset?.token)))
+  const [to, setTo] = useState(preset?.to || '')
+  const [amt, setAmt] = useState(preset?.amount || '')
   const [picking, setPicking] = useState(false)
   const [review, setReview] = useState<{ address: `0x${string}`; who: string; amount: bigint } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -335,8 +335,8 @@ export function SendSheet({ w, holdings, close, sent }: { w: WalletEntry; holdin
 
 // --- swap and bridge ---
 
-export function SwapSheet({ w, holdings, close, sent }: { w: WalletEntry; holdings: Holding[]; close: () => void; sent: () => void }) {
-  const [i, setI] = useState(0)
+export function SwapSheet({ w, holdings, close, sent, preset }: { w: WalletEntry; holdings: Holding[]; close: () => void; sent: () => void; preset?: Preset }) {
+  const [i, setI] = useState(() => Math.max(0, holdingOf(holdings, preset?.token)))
   const [amt, setAmt] = useState('')
   const h = holdings[i]
   const [buy, setBuy] = useState<ListedToken | undefined>()
@@ -351,7 +351,14 @@ export function SwapSheet({ w, holdings, close, sent }: { w: WalletEntry; holdin
   // something sensible to buy at first: USDC, or the chain's coin when selling USDC
   useEffect(() => {
     if (!h) return
-    tokensOn(h.chainId).then((l) => setBuy((b) => b || l.find((x) => x.symbol === (h.symbol === 'USDC' ? (h.chainId === 137 ? 'POL' : 'ETH') : 'USDC')) || l[0]), () => {})
+    // or what a snap asked for (walletui.tsx askMove), when LI.FI lists it
+    const usual = () => tokensOn(h.chainId).then((l) => setBuy((b) => b || l.find((x) => x.symbol === (h.symbol === 'USDC' ? (h.chainId === 137 ? 'POL' : 'ETH') : 'USDC')) || l[0]), () => {})
+    const want = preset?.buy
+    if (!want) return void usual()
+    tokensOn(want.chain).then((l) => {
+      const x = l.find((x) => x.address === want.address)
+      x ? setBuy(x) : usual()
+    }, usual)
   }, [])
   useEffect(() => void (picking === 'get' && (setList(null), tokensOn(chain).then(setList, () => setList([])))), [picking, chain])
   // a fresh quote a moment after the inputs settle

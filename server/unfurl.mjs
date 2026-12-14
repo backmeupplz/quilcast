@@ -1,7 +1,8 @@
-// GET /api/unfurl?url=…: Open Graph / mini app metadata for link previews, fetched through
+// GET /api/unfurl?url=…: Open Graph / mini app metadata and Farcaster snaps for link previews, fetched through
 // safeGet (public hosts only). The page is scanned tag by tag in one pass, so hostile HTML
 // can't make the parser backtrack.
 import { keep, safeGet, UA } from './net.mjs'
+import { isSnap, SNAP, SNAP_MAX, snapOf } from './snap.mjs'
 
 const cache = new Map()
 const clip = (s, n) => (typeof s === 'string' ? s.slice(0, n) : undefined)
@@ -42,8 +43,52 @@ export function scan(html) {
   return { meta, icon, title, list }
 }
 
-async function read(url) {
-  const r = await safeGet(url, { max: 1.5e6, headers: { accept: 'text/html,*/*;q=0.5' } })
+// a snap first (server/snap.mjs), else the page: a server that has both answers with the snap
+const ACCEPT = `${SNAP}, text/html;q=0.9, */*;q=0.5`
+const json = (b) => {
+  try {
+    return JSON.parse(b.toString('utf8'))
+  } catch {}
+}
+
+/** The snap a page's Link header names (rel="alternate" with the snap's type), as an absolute URL, or undefined. */
+export function snapLink(link, base) {
+  for (const part of String(link || '').split(/,(?=\s*<)/)) {
+    const m = part.match(/^\s*<([^>]*)>(.*)$/s)
+    const params = m?.[2].split(';').map((x) => x.trim().toLowerCase().replace(/\s*=\s*/, '=').replace(/"/g, '')) || []
+    if (params.some((x) => /^rel=(.*\s)?alternate(\s|$)/.test(x)) && params.includes(`type=${SNAP}`)) {
+      try {
+        return new URL(m[1], base).href
+      } catch {}
+    }
+  }
+}
+
+/** A link's card: its page, and its snap when it has one (`get` is safeGet, swapped in tests). */
+export async function read(url, get = safeGet) {
+  // one budget for both fetches, so a snap's card takes no longer to come than a page's
+  const deadline = Date.now() + 6000
+  const r = await get(url, { max: 1.5e6, deadline, headers: { accept: ACCEPT } })
+  // a snap only over https: its address is whose card it is, and where consent for its taps is asked
+  const ok = (x) => x?.status === 200 && isSnap(x.type) && x.url.startsWith('https://') && snapOf(json(x.body))
+  if (isSnap(r.type)) {
+    const snap = ok(r)
+    // the page as a browser gets it gives the card's title, picture and words wherever the snap isn't drawn (the
+    // signed-out home page, share cards) and when it can't be: a snap-only server sends its snap again, and gives none
+    const page = await get(url, { max: 1.5e6, deadline, headers: { accept: 'text/html' } }).then(pageOf, () => null)
+    // the snap's own address, after redirects: whose card it is, which may not be the cast's link's host
+    return snap ? { ...(page || { url: r.url }), snap: { ...snap, url: r.url } } : page
+  }
+  const page = pageOf(r)
+  // a page that names its snap in a Link header, from a server that answered with the page anyway
+  const alt = page && snapLink(r.link, r.url)
+  if (!alt) return page
+  const s = await get(alt, { max: SNAP_MAX, deadline, headers: { accept: SNAP } }).catch(() => null)
+  const snap = ok(s)
+  return snap ? { ...page, snap: { ...snap, url: s.url } } : page
+}
+
+function pageOf(r) {
   if (r.type.startsWith('image/')) return { url: r.url, image: r.url }
   if (r.status !== 200 || !r.type.includes('html')) return null
   const { meta, icon, title, list } = scan(r.body.toString('utf8'))

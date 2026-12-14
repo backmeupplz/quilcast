@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "لهذه الغرفة شروط لا يتحقق منها إلا Vibeshift. انضم إليها عبر Vibeshift، ثم اربط هذا الجهاز.",
   "This room isn’t taking new members right now.": "هذه الغرفة لا تستقبل أعضاء جددًا حاليًا.",
   "This room’s creator has removed you from it.": "أزالك منشئ هذه الغرفة منها.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "أوقف مشرفو Vibeshift هذه الغرفة مؤقتًا، لذا لا تستقبل أعضاء جددًا الآن."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "أوقف مشرفو Vibeshift هذه الغرفة مؤقتًا، لذا لا تستقبل أعضاء جددًا الآن.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "هل تضيف مفتاحًا إلى حسابك؟ يتطلب ذلك معاملة واحدة على Optimism، وتستخدم إشعارات التطبيقات المصغّرة المفتاح نفسه.",
+  "Couldn't reach the snap.": "تعذّر الوصول إلى السناب.",
+  "Send this to {host}?": "هل ترسل هذا إلى {host}؟",
+  "Show less": "عرض أقل",
+  "The snap's answer couldn't be shown.": "تعذّر عرض رد السناب.",
+  "{host} didn't take that ({status}).": "لم يقبل {host} ذلك ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "سيحصل {host} على معرّفك FID ‏({name}) وما اخترته في هذه البطاقة، موقّعًا بمفتاح Quilcast الخاص بك. التوقيع صالح لـ {host} فقط: لا يمكنه النشر أو المتابعة أو تغيير أي شيء في حسابك.",
+  "{host} only accepts keys registered on Optimism": "لا يقبل {host} إلا المفاتيح المسجّلة على Optimism",
+  "This wallet doesn't hold that token.": "هذه المحفظة لا تملك هذا الرمز."
 }

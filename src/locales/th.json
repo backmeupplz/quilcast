@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "ห้องนี้มีกฎที่ Vibeshift เท่านั้นตรวจสอบ เข้าร่วมบน Vibeshift แล้วเชื่อมต่ออุปกรณ์นี้",
   "This room isn’t taking new members right now.": "ห้องนี้ยังไม่รับสมาชิกใหม่ในตอนนี้",
   "This room’s creator has removed you from it.": "ผู้สร้างห้องนี้นำคุณออกจากห้องแล้ว",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "ผู้ดูแลของ Vibeshift หยุดห้องนี้ไว้ชั่วคราว จึงยังไม่รับสมาชิกใหม่ในตอนนี้"
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "ผู้ดูแลของ Vibeshift หยุดห้องนี้ไว้ชั่วคราว จึงยังไม่รับสมาชิกใหม่ในตอนนี้",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "เพิ่มคีย์ให้บัญชีของคุณไหม ต้องทำธุรกรรมหนึ่งครั้งบน Optimism และการแจ้งเตือนของมินิแอปก็ใช้คีย์เดียวกันนี้",
+  "Couldn't reach the snap.": "ติดต่อสแนปไม่ได้",
+  "Send this to {host}?": "ส่งสิ่งนี้ไปที่ {host} ไหม",
+  "Show less": "แสดงน้อยลง",
+  "The snap's answer couldn't be shown.": "แสดงคำตอบของสแนปไม่ได้",
+  "{host} didn't take that ({status}).": "{host} ไม่รับสิ่งนี้ ({status})",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} จะได้รับ FID ของคุณ ({name}) และสิ่งที่คุณเลือกในการ์ดนี้ ลงนามด้วยคีย์ Quilcast ของคุณ ลายเซ็นนี้ใช้ได้กับ {host} เท่านั้น: โพสต์ ติดตาม หรือเปลี่ยนแปลงอะไรในบัญชีของคุณไม่ได้",
+  "{host} only accepts keys registered on Optimism": "{host} รับเฉพาะคีย์ที่ลงทะเบียนบน Optimism",
+  "This wallet doesn't hold that token.": "กระเป๋านี้ไม่มีโทเค็นนั้น"
 }

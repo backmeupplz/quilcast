@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "このルームにはVibeshiftだけが確認するルールがあります。Vibeshiftで参加してから、このデバイスを接続してください。",
   "This room isn’t taking new members right now.": "このルームは現在、新しいメンバーを受け付けていません。",
   "This room’s creator has removed you from it.": "このルームの作成者があなたをルームから外しました。",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshiftのモデレーターがこのルームを一時停止しているため、今は新しいメンバーを受け付けていません。"
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshiftのモデレーターがこのルームを一時停止しているため、今は新しいメンバーを受け付けていません。",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "アカウントに追加しますか？Optimism で 1 回のトランザクションが必要です。ミニアプリの通知も同じキーを使います。",
+  "Couldn't reach the snap.": "スナップに接続できませんでした。",
+  "Send this to {host}?": "{host} に送信しますか？",
+  "Show less": "表示を減らす",
+  "The snap's answer couldn't be shown.": "スナップの応答を表示できませんでした。",
+  "{host} didn't take that ({status}).": "{host} に受け付けられませんでした（{status}）。",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} にはあなたの FID（{name}）とこのカードで選んだ内容が、Quilcast のキーで署名されて届きます。署名は {host} でのみ有効で、投稿やフォロー、アカウントの変更には使えません。",
+  "{host} only accepts keys registered on Optimism": "{host} は Optimism に登録されたキーしか受け付けません",
+  "This wallet doesn't hold that token.": "このウォレットはそのトークンを持っていません。"
 }

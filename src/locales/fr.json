@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ce salon a des règles que seul Vibeshift vérifie. Rejoins-le sur Vibeshift, puis connecte cet appareil.",
   "This room isn’t taking new members right now.": "Ce salon n’accepte pas de nouveaux membres pour le moment.",
   "This room’s creator has removed you from it.": "La personne qui a créé ce salon t’en a retiré.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Les modérateurs de Vibeshift ont mis ce salon en pause, il n’accepte donc pas de nouveaux membres pour l’instant."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Les modérateurs de Vibeshift ont mis ce salon en pause, il n’accepte donc pas de nouveaux membres pour l’instant.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "En ajouter une à votre compte ? Il faut une transaction sur Optimism, et les notifications des mini-apps utilisent la même clé.",
+  "Couldn't reach the snap.": "Impossible de joindre le snap.",
+  "Send this to {host}?": "Envoyer ceci à {host} ?",
+  "Show less": "Afficher moins",
+  "The snap's answer couldn't be shown.": "La réponse du snap n’a pas pu être affichée.",
+  "{host} didn't take that ({status}).": "{host} n’a pas accepté ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} reçoit votre FID ({name}) et ce que vous avez choisi dans cette carte, signé avec votre clé Quilcast. La signature ne vaut que pour {host} : elle ne peut ni publier, ni suivre quelqu’un, ni modifier quoi que ce soit sur votre compte.",
+  "{host} only accepts keys registered on Optimism": "{host} n’accepte que les clés enregistrées sur Optimism",
+  "This wallet doesn't hold that token.": "Ce portefeuille ne détient pas ce jeton."
 }

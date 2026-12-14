@@ -19,6 +19,7 @@ import { space } from './spaces.mjs'
 import { rooms } from './rooms.mjs'
 import { connect as roomConnect, descriptor as roomDescriptor, hostOp as roomHostOp, loadRoomHost, roomInfo } from './roomhost.mjs'
 import { cached, unfurl } from './unfurl.mjs'
+import { relay } from './snap.mjs'
 import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
 import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
 import { crosspost, deleteAccount } from './account.mjs'
@@ -795,7 +796,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // the standalone pages in the app's other languages (public/<lang>/<page>.html), each at its own address
 const TRANSLATED = /^\/(?:ar|de|es|fr|hi|id|it|ja|ko|nl|pl|pt-br|pt-pt|ru|sv|th|tr|uk|vi|zh-hans|zh-hant)\/(?:about|safety|delete)$/
 const OLD_LEGAL = /^\/(?:ar|de|es|fr|hi|id|it|ja|ko|nl|pl|pt-br|pt-pt|ru|sv|th|tr|uk|vi|zh-hans|zh-hant)\/(privacy|terms)$/
-const PAGES = { '/about': 'about.html', '/developers/cast-actions': 'developers/cast-actions.html', '/developers/composer-actions': 'developers/composer-actions.html', '/developers/inline-embeds': 'developers/inline-embeds.html', '/developers/mini-apps': 'developers/mini-apps.html', '/developers/stickers': 'developers/stickers.html', '/terms': 'terms.html', '/privacy': 'privacy.html', '/delete': 'delete.html', '/safety': 'safety.html', '/.well-known/apple-app-site-association': '.well-known/apple-app-site-association.json' }
+const PAGES = { '/about': 'about.html', '/developers/cast-actions': 'developers/cast-actions.html', '/developers/composer-actions': 'developers/composer-actions.html', '/developers/inline-embeds': 'developers/inline-embeds.html', '/developers/snaps': 'developers/snaps.html', '/developers/mini-apps': 'developers/mini-apps.html', '/developers/stickers': 'developers/stickers.html', '/terms': 'terms.html', '/privacy': 'privacy.html', '/delete': 'delete.html', '/safety': 'safety.html', '/.well-known/apple-app-site-association': '.well-known/apple-app-site-association.json' }
 // a room's page is the app's (src/roomsui.tsx). Its id is <fid>.0x<hash>, and that dot would read as a file's extension
 const ROOM_PAGE = /^\/rooms\/\d{1,15}\.0x[0-9a-f]{40}\/?$/
 
@@ -1187,6 +1188,12 @@ const server = createServer(async (req, res) => {
       // a failure here says nothing about the request: it may hold someone's token or messages
       const r = await dm(req, op, url).catch((e) => ({ status: e.status || 502, body: { error: e.status ? e.message : "farcaster.xyz didn't answer." } }))
       return json(r.status, r.body)
+    }
+
+    // a tap on a snap (server/snap.mjs): the signed payload goes on to the snap, its next page comes back
+    if (path === '/api/snap' && req.method === 'POST') {
+      if (limited(`snap:${ip}`, 60)) return json(429, { error: 'Slow down a little.' })
+      return answer('snap', readJson(req, 200e3).then((b) => relay(b, { nodes: [NODE, SNAPCHAIN].filter(Boolean) })), "Couldn't reach the snap.")
     }
 
     if (path === '/api/unfurl') {

@@ -182,7 +182,7 @@ const GRACE = 600
  *  the custody), once per browser. A kept key that can't be on chain any more is replaced with a new one: removed
  *  since (from another app), or never added and past its add's deadline (the add reverted or was dropped, maybe while
  *  this page was closed). `pause` is the wait between checks for the key on chain (tests shorten it). */
-export async function ensureAppKey(onWait?: (what: string) => void, pause = 3000, as = account!) {
+export async function ensureAppKey(onWait?: (what: string) => void, pause = 3000, as = account!, tx = true) {
   let a = fresh(as)
   let key = a.appPub || a.appKey ? await keyOf(a.appPub, a.appKey).catch(() => undefined) : undefined
   // an RPC that can't be asked keeps the key: the wait below tries again
@@ -196,13 +196,15 @@ export async function ensureAppKey(onWait?: (what: string) => void, pause = 3000
     updateAccount({ ...fresh(a), appUntil: now() + 3600 })
     a = fresh(a)
   }
-  let tx: string | undefined
+  let sent: string | undefined
+  // `tx` false: only a key already added (a snap asks first, src/snap.tsx), never a transaction
+  if (!key && !tx) throw Object.assign(new Error(), { code: 'tx' })
   if (!key) {
     const [k, raw] = await newKey()
     // KeyGateway refuses the add after this, so a key still not on chain by then never will be
     const until = now() + 3600
     onWait?.(a.wallet ? t('Confirm the key in your wallet (Optimism)') : t('Adding a notification key on Optimism…'))
-    tx = await custodyTx(a, KEY_GATEWAY, (c) => keyGatewayAdd(a.fid!, c, k.pub, until))
+    sent = await custodyTx(a, KEY_GATEWAY, (c) => keyGatewayAdd(a.fid!, c, k.pub, until))
     // kept as soon as the transaction is out, so a reload doesn't add a second key
     updateAccount({ ...fresh(a), appPub: hex(k.pub), appKey: raw, appUntil: until })
     a = fresh(a)
@@ -215,11 +217,11 @@ export async function ensureAppKey(onWait?: (what: string) => void, pause = 3000
     // removed meanwhile (from another app): a new key is added in its place
     if (s === 2) {
       dropAppKey(a, key.pub)
-      return ensureAppKey(onWait, pause, a)
+      return ensureAppKey(onWait, pause, a, tx)
     }
     answered ||= s !== undefined
     // the add reverted: the key will never be on chain, so the next try adds a new one
-    if (tx && (await reverted(settings.rpc, tx).catch(() => undefined))) {
+    if (sent && (await reverted(settings.rpc, sent).catch(() => undefined))) {
       dropAppKey(a, key.pub)
       throw new Error('The transaction failed on chain.')
     }
@@ -236,10 +238,11 @@ const b64url = (b: Uint8Array) => b64(b).replace(/\+/g, '-').replace(/\//g, '_')
  *  Farcaster signer, which Hypersnap lists in /v1/signersByFid (and its shuttle brings to Snapchain's), so it needs no
  *  transaction and works for native Hypersnap accounts. `appKey` signs with the on-chain app key instead, adding it on
  *  Optimism first: the stock verifier (@farcaster/miniapp-node, /v1/onChainSignersByFid) only accepts those. */
-export async function signEvent(payload: object, appKey = false, onWait?: (what: string) => void) {
+export async function signEvent(payload: object, appKey = false, onWait?: (what: string) => void, tx = true) {
   // the account selected now: another one may get selected while the key is being added
   const a = account!
-  const key = appKey ? await ensureAppKey(onWait, undefined, a) : await signerOf(a)
+  // `tx` false: with an app key already added only, never a transaction (ensureAppKey)
+  const key = appKey ? await ensureAppKey(onWait, undefined, a, tx) : await signerOf(a)
   const enc = new TextEncoder()
   const header = b64url(enc.encode(JSON.stringify({ fid: a.fid, type: 'app_key', key: '0x' + hex(key.pub) })))
   const body = b64url(enc.encode(JSON.stringify(payload)))

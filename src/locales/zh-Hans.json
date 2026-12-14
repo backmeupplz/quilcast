@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "这个房间有只由 Vibeshift 检查的规则。请在 Vibeshift 上加入，然后连接此设备。",
   "This room isn’t taking new members right now.": "这个房间目前不接受新成员。",
   "This room’s creator has removed you from it.": "这个房间的创建者已将你移出。",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift 的管理员暂停了这个房间，所以暂时不接受新成员。"
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift 的管理员暂停了这个房间，所以暂时不接受新成员。",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "要为你的账户添加一个吗？这需要在 Optimism 上进行一笔交易，小程序通知也使用同一个密钥。",
+  "Couldn't reach the snap.": "无法连接到该 snap。",
+  "Send this to {host}?": "要发送到 {host} 吗？",
+  "Show less": "收起",
+  "The snap's answer couldn't be shown.": "无法显示该 snap 的回复。",
+  "{host} didn't take that ({status}).": "{host} 未接受（{status}）。",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} 将收到你的 FID（{name}）和你在此卡片中的选择，并附有你的 Quilcast 密钥签名。该签名仅对 {host} 有效：无法发帖、关注他人或更改你账户中的任何内容。",
+  "{host} only accepts keys registered on Optimism": "{host} 只接受在 Optimism 上注册的密钥",
+  "This wallet doesn't hold that token.": "此钱包没有该代币。"
 }

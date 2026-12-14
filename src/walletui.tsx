@@ -2,12 +2,13 @@
 // Wallets section of Settings (create, import, rename, back up, remove). Keys live in src/vault.ts; mini apps sign
 // with them through src/miniapp.tsx. Balances and NFTs come from Blockscout's public explorers, read in the browser.
 import { useEffect, useState } from 'preact/hooks'
-import { read, save, safeUrl, settings } from './api.ts'
+import { formatUnits } from 'viem'
+import { getUser, go, read, save, safeUrl, settings } from './api.ts'
 import { matches, newest, toActivity, type Activity } from './activity.ts'
 import { t } from './i18n.ts'
 import { proxied, rpc } from './shared.ts'
 import { ago, Header, Icon, Menu, P, Seg, shell, shortAddr as short, Tabs, toast, useRerenderOn } from './ui.tsx'
-import { balanceOf, erc20Meta, logoOf, pastedToken, tokensOn, type Rpc } from './tokens.ts'
+import { balanceOf, erc20Meta, logoOf, parseToken, pastedToken, tipAddress, tokensOn, type Rpc, type TokenId } from './tokens.ts'
 import { explorer, pending, SendSheet, SwapSheet } from './walletmove.tsx'
 import { activeWallet, addWallet, custodyAccounts, newPhrase, parseSecret, removeWallet, renameWallet, revealWallet, setActive, setCustodyWallet, walletList, type WalletEntry } from './vault.ts'
 
@@ -144,19 +145,61 @@ const usd = (n: number) => n.toLocaleString(undefined, { style: 'currency', curr
 
 // --- /wallet ---
 
+/** A token's page on an explorer (a snap's view_token, src/snap.tsx): `token` is CAIP-19, on a chain the wallet knows. */
+export function tokenPage(token?: string) {
+  const id = parseToken(token)
+  const c = CHAINS.find((x) => x.id === id.chain)
+  if (!c) throw new Error('Quilcast has no explorer for that chain.')
+  return `https://${c.host}/${id.address ? `token/${id.address}` : ''}`
+}
+
+/** What a snap asked to send or swap, filled into the wallet's sheet: nothing goes out until the person reviews it.
+ *  `amount` is in the token's own units by then (the snap gives base units, as mini apps' sendToken does). */
+export type Preset = { token?: TokenId; to?: string; amount?: string; buy?: TokenId }
+let asked: (Preset & { kind: 'send' | 'swap' }) | null = null
+/** Opens the wallet on a send or swap a snap asked for (src/snap.tsx): CAIP-19 tokens, a recipient by address or FID. */
+export async function askMove(a: { kind: 'send' | 'swap'; token?: string; amount?: string; to?: string; fid?: number; buy?: string }) {
+  let to = a.to && /^0x[0-9a-f]{40}$/i.test(a.to) ? a.to : undefined
+  // someone by FID goes in as @name, so the review shows who it is
+  if (!to && a.fid && Number.isSafeInteger(a.fid) && a.fid > 0) {
+    const u = (await getUser(a.fid)) as Parameters<typeof tipAddress>[0] & { username?: string }
+    to = u.username && !u.username.startsWith('fid:') ? `@${u.username}` : tipAddress(u)
+  }
+  // no wallet: its page offers to make one, and the request isn't kept to come up later out of the blue
+  asked = activeWallet() ? { kind: a.kind, token: a.token ? parseToken(a.token) : undefined, buy: a.buy ? parseToken(a.buy) : undefined, to, amount: /^\d{1,78}$/.test(a.amount || '') ? a.amount : undefined } : null
+  go('/wallet')
+  dispatchEvent(new Event('wallet-ask'))
+}
+/** Which of `holdings` is `token` (-1 for none). */
+export const holdingOf = (holdings: Holding[], token?: TokenId) => (token ? holdings.findIndex((h) => h.chainId === token.chain && (h.address?.toLowerCase() || undefined) === token.address) : -1)
+
 /** Send and swap sheets over the wallet, and the reload of its balances after one. */
 function useMoves(w?: WalletEntry) {
-  const [move, setMove] = useState<{ kind: 'send' | 'swap'; holdings: Holding[] } | null>(null)
+  const [move, setMove] = useState<{ kind: 'send' | 'swap'; holdings: Holding[]; preset?: Preset } | null>(null)
   // after a send or swap the balances are read again
   const [round, setRound] = useState(0)
   const [opening, setOpening] = useState('')
-  const open = (kind: 'send' | 'swap') => (setOpening(kind), load(w!.address).then((h) => setMove({ kind, holdings: h.filter((x) => x.raw > 0n) }), () => toast("Balances couldn't be loaded. Try again in a bit.")).finally(() => setOpening('')))
+  const open = (kind: 'send' | 'swap', preset?: Preset) => (setOpening(kind), load(w!.address).then((h) => {
+    const holdings = h.filter((x) => x.raw > 0n)
+    // a snap's token this wallet doesn't hold: no sheet on some other token with its amount filled in
+    const i = holdingOf(holdings, preset?.token)
+    if (preset?.token && i < 0) return toast("This wallet doesn't hold that token.")
+    // the snap's amount is in base units, the sheet's in the token's own
+    setMove({ kind, holdings, preset: preset && { ...preset, amount: preset.amount && i >= 0 ? formatUnits(BigInt(preset.amount), holdings[i].decimals) : undefined } })
+  }, () => toast("Balances couldn't be loaded. Try again in a bit.")).finally(() => setOpening('')))
+  // a snap's send or swap opens here as soon as there's a wallet for it
+  useEffect(() => {
+    const take = () => void (asked && w && (open(asked.kind, asked), (asked = null)))
+    take()
+    addEventListener('wallet-ask', take)
+    return () => removeEventListener('wallet-ask', take)
+  }, [w?.address])
   const refresh = () => (cache.delete(w!.address), setRound((r) => r + 1))
   const sent = () => setTimeout(refresh, 4000)
   const sheets = w && (
     <>
-      {move?.kind === 'send' && <SendSheet w={w} holdings={move.holdings} close={() => setMove(null)} sent={sent} />}
-      {move?.kind === 'swap' && <SwapSheet w={w} holdings={move.holdings} close={() => setMove(null)} sent={sent} />}
+      {move?.kind === 'send' && <SendSheet w={w} holdings={move.holdings} close={() => setMove(null)} sent={sent} preset={move.preset} />}
+      {move?.kind === 'swap' && <SwapSheet w={w} holdings={move.holdings} close={() => setMove(null)} sent={sent} preset={move.preset} />}
     </>
   )
   return { open, opening, refresh, round, sheets }

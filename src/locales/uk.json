@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ця кімната має правила, які перевіряє лише Vibeshift. Приєднайтеся через Vibeshift, потім підключіть цей пристрій.",
   "This room isn’t taking new members right now.": "Ця кімната зараз не приймає нових учасників.",
   "This room’s creator has removed you from it.": "Творець цієї кімнати вилучив вас із неї.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Модератори Vibeshift призупинили цю кімнату, тож поки вона не приймає нових учасників."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Модератори Vibeshift призупинили цю кімнату, тож поки вона не приймає нових учасників.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "Додати такий ключ до акаунта? Потрібна одна транзакція в Optimism, і сповіщення мініапок використовують той самий ключ.",
+  "Couldn't reach the snap.": "Не вдалося зв’язатися зі снепом.",
+  "Send this to {host}?": "Надіслати це на {host}?",
+  "Show less": "Згорнути",
+  "The snap's answer couldn't be shown.": "Не вдалося показати відповідь снепа.",
+  "{host} didn't take that ({status}).": "{host} не прийняв це ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} отримає ваш FID ({name}) і те, що ви обрали в цій картці, з підписом вашим ключем Quilcast. Підпис діє лише для {host}: ним не можна публікувати, підписуватися чи щось змінювати в акаунті.",
+  "{host} only accepts keys registered on Optimism": "{host} приймає лише ключі, зареєстровані в Optimism",
+  "This wallet doesn't hold that token.": "У цьому гаманці немає такого токена."
 }

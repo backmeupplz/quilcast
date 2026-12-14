@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ruang ini punya aturan yang hanya diperiksa Vibeshift. Bergabunglah di Vibeshift, lalu hubungkan perangkat ini.",
   "This room isn’t taking new members right now.": "Ruang ini sedang tidak menerima anggota baru.",
   "This room’s creator has removed you from it.": "Pembuat ruang ini telah mengeluarkanmu darinya.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Moderator Vibeshift menjeda ruang ini, jadi untuk sementara tidak menerima anggota baru."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Moderator Vibeshift menjeda ruang ini, jadi untuk sementara tidak menerima anggota baru.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "Tambahkan satu ke akunmu? Ini butuh satu transaksi di Optimism, dan notifikasi aplikasi mini memakai kunci yang sama.",
+  "Couldn't reach the snap.": "Tidak bisa menghubungi snap.",
+  "Send this to {host}?": "Kirim ini ke {host}?",
+  "Show less": "Tampilkan lebih sedikit",
+  "The snap's answer couldn't be shown.": "Jawaban snap tidak bisa ditampilkan.",
+  "{host} didn't take that ({status}).": "{host} tidak menerimanya ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} menerima FID-mu ({name}) dan pilihanmu di kartu ini, ditandatangani dengan kunci Quilcast-mu. Tanda tangan ini hanya berlaku untuk {host}: tidak bisa memposting, mengikuti, atau mengubah apa pun di akunmu.",
+  "{host} only accepts keys registered on Optimism": "{host} hanya menerima kunci yang terdaftar di Optimism",
+  "This wallet doesn't hold that token.": "Dompet ini tidak memiliki token itu."
 }

@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Phòng này có quy tắc chỉ Vibeshift kiểm tra. Hãy tham gia trên Vibeshift, rồi kết nối thiết bị này.",
   "This room isn’t taking new members right now.": "Phòng này hiện không nhận thành viên mới.",
   "This room’s creator has removed you from it.": "Người tạo phòng này đã xóa bạn khỏi phòng.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Đội kiểm duyệt của Vibeshift đã tạm dừng phòng này, nên hiện phòng không nhận thành viên mới."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Đội kiểm duyệt của Vibeshift đã tạm dừng phòng này, nên hiện phòng không nhận thành viên mới.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "Thêm một khóa vào tài khoản của bạn? Việc này cần một giao dịch trên Optimism, và thông báo của mini app cũng dùng khóa này.",
+  "Couldn't reach the snap.": "Không kết nối được với snap.",
+  "Send this to {host}?": "Gửi nội dung này đến {host}?",
+  "Show less": "Thu gọn",
+  "The snap's answer couldn't be shown.": "Không thể hiển thị câu trả lời của snap.",
+  "{host} didn't take that ({status}).": "{host} không chấp nhận ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} sẽ nhận FID của bạn ({name}) và những gì bạn chọn trong thẻ này, được ký bằng khóa Quilcast của bạn. Chữ ký chỉ dùng được cho {host}: nó không thể đăng bài, theo dõi hay thay đổi gì trên tài khoản của bạn.",
+  "{host} only accepts keys registered on Optimism": "{host} chỉ chấp nhận khóa đã đăng ký trên Optimism",
+  "This wallet doesn't hold that token.": "Ví này không có token đó."
 }

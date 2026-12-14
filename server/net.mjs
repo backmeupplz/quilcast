@@ -68,7 +68,7 @@ function safeLookup(host, opts, cb) {
   })
 }
 
-/** GET (or, with `method` and `body`, send to) a public URL. Resolves { status, type, body, url, truncated };
+/** GET (or, with `method` and `body`, send to) a public URL. Resolves { status, type, body, url, truncated, link };
  *  rejects on anything not allowed. Only GETs follow redirects. With `keep`, a body over `max` comes back as readBody
  *  leaves it (`rest`, paused, the caller's to pipe on or destroy) along with its declared `size`, if any. */
 export function safeGet(url, { max = 2e6, timeout = 6000, headers = {}, hops = 4, deadline = Date.now() + timeout, method = 'GET', body, keep = false } = {}) {
@@ -101,7 +101,7 @@ export function safeGet(url, { max = 2e6, timeout = 6000, headers = {}, hops = 4
       // a kept one's deadline is readBody's once it has started: it stops there and hands on what came (#677)
       if (keep) clearTimeout(timer)
       readBody(res, max, keep, keep ? deadline : 0).then(
-        (b) => (clearTimeout(timer), resolve({ status: res.statusCode, type: String(res.headers['content-type'] || ''), url: u.href, size: Number(res.headers['content-length']) || 0, ...b })),
+        (b) => (clearTimeout(timer), resolve({ status: res.statusCode, type: String(res.headers['content-type'] || ''), url: u.href, size: Number(res.headers['content-length']) || 0, link: String(res.headers.link || ''), ...b })),
         (e) => (clearTimeout(timer), reject(e)),
       )
     })

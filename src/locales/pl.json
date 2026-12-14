@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Ten pokój ma zasady, które sprawdza tylko Vibeshift. Dołącz na Vibeshift, a potem połącz to urządzenie.",
   "This room isn’t taking new members right now.": "Ten pokój nie przyjmuje teraz nowych członków.",
   "This room’s creator has removed you from it.": "Twórca tego pokoju usunął cię z niego.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Moderatorzy Vibeshift wstrzymali ten pokój, więc na razie nie przyjmuje nowych członków."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Moderatorzy Vibeshift wstrzymali ten pokój, więc na razie nie przyjmuje nowych członków.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "Dodać taki do konta? To jedna transakcja na Optimism, a powiadomienia mini aplikacji używają tego samego klucza.",
+  "Couldn't reach the snap.": "Nie udało się połączyć ze snapem.",
+  "Send this to {host}?": "Wysłać to do {host}?",
+  "Show less": "Pokaż mniej",
+  "The snap's answer couldn't be shown.": "Nie udało się pokazać odpowiedzi snapa.",
+  "{host} didn't take that ({status}).": "{host} tego nie przyjął ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} dostanie Twój FID ({name}) i to, co wybierzesz na tej karcie, podpisane Twoim kluczem Quilcast. Podpis działa tylko dla {host}: nie może nic opublikować, nikogo obserwować ani niczego zmienić na Twoim koncie.",
+  "{host} only accepts keys registered on Optimism": "{host} przyjmuje tylko klucze zarejestrowane na Optimism",
+  "This wallet doesn't hold that token.": "Ten portfel nie ma tego tokena."
 }

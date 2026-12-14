@@ -1582,5 +1582,14 @@
   "This room has rules only Vibeshift checks. Join it on Vibeshift, then connect this device.": "Bu odanın yalnızca Vibeshift’in denetlediği kuralları var. Vibeshift’te katıl, sonra bu cihazı bağla.",
   "This room isn’t taking new members right now.": "Bu oda şu anda yeni üye almıyor.",
   "This room’s creator has removed you from it.": "Bu odanın kurucusu seni odadan çıkardı.",
-  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift moderatörleri bu odayı duraklattı, bu yüzden şimdilik yeni üye almıyor."
+  "Vibeshift’s moderators have paused this room, so it isn’t taking new members for now.": "Vibeshift moderatörleri bu odayı duraklattı, bu yüzden şimdilik yeni üye almıyor.",
+  "Add one to your account? It takes one transaction on Optimism, and mini app notifications use the same key.": "Hesabına bir tane eklensin mi? Optimism'de bir işlem gerekir ve mini uygulama bildirimleri de aynı anahtarı kullanır.",
+  "Couldn't reach the snap.": "Snap'e ulaşılamadı.",
+  "Send this to {host}?": "Bu {host} adresine gönderilsin mi?",
+  "Show less": "Daha az göster",
+  "The snap's answer couldn't be shown.": "Snap'in yanıtı gösterilemedi.",
+  "{host} didn't take that ({status}).": "{host} bunu kabul etmedi ({status}).",
+  "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host}, Quilcast anahtarınla imzalanmış olarak FID'ini ({name}) ve bu kartta seçtiklerini alır. İmza yalnızca {host} için geçerlidir: paylaşım yapamaz, kimseyi takip edemez ve hesabında hiçbir şeyi değiştiremez.",
+  "{host} only accepts keys registered on Optimism": "{host} yalnızca Optimism'de kayıtlı anahtarları kabul ediyor",
+  "This wallet doesn't hold that token.": "Bu cüzdanda o token yok."
 }

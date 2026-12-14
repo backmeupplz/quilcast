@@ -766,7 +766,7 @@ export function Lightbox({ urls, index, close }: { urls: string[]; index: number
 }
 
 type Tweet = { text: string; author: { name?: string; handle?: string; avatar?: string }; at?: number; photos: string[]; video?: string; likes?: number; replies?: number; reposts?: number; quote?: { name?: string; handle?: string; text?: string }; article?: { title: string; text?: string; cover?: string } }
-type Unfurl = { url: string; title?: string; description?: string; image?: string; button?: string; icon?: string; tweet?: Tweet; app?: AppMeta; inline?: { url: string; height: number }; list?: boolean } | null
+type Unfurl = { url: string; title?: string; description?: string; image?: string; button?: string; icon?: string; tweet?: Tweet; app?: AppMeta; inline?: { url: string; height: number }; list?: boolean; snap?: import('./snapdata.ts').Snap } | null
 
 function TweetCard({ u, t }: { u: string; t: Tweet }) {
   const video = safeUrl(t.video)
@@ -802,7 +802,7 @@ export const unfurl = (u: string) => {
   const old = unfurls.get(u)
   if (old && fresh(u)) return old.p
   // not answered (offline, or a proxy's error page): the one it had stays, and a tap still launches it
-  const p: Promise<Unfurl> = fetch(`/api/unfurl?v=2&url=${encodeURIComponent(u)}`).then((r) => r.json()).catch(() => null).then((d) => d || old?.p || null).then((d) => (got.set(`u:${u}`, d), d))
+  const p: Promise<Unfurl> = fetch(`/api/unfurl?v=3&url=${encodeURIComponent(u)}`).then((r) => r.json()).catch(() => null).then((d) => d || old?.p || null).then((d) => (got.set(`u:${u}`, d), d))
   unfurls.set(u, { at: Date.now(), p })
   return p
 }
@@ -1009,6 +1009,14 @@ function PackCard({ id }: { id: string }) {
   return m ? <m.PackEmbed id={id} /> : <div class="stk-embed" aria-busy="true" />
 }
 
+/** A Farcaster snap (src/snap.tsx, loaded the first time one shows), with a box of its size till then. */
+let snapMod: typeof import('./snap.tsx') | null = null
+function SnapEmbed({ u, snap, c }: { u: string; snap: NonNullable<NonNullable<Unfurl>['snap']>; c?: Cast }) {
+  const [m, setM] = useState(snapMod)
+  useEffect(() => void (!m && import('./snap.tsx').then((x) => setM((snapMod = x)), () => {})), [])
+  return m ? <m.SnapCard u={u} first={snap} c={c} /> : <div class="snap" aria-busy="true" />
+}
+
 /** A link's card: a sticker pack's own, or the page's preview. */
 export const LinkCard = ({ u, c }: { u: string; c?: Cast }) => {
   const pack = packLink(u)
@@ -1032,6 +1040,8 @@ function PageCard({ u: given, c }: { u: string; c?: Cast }) {
   if (themeLink) return <ThemeCard id={themeLink} by={c?.author} />
   if (cast) return <QuoteCard hash={cast} />
   if (d?.tweet) return <TweetCard u={u} t={d.tweet} />
+  // a snap is drawn as itself, its buttons working in a cast (server/unfurl.mjs read it)
+  if (d?.snap) return <SnapEmbed key={u} u={u} snap={d.snap} c={c} />
   // an image that won't load drops the card's image column too
   const image = d?.image === bad ? undefined : [safeUrl(d?.image)].find((x) => x && !dead.has(sized(x, 'w=1200')))
   // a link straight to an image renders as the image

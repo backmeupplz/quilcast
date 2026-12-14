@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Farcaster snaps in Quilcast</title>
+    <meta name="description" content="Quilcast draws Farcaster snaps in casts and sends their taps, signed by the reader's key. What it reads, what it draws, how it signs, and what a snap server has to accept for Hypersnap accounts." />
+    <link rel="canonical" href="https://quilcast.com/developers/snaps" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Quilcast" />
+    <meta property="og:url" content="https://quilcast.com/developers/snaps" />
+    <meta property="og:title" content="Farcaster snaps in Quilcast" />
+    <meta property="og:description" content="Interactive cards in casts, drawn from your server's JSON: what Quilcast reads, draws and signs." />
+    <meta property="og:image" content="https://quilcast.com/og-snaps.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Snaps: interactive cards in casts" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@quilcast" />
+    <meta name="twitter:title" content="Farcaster snaps in Quilcast" />
+    <meta name="twitter:description" content="Interactive cards in casts, drawn from your server's JSON: what Quilcast reads, draws and signs." />
+    <meta name="twitter:image" content="https://quilcast.com/og-snaps.png" />
+    <meta name="twitter:image:alt" content="Snaps: interactive cards in casts" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Farcaster snaps in Quilcast</h1>
+      <p class="muted">For developers. Quilcast, December 2026.</p>
+      <p>A <a href="https://docs.farcaster.xyz/snap">snap</a> is an interactive card in a cast, described by its server in JSON: text, pictures, buttons, fields, charts and grids. The client draws the card itself and runs none of the server's code, and a button can send what the reader picked back to the server, signed by their account, to get the card's next page. <a href="/">Quilcast</a> draws snaps in the feed and on cast pages, and its buttons work for anyone signed in. This page says what Quilcast reads, what it draws and how it signs, so that your snap works the same here as anywhere else.</p>
+
+      <h2>Reading the snap</h2>
+      <ul>
+        <li>When Quilcast unfurls a link, it asks for <code>Accept: application/vnd.farcaster.snap+json, text/html;q=0.9, */*;q=0.5</code>. An answer with the snap's <code>Content-Type</code> is drawn as a snap.</li>
+        <li>A server that answers with its HTML page anyway can name the snap in a <code>Link: &lt;/snap&gt;; rel="alternate"; type="application/vnd.farcaster.snap+json"</code> header, and Quilcast reads the snap from there.</li>
+        <li>Quilcast also reads the page as a browser gets it, for its <code>og:</code> title and picture. Those show where the snap itself isn't drawn, such as the signed-out home page and share cards, and when the snap's JSON can't be drawn. Keep your HTML page and its tags.</li>
+        <li>The first page is read anonymously, without an <code>X-Snap-Payload</code> header: one preview is shared by everyone who reads the cast. Quilcast's server keeps it for an hour, and a browser may keep it for another hour. Make that first page work for anyone, and personalize on the pages a tap returns.</li>
+        <li>Requests come from Quilcast's server, on ports 80 and 443 of a public address only. It waits 6 seconds for the first page and 8 for the answer to a tap. Your server sees the server's address, never the reader's.</li>
+      </ul>
+
+      <h2>What Quilcast draws</h2>
+      <ul>
+        <li>Spec versions <code>1.0</code> and <code>2.0</code>, with all 17 elements: <code>stack</code>, <code>item</code>, <code>item_group</code>, <code>text</code>, <code>image</code>, <code>badge</code>, <code>icon</code>, <code>button</code>, <code>progress</code>, <code>separator</code>, <code>bar_chart</code>, <code>cell_grid</code>, <code>paginator</code>, <code>input</code>, <code>slider</code>, <code>switch</code> and <code>toggle_group</code>.</li>
+        <li>The theme's accent in the palette's light and dark values, following the reader's light or dark mode, and the <code>confetti</code> and <code>fireworks</code> effects, which don't play for readers who turn motion down.</li>
+        <li>The spec's limits are kept by cutting the tree off rather than refusing it: past 64 elements, 7 children of the root, 6 children of any other container or 5 levels deep, the rest isn't drawn. A <code>paginator</code>'s pages don't count against the per-container limits, and there's one paginator per snap. An element reached twice is drawn once. Text and labels are cut to the spec's lengths.</li>
+        <li>A card taller than 500 pixels is cut off there, with a <em>Show more</em> button under it.</li>
+        <li>Pictures (<code>image</code> and an item's media) must be https, and they load the way every other picture in the app does: through Quilcast's image proxy, so their server doesn't see who's reading, except from the few image hosts Quilcast loads directly.</li>
+      </ul>
+
+      <h2>Buttons</h2>
+      <p>These actions work: <code>submit</code>, <code>open_url</code>, <code>open_snap</code> (drawn in the same card), <code>open_mini_app</code>, <code>view_cast</code>, <code>view_profile</code>, <code>view_channel</code>, <code>compose_cast</code>, <code>view_token</code>, <code>send_token</code> and <code>swap_token</code> (which open the wallet's send or swap filled in, for the reader to check and confirm; <code>amount</code> is in the token's base units, as in mini apps' <code>sendToken</code>), and the paginator's <code>paginator_next</code>, <code>paginator_prev</code> and <code>paginator_go_to</code>. A client action's params may be <code>{ "$state": "/inputs/name" }</code> or <code>{ "$template": "…${/inputs/name}…" }</code>, and a URL that comes out of one must still be https.</p>
+      <p>A button bound to anything else, such as <code>send_transaction</code>, shows but can't be tapped. A <code>submit</code> target must be a literal https URL, never a dynamic one, so that the reader is asked about the host the tap really goes to. Taps on a cell of a <code>cell_grid</code> with <code>select: "off"</code> put the cell's <code>value</code> (or <code>"row,col"</code>) in <code>inputs[name]</code> before its action runs, and selections join with <code>|</code>.</p>
+
+      <h2>Signed taps</h2>
+      <p>A <code>submit</code> sends a POST to its target, through Quilcast's server, with <code>Content-Type: application/json</code> and the snap's <code>Accept</code>. The body is a <a href="https://github.com/farcasterxyz/protocol/discussions/208">JSON Farcaster Signature</a> as an object, <code>{ "header", "payload", "signature" }</code>, of the spec's v2 payload:</p>
+<pre><code>{ "fid": 12345, "user": { "fid": 12345 }, "inputs": { "vote": "Tabs" },
+  "timestamp": 1765600000, "audience": "https://snap.example.com",
+  "target": "https://snap.example.com/vote?v=tabs", "nonce": "9f2c…",
+  "surface": { "type": "cast", "cast": { "hash": "0x…", "author": { "fid": 678 } } } }</code></pre>
+      <ul>
+        <li>Every field the spec defines is sent: <code>fid</code> and <code>user.fid</code> are the same, <code>audience</code> is the target's origin, <code>target</code> is the exact URL, and <code>nonce</code> is random for each tap, so you can keep a replay store. Fields that weren't touched are sent with their defaults.</li>
+        <li>The header is <code>{ "fid", "type": "app_key", "key" }</code>. The key is the account's own Hypersnap signer, the one its casts are signed with.</li>
+        <li>Before an account first sends a tap to a host, Quilcast asks the reader, naming that host and what it gets. The answer holds for cards from the same host as the one that asked: a card from another host that submits there is asked about again, so one host's card can't send taps to a snap you trust in your name.</li>
+        <li>Quilcast doesn't fall back to the v1 payload (with <code>button_index</code> and no <code>audience</code>) when a v2 POST fails: a payload not bound to one server could be replayed at another.</li>
+        <li>Your answer is the next page, drawn in the same card. An error answer with <code>{ "error": "…" }</code> shows its words under the card, after your host's name.</li>
+      </ul>
+
+      <h3 id="keys">Accepting Hypersnap accounts</h3>
+      <p>The stock verifier in <code>@farcaster/snap/server</code> checks the signing key against a Farcaster hub's <code>/v1/onChainSignersByFid</code>, which lists only keys added on Optimism. A Hypersnap signer isn't there, so the stock verifier answers 401. When it does, an account registered on Optimism signs the tap again with its on-chain app key. If it has none yet, Quilcast asks the reader before adding one, which takes one transaction (mini app notifications use the same key). Accounts created on Hypersnap (FID 2<sup>32</sup> and up) were never on Optimism and have no such key, so to accept them, check the key against a Hypersnap node's <code>/v1/signersByFid</code> instead, as <a href="/developers/mini-apps">Build mini apps for Hypersnap</a> shows for webhooks.</p>
+
+      <h2 id="clients">For client developers</h2>
+      <p>Quilcast's code is open, and the parts are small: <a href="https://git.borodutch.com/backmeupplz/quilcast/src/branch/main/server/unfurl.mjs"><code>server/unfurl.mjs</code></a> asks for the snap, <a href="https://git.borodutch.com/backmeupplz/quilcast/src/branch/main/server/snap.mjs"><code>server/snap.mjs</code></a> cleans every snap into a bounded tree with renamed ids before the app sees it and relays only payloads signed for their exact target, by a key the account holds, and <a href="https://git.borodutch.com/backmeupplz/quilcast/src/branch/main/src/snap.tsx"><code>src/snap.tsx</code></a> draws the card and signs taps. Signing goes through the same <code>signEvent</code> as mini app webhook events, and every top-level field of the payload is the client's own, with what the snap chose only under <code>inputs</code>, so a signed tap can't pass for a webhook event or a one-click cast action.</p>
+
+      <h2>Test it</h2>
+      <ol>
+        <li>Serve your snap over https on a public address (a tunnel such as <code>cloudflared tunnel --url http://localhost:3000</code> works while you build).</li>
+        <li>Cast a link to it and open the cast in Quilcast.</li>
+        <li>Quilcast keeps a link's preview for an hour, so after you change the first page, add a query string to the link (<code>?v=2</code>) to see it at once.</li>
+      </ol>
+
+      <p class="muted"><a href="/about">About Quilcast</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></p>
+    </main>
+  </body>
+</html>
