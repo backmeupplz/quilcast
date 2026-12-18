@@ -2,7 +2,7 @@
 // so the app's first frame is the same page (#257: a link card and a tweet, stacked instead of in a strip).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { body } from './home.mjs'
+import { body, ledBody } from './home.mjs'
 import removed from '../src/removed.json' with { type: 'json' }
 
 const author = { fid: 3, username: 'ada', display_name: 'Ada', pfp_url: '' }
@@ -73,6 +73,45 @@ test("a link preview's picture can be the first picture, made a phone's size thr
   assert.equal(lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png')
   assert.ok(html.includes('<img class="lc-img" alt="" loading="lazy" fetchpriority="high" referrerpolicy="no-referrer" src="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png">'))
   assert.ok(meta.includes('content="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png"'))
+})
+
+// #1663: the first cast's picture was a 13 MB animated GIF, which /i/l.webp can't make small (server/index.mjs smallImg
+// gives null), so it came whole as a phone's largest paint and PageSpeed fell from 100 to 57
+test("a picture quilcast.com can't make a phone's size never leads, nor loads before the app", async () => {
+  const gif = 'https://i.postimg.cc/X74jzrch/birthday-candles.gif'
+  const big = `/api/img?u=${encodeURIComponent(gif)}`
+  const d = { casts: [cast('a'.repeat(40), [gif]), cast('b'.repeat(40), [plain])], got, shapes: {} }
+  const asked = []
+  const small = (lead) => (asked.push(lead), Promise.resolve(lead.includes('postimg') ? null : Buffer.from('webp')))
+  const { html, lead, meta } = await ledBody(d, '0.0.0', small, 1000)
+  assert.deepEqual(asked, [big, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png'])
+  assert.equal(lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png')
+  assert.ok(meta.includes('content="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png"'))
+  assert.ok(html.includes('fetchpriority="high" referrerpolicy="no-referrer" src="/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png">'))
+  // nor with the rest once the first is on screen (index.html's head script loads data-src): the app draws it
+  assert.ok(html.includes(`<img alt="" loading="lazy" referrerpolicy="no-referrer" data-app-src="${big}">`))
+  assert.ok(!html.includes(` data-src="${big}"`) && !html.includes(` src="${big}"`))
+  assert.deepEqual(d.slow, [big])
+
+  // with no other picture there's no first one, and it still waits for the app
+  const alone = await ledBody({ casts: [cast('c'.repeat(40), [gif])], got, shapes: {} }, '0.0.0', small, 1000)
+  assert.ok(!alone.lead && !alone.meta && alone.html.includes(`data-app-src="${big}"`))
+
+  // one not back in time (a cold start) leads as it is, as before: only one known to come whole steps aside
+  const cold = { casts: [cast('d'.repeat(40), [plain]), cast('g'.repeat(40), [gif])], got, shapes: {} }
+  const late = await ledBody(cold, '0.0.0', () => new Promise(() => {}), 20)
+  assert.equal(late.lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png')
+  assert.ok(!late.html.includes('data-app-src') && !cold.slow)
+
+  // nor does a Tenor or imgur GIF, which loads from its site as it is, nor one uploaded here
+  for (const u of ['https://i.imgur.com/abc.gif', 'https://media.tenor.com/x/a.gif', 'https://quilcast.com/m/abc.gif']) {
+    const direct = await ledBody({ casts: [cast('e'.repeat(40), [u, plain])], got, shapes: {} }, '0.0.0', small, 1000)
+    assert.equal(direct.lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png', u)
+    assert.ok(direct.html.includes(`data-app-src="${u}"`), u)
+  }
+  // their still pictures lead as before
+  const still = await ledBody({ casts: [cast('f'.repeat(40), ['https://i.imgur.com/abc.jpg', plain])], got, shapes: {} }, '0.0.0', small, 1000)
+  assert.equal(still.lead, 'https://i.imgur.com/abc.jpg')
 })
 
 test("a cast's own video comes ahead of its link card: its poster is the first picture, from quilcast.com", () => {

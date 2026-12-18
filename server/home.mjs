@@ -83,16 +83,23 @@ export function body(d, version, now = Date.now()) {
   let lead = null
   let meta = ''
   const dead = new Set(d.dead)
+  // `slow`: another site's pictures quilcast.com can't make a phone's size (ledBody), and GIFs from Tenor and imgur, which
+  // load from their sites as they are (shared.ts proxied), or uploaded here (up to 10 MB, server/upload.mjs): never the
+  // first, and where the first would be they don't load with the rest either, as a whole animated GIF of megabytes would
+  // still be the largest paint: the app draws them. Their still pictures lead as before
+  const slow = new Set(d.slow)
+  const unsized = (u) => slow.has(u) || /^https:\/\/(media1?\.tenor\.com|i\.imgur\.com|quilcast\.com\/m)\/[^?#]*\.gif(?:[?#]|$)/i.test(u)
   const pics = new Set()
   // another site's picture comes through /api/img, so it never sees who is reading (shared.ts proxied)
   const img = (src, k = '', set, low, tiny) => {
     if (dead.has(src)) return ''
     if (proxied(src) !== src) pics.add(src)
     src = proxied(src)
-    const top = !tiny && first && (first = false, true)
+    const later = !tiny && first && unsized(src)
+    const top = !tiny && first && !later && (first = false, true)
     if (top) (lead = src), (src = viaUs(src)), (set = set && viaUs(set)), (meta = `<meta name="quilcast:lead" content="${esc(set || src)}" data-sizes="${IMG_SIZES}">`)
     // the others wait (data-src) until the first one is on screen: index.html's head script lets them load then
-    const at = top ? '' : 'data-'
+    const at = top ? '' : later ? 'data-app-' : 'data-'
     return `<img${k ? ` class="${k}"` : ''} alt="" loading="lazy"${top ? ' fetchpriority="high"' : low ? ' fetchpriority="low"' : ''} referrerpolicy="no-referrer" ${at}src="${esc(src.replace(/^http:\/\//i, 'https://'))}"` +
       `${set ? ` ${at}srcset="${esc(set)}" sizes="${IMG_SIZES}"` : ''}>`
   }
@@ -228,4 +235,20 @@ export function body(d, version, now = Date.now()) {
     `${cards}<div></div></main></div>`
   // with no first picture to wait for, nothing waits
   return { pics: [...pics], html: lead ? html : html.replace(/ data-(src|srcset|poster)=/g, ' $1='), css: [...rules].map(([decl, k]) => `#app .${k}{${decl}}`).join(''), lead, meta }
+}
+
+/** `body`, led by a picture quilcast.com has ready, waiting up to `ms` for `warm` to ready it. Another site's (/api/img)
+ *  that `warm` gives back as nothing (an animated GIF, one over 8 MB, a failing site: server/index.mjs smallImg) would
+ *  come whole, megabytes as a phone's largest paint, so it goes in `d.slow` and the next picture leads. One not back in
+ *  time leads as it is, as before: on a cold start every picture is, and the next draw knows (smallImg keeps it). */
+export async function ledBody(d, version, warm, ms) {
+  const until = Date.now() + ms
+  const late = Symbol()
+  for (;;) {
+    const out = body(d, version)
+    if (!out.lead) return out
+    const ready = await Promise.race([warm(out.lead), new Promise((ok) => setTimeout(ok, Math.max(0, until - Date.now()), late).unref())])
+    if (ready || ready === late || !out.lead.startsWith('/api/img?')) return out
+    ;(d.slow ||= []).push(out.lead)
+  }
 }

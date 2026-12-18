@@ -41,7 +41,7 @@ import { getJob, getPack, isSticker, listPacks, loadStickers, manifest, postStic
 import { gallery, getTheme, importSkin, loadThemes, putTheme, quorumSkin } from './themes.mjs'
 import { body as profileBody, clip, describe, fname, hidden, ld, nameOf, pathOf } from './profile.mjs'
 import { rss, shown } from './feed.mjs'
-import { body as homeBody, FOLD, lean, trending, wants } from './home.mjs'
+import { body as homeBody, FOLD, lean, ledBody, trending, wants } from './home.mjs'
 import { purge } from './purge.mjs'
 import { channels, search } from './channels.mjs'
 import { cardArt, cardMeta, castSvg, designSvg, listSvg, nftMeta, nftSvg, ownerName, packSvg, profileSvg, shareSvg, tall, themeSvg, tierOf } from './cards.mjs'
@@ -709,15 +709,15 @@ async function drawHome() {
   // a picture /api/img has none for (a gone avatar or link preview, #1192) would log a 404 in the reader's console:
   // the page and the app draw it as the app does after its onError. One not back within 3 s is drawn as it is; the
   // next draw knows (pics keeps a miss ten minutes).
-  const drawn = homeBody(data, VERSION)
   const dead = []
-  await Promise.race([Promise.allSettled(drawn.pics.map(async (u) => (await homePicOk(u)) || dead.push(u))), wait(3000)])
+  await Promise.race([Promise.allSettled(homeBody(data, VERSION).pics.map(async (u) => (await homePicOk(u)) || dead.push(u))), wait(3000)])
   if (dead.length) data.dead = [...dead]
-  const { html: app, css, lead, meta } = dead.length ? homeBody(data, VERSION) : drawn
+  // the first picture is ready before the page that asks for it goes out: a slow site's big one can take seconds to come,
+  // and one /i/ can't make small isn't the first (home.mjs ledBody). Not for long on the first draw, which visitors are
+  // waiting for (homePage serves the bare app after 2 s)
+  const { html: app, css, lead, meta } = await ledBody(data, VERSION, warmLead, home ? 10e3 : 1000)
   if (lead) leads.add(lead), (data.lead = lead), leads.size > 20 && leads.delete(leads.values().next().value)
-  // the first picture is ready before the page that asks for it goes out: a slow site's big one can take seconds to come.
-  // Not for long on the first draw, which visitors are waiting for (homePage serves the bare app after 2 s)
-  if (lead) await Promise.race([warmLead(lead), wait(home ? 10e3 : 1000)])
+  delete data.slow // the page's own: the app draws every picture
   // the app's stylesheet comes inline too, so the page paints without a second round trip, but only the rules this page
   // can use (server/purge.mjs): the whole of it is most of the page's bytes. The app loads the whole one before it draws
   // (src/app.tsx); 'crash' is the head script's error box, 'show-more' the folds' button (home.mjs FOLD)
