@@ -10,7 +10,7 @@ import { createServer } from 'node:http'
 import { extname, join, normalize, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
-import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, isImg, isVid, n, poster, proxied, sized, stickerPack, urlsOf } from '../src/shared.ts'
+import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, HOLIDAYS, isImg, isVid, n, poster, proxied, sized, stickerPack, themeVars, urlsOf } from '../src/shared.ts'
 import { classify, classifyPart, coverOf, fromV2, headOf, isArticle, maybeArticle, partNow, plainOpening } from '../src/article.ts'
 import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, keep, lru, parseJson, PIC_HEADERS, picGet, proxiedPic, readJson, readJsonFile, readText, safeGet, sendOn } from './net.mjs'
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
@@ -693,6 +693,12 @@ async function homePicOk(u) {
   if (p?.rest || p?.body?.length > 2e6) keep(homePics, 2000, target, Date.now())
   return !!p || !pics.has(target)
 }
+// the holidays (shared.ts HOLIDAYS) for index.html's head script, which dresses the home page in the one on the visitor's
+// own date, as [from, to, its CSS variables and <html> data-* switches] (ui.tsx wear sets the same): from and to are MMDD.
+// No picture: it waits for the app, and on a phone it would be the page's largest paint, seconds in (#1679). Nor what needs
+// a download or a data-th-* switch of its own (a theme's bar and button pictures, its font file, its size)
+const HOLIDAY_META = `<meta name="quilcast:holidays" content="${esc(JSON.stringify(HOLIDAYS.map(({ from, to, theme: th }) =>
+  [+from.replace('-', ''), +to.replace('-', ''), { ...themeVars({ ...th, bgImg: undefined, barImg: undefined, btnImg: undefined, fontUrl: undefined, size: undefined }), theme: th.base, thName: th.nameFx }])))}">`
 async function drawHome() {
   const casts = trending((await nodeJson('/v2/farcaster/feed/trending?limit=50'))?.casts || []).slice(0, 20).map(lean)
   if (!casts.length) throw new Error('no trending casts')
@@ -728,7 +734,7 @@ async function drawHome() {
   // stylesheet it adds comes after it and has the last word: these rules alone would hide what the page doesn't have
   // (`.fab{display:none!important}`, shown on phones by a rule they leave out)
   const page = index.replace(APP_JS, '').replace(APP_CSS_LINK, '')
-    .replace('<script>', () => `<template id="app-js">${APP_CSS_LINK}${index.match(APP_JS).join('')}</template>${meta}<style>${style}</style><script>`)
+    .replace('<script>', () => `<template id="app-js">${APP_CSS_LINK}${index.match(APP_JS).join('')}</template>${meta}${HOLIDAY_META}<style>${style}</style><script>`)
     .replace('<div id="app"></div>', () => `<div id="app">${app}<script type="application/json" id="boot">${JSON.stringify(data).replace(/</g, '\\u003c')}</script></div>`)
   // compressed here, before anyone asks: done on the first request, it held that visitor's page back by a third of a second
   const body = Buffer.from(page.replace(CTRL, ''))

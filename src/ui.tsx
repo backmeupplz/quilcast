@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, ALERTS, articleNow, articleOf, back, follow, get, getJson, go, read, readArticle, save, mine, mineVersion, taps, tapped, myUser, got, posting, safeUrl, settings, users, type ArticleRead, type Cast, type User } from './api.ts'
 import { ARTICLE, cardOpening, coverOf, headOf, isArticle, segments, type Embed, type Part } from './article.ts'
-import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, isRoomMessage, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
+import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, HOLIDAYS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, isRoomMessage, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
 export { spaceOf }
 import type { AppMeta } from './miniapp.tsx'
 import { legacy } from './channels.ts'
@@ -869,7 +869,10 @@ export let theme: Theme | null = (() => {
 /** What the page wears when no draft is open: this browser's theme, else the holiday's if one is on and Settings allow it. */
 export const dressed = () => theme ?? (settings.holidays === false ? null : holidayOn(new Date()) ?? null)
 export let worn = dressed()
-let vars: string[] = []
+// the head script (index.html) may have dressed the server's home page in a holiday's variables already: they're ours to
+// take off too, or a holiday that ended before the app started would stay on (named, not read off <html>, which also
+// holds viewport.ts's)
+let vars: string[] = HOLIDAYS.flatMap((h) => Object.keys(themeVars(h.theme)))
 let face: { url: string; f?: FontFace } | undefined
 /** Show `th` on the page (null: the plain app); `keep` also makes it this browser's theme (and, unless `synced` says it
  *  came from there, sends it to the account when Settings sync themes). */

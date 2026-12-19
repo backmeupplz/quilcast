@@ -159,13 +159,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
  * for requests that fail, `phone` makes it a 390 px phone (or a phone of the size it gives), and `path` opens another page than the home page.
  */
 let gated = 0
-async function open(storage = {}, { edit, held, clock, fail, phone, path = '/' } = {}) {
+async function open(storage = {}, { edit, held, clock, fail, phone, path = '/', when } = {}) {
   const ctx = await browser.newContext(phone ? { viewport: phone === true ? { width: 390, height: 844 } : phone, isMobile: true, hasTouch: true } : {})
-  // the head's script starts the app for every visitor from Oct 24 to Nov 1 and from Dec 18 to Dec 31, as it does all year
-  // once there's an account, theme or settings in storage: a page with nothing stored is opened in June, so the tests of
-  // what starts the app hold on every date (#1230)
+  // a page with nothing stored is opened in June (or `when`), so a holiday's theme (Oct 24 to Nov 1, Dec 18 to Dec 31)
+  // never changes what the tests see (#1230)
   const out = !Object.keys(storage).length
-  if (clock || out) await ctx.clock.install(out ? { time: new Date('2026-06-15T12:00') } : undefined)
+  if (clock || out || when) await ctx.clock.install(out || when ? { time: new Date(when || '2026-06-15T12:00') } : undefined)
   // nothing leaves this machine: the app's node, avatars and pictures elsewhere don't answer
   await ctx.route((u) => !['127.0.0.1', 'localhost'].includes(u.hostname), (r) => r.abort())
   if (fail) await ctx.route(fail, (r) => r.fulfill({ status: 404, body: 'gone' }))
@@ -247,6 +246,36 @@ describe('the app in WebKit', { concurrency: true }, () => {
     assert.equal(await page.locator('script[src*="/assets/"]').count(), 0)
     await page.mouse.move(200, 200, { steps: 2 })
     await drawn(page)
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
+  test('signed out on a holiday, the server\'s page wears its theme\'s colors and the app still waits for the first key (#1679)', async () => {
+    const { page, errors, ctx, close } = await open({}, { when: '2026-12-20T12:00' })
+    await page.waitForFunction(() => document.readyState !== 'loading' && document.querySelector('.ssr-home'), null, { timeout: 30e3 })
+    // Christmas: dark, its background color and its name effect, but not its picture, which comes with the app
+    assert.deepEqual(await page.evaluate(() => {
+      const r = document.documentElement
+      return [r.dataset.theme, r.dataset.thName, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.ssr-home .name')).textShadow !== 'none', r.hasAttribute('data-own'), r.hasAttribute('data-th-img')]
+    }), ['dark', 'glow', 'rgb(18, 8, 6)', true, false, false])
+    await ctx.clock.fastForward(10e3)
+    assert.equal(await page.locator('script[src*="/assets/"]').count(), 0)
+    await page.keyboard.press('Tab')
+    await drawn(page)
+    // the app wears all of it
+    await page.locator('html[data-th-img][data-th-fx]').waitFor({ state: 'attached' })
+    assert.deepEqual(errors, [])
+    await close()
+  })
+
+  test('signed out, a holiday that ends before the app starts comes off the server\'s page with it (#1679)', async () => {
+    const { page, errors, ctx, close } = await open({}, { when: '2026-12-31T23:59:50' })
+    await page.waitForFunction(() => document.readyState !== 'loading' && document.querySelector('.ssr-home'), null, { timeout: 30e3 })
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--bg')), '#120806')
+    await ctx.clock.fastForward(20e3)
+    await page.keyboard.press('Tab')
+    await drawn(page)
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.style.getPropertyValue('--bg'), document.documentElement.dataset.theme ?? null]), ['', null])
     assert.deepEqual(errors, [])
     await close()
   })

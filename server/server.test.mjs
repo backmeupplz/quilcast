@@ -355,6 +355,12 @@ test('the home page arrives with the signed-out feed drawn in, its style and scr
   assert.ok(css.includes('.cast{') && !css.includes('.reply-prompt'), 'only what the page uses')
   // ahead of the head's script, so the whole stylesheet that script adds comes after these rules and overrides them
   assert.ok(html.indexOf('<style>') < html.indexOf('<script>try{'))
+  // the holidays' colors for the head's script, which dresses the page in the one on the visitor's date (#1679), and not
+  // their pictures, which come with the app
+  const holidays = JSON.parse(html.match(/<meta name="quilcast:holidays" content="([^"]*)">/)[1].replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c)))
+  const christmas = holidays.find(([from, to]) => from <= 1225 && 1225 <= to)?.[2]
+  assert.deepEqual([christmas?.['--bg'], christmas?.theme, christmas?.thName], ['#120806', 'dark', 'glow'])
+  assert.ok(holidays.every(([, , set]) => !('--th-img' in set)))
   // every inline script (the head's account check, the folds' "Show more") is allowed by its hash
   for (const [, js] of html.matchAll(/<script>([^<]*)<\/script>/g)) assert.ok(csp.includes(hash(js)), js.slice(0, 40))
   // browsing as someone (#490) is the bare app, which draws their feed instead of the signed-out one

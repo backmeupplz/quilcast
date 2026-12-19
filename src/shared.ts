@@ -665,7 +665,7 @@ export function themeVars(th: Theme) {
 }
 
 // Holidays: their theme is worn, from `from` to `to` (MM-DD, both days in), by whoever wears no theme of their own,
-// unless Settings turned it off (ui.tsx dressed). index.html's inline script has the same dates: keep them in step.
+// unless Settings turned it off (ui.tsx dressed). The server's home page wears its colors before the app is up (server/index.mjs HOLIDAY_META).
 const tenor = (id: string, slug: string, sticker = false) => `https://media.tenor.com/${id}AAAA${sticker ? 'l' : 'x'}/${slug}.webp`
 export const HOLIDAYS: { from: string; to: string; theme: Theme }[] = [
   {
