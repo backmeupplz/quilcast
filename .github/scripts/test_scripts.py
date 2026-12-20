@@ -35,6 +35,13 @@ class FakeStore:
                                                    "appCustomProductPageVersion": {"data": {"type": "appCustomProductPageVersions", "id": "cpp-" + page}}}}]
 
     def data(self, method, path, query=None, body=None, ok=()):
+        # as appstore.api: an error the call expects comes back as nothing, any other ends the run
+        if method == "DELETE" and path.startswith("/v1/appScreenshots/") and not any(s["id"] == path.split("/")[-1] for shots in self.sets.values() for s in shots):
+            if 404 not in ok: raise SystemExit(f"DELETE {path}: 404")
+            return None
+        if method == "POST" and path == "/v1/appScreenshots" and len(self.sets[body["data"]["relationships"]["appScreenshotSet"]["data"]["id"]]) >= 10:
+            if 409 not in ok: raise SystemExit(f"POST {path}: 409 STATE_ERROR.SCREENSHOT_TOO_MANY")
+            return None
         if method == "PATCH" and path.startswith("/v1/reviewSubmissions/") and body["data"]["attributes"].get("canceled"):
             self.submissions = [s for s in self.submissions if s["id"] != path.split("/")[-1]]
         if method != "GET":
@@ -525,6 +532,81 @@ class Scripts(unittest.TestCase):
                 self.assertEqual(store.uploaded, [b"jpeg 1"])
                 self.assertEqual(processing, [IPHONE])
 
+    def listed_twice(self, count, times):
+        """upload_screenshots of count files, with Apple listing 1.jpg twice on the first `times` sends (seen 2026-12-20);
+        returns the store, what it printed, the sets to wait for, the mocked sleep and the SystemExit, if any"""
+        with tempfile.TemporaryDirectory() as root:
+            files = []
+            for n in range(1, count + 1):
+                files.append(os.path.join(root, f"{n}.jpg"))
+                with open(files[-1], "wb") as f: f.write(b"jpeg %d" % n)
+            with FakeStore([]) as store, contextlib.redirect_stdout(io.StringIO()) as out:
+                data, sends, processing, stop = store.data, [], [], None
+                self.processing = processing
+                def twice(method, path, query=None, **kw):
+                    new = data(method, path, query, **kw)
+                    if method == "POST" and path == "/v1/appScreenshots" and new and new["attributes"]["fileName"] == "1.jpg":
+                        sends.append(new)
+                        if len(sends) <= times:
+                            store.sets[IPHONE].append(new)
+                    return new
+                with mock.patch.object(appstore, "data", twice), mock.patch.object(listings.time, "sleep") as sleep:
+                    try:
+                        listings.upload_screenshots(appstore, "loc", IPHONE, files, lambda text: None, False, processing)
+                    except SystemExit as e:
+                        stop = e
+            return store, out.getvalue(), processing, sleep, stop
+
+    def test_a_screenshot_apple_listed_twice_gets_the_set_sent_again(self):
+        store, out, processing, sleep, stop = self.listed_twice(2, 1)
+        self.assertIsNone(stop)
+        self.assertEqual([s["attributes"]["sourceFileChecksum"] for s in store.sets[IPHONE]],
+                         [hashlib.md5(b"jpeg 1").hexdigest(), hashlib.md5(b"jpeg 2").hexdigest()])
+        self.assertEqual(store.uploaded, [b"jpeg 1", b"jpeg 2"] * 2)
+        self.assertEqual(sleep.call_count, listings.CHECKS - 1)  # the list is looked at again for a while before sending again
+        self.assertIn("Apple's set lists 3 screenshots (1.jpg, 1.jpg, 2.jpg) after 120 seconds, sending the files again", out)
+        self.assertEqual(processing, [IPHONE])
+
+    def test_a_set_apple_filled_up_is_sent_again(self):
+        # 1.jpg listed twice fills the set before 10.jpg (a 409), so the files stop there and the set goes again
+        store, out, processing, sleep, stop = self.listed_twice(10, 1)
+        self.assertIsNone(stop)
+        self.assertEqual([s["attributes"]["sourceFileChecksum"] for s in store.sets[IPHONE]],
+                         [hashlib.md5(b"jpeg %d" % n).hexdigest() for n in range(1, 11)])
+        self.assertEqual(len(store.uploaded), 9 + 10)
+        self.assertEqual(processing, [IPHONE])
+
+    def test_a_set_still_wrong_after_sending_it_twice_stops_the_run(self):
+        store, out, processing, sleep, stop = self.listed_twice(2, 2)
+        self.assertEqual(str(stop), f"Apple's set {IPHONE} still lists 3 screenshots (1.jpg, 1.jpg, 2.jpg) after sending the files twice")
+        self.assertEqual(processing, [])
+        # a 409 on both sends (here a full set; any other reason looks the same) stops it too, rather than going on to
+        # the next locale's set
+        store, out, processing, sleep, stop = self.listed_twice(10, 2)
+        self.assertIn("after sending the files twice", str(stop))
+
+    def test_a_set_whose_list_catches_up_is_sent_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            shot = os.path.join(root, "1.jpg")
+            with open(shot, "wb") as f: f.write(b"jpeg 1")
+            with FakeStore([]) as store, contextlib.redirect_stdout(io.StringIO()):
+                data, reads = store.data, []
+                def behind(method, path, query=None, **kw):  # Apple lists the set as empty for the first 3 reads after the upload
+                    if method == "GET" and path == f"/v1/appScreenshotSets/{IPHONE}/appScreenshots" and store.uploaded:
+                        reads.append(path)
+                        if len(reads) <= 3:
+                            return []
+                    return data(method, path, query, **kw)
+                processing = []
+                with mock.patch.object(appstore, "data", behind), mock.patch.object(listings.time, "sleep") as sleep:
+                    listings.upload_screenshots(appstore, "loc", IPHONE, [shot], lambda text: None, False, processing)
+        self.assertEqual((store.uploaded, len(reads), sleep.call_count, processing), ([b"jpeg 1"], 4, 3, [IPHONE]))
+
+    def test_no_time_to_send_a_set_again_waits_for_it_as_it_is(self):
+        with mock.patch.object(listings, "time_for", side_effect=[True, False]), self.assertRaises(listings.OutOfTime):
+            self.listed_twice(2, 1)
+        self.assertEqual(self.processing, [IPHONE])
+
     def test_a_set_apple_is_still_processing_is_waited_for_not_sent_again(self):
         with tempfile.TemporaryDirectory() as root:
             shot = os.path.join(root, "1.jpg")
@@ -653,6 +735,48 @@ class Scripts(unittest.TestCase):
         self.assertIn("Waiting for Apple to process 1 screenshot set", out.getvalue())  # the set sent is still waited for
         self.assertEqual(list(store.sets), [IPHONE])
         self.assertEqual(store.uploaded, [b"iphone 1"])
+
+    def test_listings_send_both_duo_folders_as_one_set_after_the_ipad_one(self):
+        store = FakeStore([("v1", "1.0.1", "PREPARE_FOR_SUBMISSION")], {"en-US": {"description": "Old"}})
+        with tempfile.TemporaryDirectory() as root, store:
+            cwd = os.getcwd()
+            try:
+                os.chdir(root)
+                for d in ("ipad-13", "duo-outer", "duo-inner"):
+                    os.makedirs("appstore/screenshots/en-US/" + d)
+                with open("appstore/listing.md", "w") as f: f.write("## Name\nTodorant\n## Description\nOld\n")
+                with open("appstore/screenshots/en-US/ipad-13/1.jpg", "wb") as f: f.write(b"ipad 1")
+                for d, count in (("duo-outer", 6), ("duo-inner", 6)):
+                    for n in range(1, count + 1):
+                        with open(f"appstore/screenshots/en-US/{d}/{n}.jpg", "wb") as f: f.write(b"%s %d" % (d.encode(), n))
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    listings.appstore(None, False)
+                sent = len(store.writes)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    listings.appstore(None, False)
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(list(store.sets), [IPAD, "APP_IPHONE_DUO"])
+        # cover display first, then the inner one, cut to Apple's 10
+        self.assertEqual(store.uploaded[1:], [b"duo-outer %d" % n for n in range(1, 7)] + [b"duo-inner %d" % n for n in range(1, 5)])
+        self.assertIn("Apple takes 10 iPhone Duo screenshots, so the last ones stay out: en-US (2)", out.getvalue())
+        self.assertFalse([p for m, p, b in store.writes[sent:] if "Screenshot" in p])  # the cut set counts as up to date
+
+    def test_listings_send_a_duo_set_with_only_the_cover_display(self):
+        store = FakeStore([("v1", "1.0.1", "PREPARE_FOR_SUBMISSION")], {"en-US": {"description": "Old"}})
+        with tempfile.TemporaryDirectory() as root, store:
+            cwd = os.getcwd()
+            try:
+                os.chdir(root)
+                os.makedirs("appstore/screenshots/en-US/duo-outer")
+                with open("appstore/listing.md", "w") as f: f.write("## Name\nTodorant\n## Description\nOld\n")
+                with open("appstore/screenshots/en-US/duo-outer/1.jpg", "wb") as f: f.write(b"outer 1")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    listings.appstore(None, False)
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(list(store.sets), ["APP_IPHONE_DUO"])
+        self.assertEqual(store.uploaded, [b"outer 1"])
 
     def test_running_out_of_time_says_so_before_a_wait_that_runs_out_too(self):
         store = FakeStore([("v1", "1.0.1", "PREPARE_FOR_SUBMISSION")], {"en-US": {"description": "Old"}, "de-DE": {"description": "Alt"}})

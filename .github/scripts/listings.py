@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant and quilcast. Repo values come from env.
+# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant, quilcast and raincity. Repo values come from env.
 """Store listings in every language, from the texts and screenshots in the repo.
   listings.py play [--dry-run]                    Google Play: title, short and full description, feature graphic and
                                                   phone, 7" and 10" screenshots per language; committing sends them to review
   listings.py appstore [--version X.Y.Z] [--dry-run]
                                                   App Store: name and subtitle, description, keywords, promotional text and
-                                                  6.9" iPhone and 13" iPad screenshots per locale, on the version being
+                                                  6.9" iPhone, 13" iPad and iPhone Duo screenshots per locale, on the version being
                                                   prepared, so they ship with it; with no such version and none in review,
                                                   it starts version X.Y.Z
                                                   (default: the last one's patch + 1), which appstore.py then renames and submits;
@@ -19,7 +19,8 @@ Play: fastlane/metadata/android/<Play language>/title.txt, short_description.txt
   images/featureGraphic.{png,jpg}, images/{phone,sevenInch,tenInch}Screenshots/*.{png,jpg}
 App Store: appstore/<locale>/listing.md (en-US: appstore/listing.md), sections "## Name", "## Subtitle", "## Keywords",
   "## Promotional text" and "## Description" (a "(max N)" after the title is fine), and appstore/screenshots/<locale>/*.{png,jpg}
-  (6.9" iPhone) and appstore/screenshots/<locale>/ipad-13/*.{png,jpg} (13" iPad); with ASC_PLATFORM=MAC_OS the Mac app's
+  (6.9" iPhone), appstore/screenshots/<locale>/ipad-13/*.{png,jpg} (13" iPad) and appstore/screenshots/<locale>/duo-outer/*
+  then duo-inner/*.{png,jpg} (one iPhone Duo set); at most 10 per set; with ASC_PLATFORM=MAC_OS the Mac app's
   version gets the same texts and appstore/screenshots/<locale>/mac/*.{png,jpg}; a set with no files is left as it is
 --dry-run prints the changes and sends nothing (Play validates them in an edit it then discards). Only what differs
 from the store is sent, so running it again is safe.
@@ -32,12 +33,17 @@ PLAY_IMAGES = {"featureGraphic": "featureGraphic", "phoneScreenshots": "phoneScr
                "sevenInchScreenshots": "sevenInchScreenshots/*", "tenInchScreenshots": "tenInchScreenshots/*"}
 VERSION_TEXTS = {"description": "Description", "keywords": "Keywords", "promotionalText": "Promotional text"}
 INFO_TEXTS = {"name": "Name", "subtitle": "Subtitle"}
-# appstore/screenshots/<locale>/<folder> -> its screenshot set; Apple scales each down for the smaller devices
+# appstore/screenshots/<locale>/<folder> -> its screenshot set; Apple scales each down for the smaller devices. Folders
+# of one type make one set, in this order: Apple takes the Duo's cover and inner sizes side by side in a set
 DISPLAYS = {"IOS": {"": ("APP_IPHONE_67", '6.9" iPhone'),  # 1320x2868
-                    "ipad-13": ("APP_IPAD_PRO_3GEN_129", '13" iPad')},  # 2064x2752
+                    "ipad-13": ("APP_IPAD_PRO_3GEN_129", '13" iPad'),  # 2064x2752
+                    "duo-outer": ("APP_IPHONE_DUO", "iPhone Duo"),  # cover display, 1398x2034
+                    "duo-inner": ("APP_IPHONE_DUO", "iPhone Duo")},  # inner display, 2853x2007 or 2007x2853
             "MAC_OS": {"mac": ("APP_DESKTOP", "Mac")}}  # 2880x1800
+MAX_SHOTS = 10  # in one set
 TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 SHOT_MINUTES = 15  # left before a locale's screenshot set goes: its upload, then 10 minutes or more for Apple to process it
+CHECKS = 13  # looks at a set just sent, 10 seconds apart, before sending it again
 PROCESS_MINUTES = 30  # without --until: how long the sets sent may take to process, all together, after the last one went
 UNTIL = None  # --until: the Unix time by which a release needs this done, so App Review still gets its turn
 
@@ -186,30 +192,53 @@ def upload_screenshots(a, localization, display, files, say, dry, processing):
     # checked before the old ones go, so a set is never left half done
     if not time_for(SHOT_MINUTES):
         raise OutOfTime()
-    if display in sets:
-        shot_set = sets[display]["id"]
-        for s in shots:
-            a.api("DELETE", f"/v1/appScreenshots/{s['id']}")
-    else:
-        shot_set = a.data("POST", "/v1/appScreenshotSets", body=a.resource("appScreenshotSets", attributes={"screenshotDisplayType": display},
-                          appStoreVersionLocalization={"type": "appStoreVersionLocalizations", "id": localization}))["id"]
-    for f in files:
-        raw = open(f, "rb").read()
-        shot = a.data("POST", "/v1/appScreenshots", body=a.resource("appScreenshots", attributes={"fileName": os.path.basename(f), "fileSize": len(raw)},
-                      appScreenshotSet={"type": "appScreenshotSets", "id": shot_set}))
-        for op in shot["attributes"]["uploadOperations"]:
-            for attempt in range(5):
-                part = urllib.request.Request(op["url"], raw[op["offset"]:op["offset"] + op["length"]], method=op["method"],
-                                              headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
-                try:
-                    urllib.request.urlopen(part, timeout=300).read()
-                    break
-                except OSError as e:  # HTTPError and URLError are OSErrors too; a part PUT can be sent again
-                    if attempt == 4 or (isinstance(e, urllib.error.HTTPError) and e.code < 500):
-                        sys.exit(f"{os.path.basename(f)}: uploading a part failed: {e}")
-                    print(f"  {os.path.basename(f)}: {e}, trying the part again")
-                    time.sleep(5 * 2 ** attempt)
-        a.data("PATCH", f"/v1/appScreenshots/{shot['id']}", body=a.resource("appScreenshots", shot["id"], {"uploaded": True, "sourceFileChecksum": digest(f, "md5")}))
+    shot_set = sets[display]["id"] if display in sets else a.data("POST", "/v1/appScreenshotSets", body=a.resource(
+        "appScreenshotSets", attributes={"screenshotDisplayType": display},
+        appStoreVersionLocalization={"type": "appStoreVersionLocalizations", "id": localization}))["id"]
+    want = [digest(f, "md5") for f in files]
+    # Apple's list of a set lags behind uploads and deletes, at times by a minute, and once listed an upload twice, which
+    # filled the set up before the last file (a 409) (2026-12-20): the set is checked until it matches, else sent again
+    # once, and still wrong after that, the run stops
+    for attempt in range(2):
+        if attempt and not time_for(SHOT_MINUTES):
+            processing.append(shot_set)  # sent once, so waited for as it is
+            raise OutOfTime()
+        for s in shots:  # 404: the same screenshot listed twice, already deleted with the other
+            a.api("DELETE", f"/v1/appScreenshots/{s['id']}", ok=(404,))
+        for f in files:
+            raw = open(f, "rb").read()
+            shot = a.data("POST", "/v1/appScreenshots", body=a.resource("appScreenshots", attributes={"fileName": os.path.basename(f), "fileSize": len(raw)},
+                          appScreenshotSet={"type": "appScreenshotSets", "id": shot_set}), ok=(409,))
+            if not shot:  # the set is full
+                break
+            for op in shot["attributes"]["uploadOperations"]:
+                for part_attempt in range(5):
+                    part = urllib.request.Request(op["url"], raw[op["offset"]:op["offset"] + op["length"]], method=op["method"],
+                                                  headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+                    try:
+                        urllib.request.urlopen(part, timeout=300).read()
+                        break
+                    except OSError as e:  # HTTPError and URLError are OSErrors too; a part PUT can be sent again
+                        if part_attempt == 4 or (isinstance(e, urllib.error.HTTPError) and e.code < 500):
+                            sys.exit(f"{os.path.basename(f)}: uploading a part failed: {e}")
+                        print(f"  {os.path.basename(f)}: {e}, trying the part again")
+                        time.sleep(5 * 2 ** part_attempt)
+            a.data("PATCH", f"/v1/appScreenshots/{shot['id']}", body=a.resource("appScreenshots", shot["id"], {"uploaded": True, "sourceFileChecksum": digest(f, "md5")}))
+        for check in range(CHECKS):
+            if check:
+                time.sleep(10)
+            shots = a.data("GET", f"/v1/appScreenshotSets/{shot_set}/appScreenshots")
+            if [s["attributes"].get("sourceFileChecksum") for s in shots] == want:
+                break
+        else:
+            listed = ", ".join(s["attributes"].get("fileName", "?") for s in shots)
+            if attempt:
+                # stops the run, so a 409 Apple keeps giving for another reason (each send deletes the set first) or a set
+                # still wrong can't empty or spoil every locale's set behind a warning; running it again sends the set again
+                sys.exit(f"Apple's set {shot_set} still lists {len(shots)} screenshots ({listed}) after sending the files twice")
+            print(f"  Apple's set lists {len(shots)} screenshots ({listed}) after {(CHECKS - 1) * 10} seconds, sending the files again")
+            continue
+        break
     processing.append(shot_set)
 
 
@@ -332,19 +361,26 @@ def appstore(version_string, dry, release=None):
         if kind == "appStoreVersionLocalizations":
             localizations = existing
     # screenshots last: they take the longest, so running out of time leaves only them behind; every locale's iPhone set
-    # goes before the iPad ones
+    # goes before the iPad ones, and those before the Duo ones
     processing = []
     try:
-        for folder, (display, device) in DISPLAYS[a.PLATFORM].items():
+        for display in dict.fromkeys(d for d, _ in DISPLAYS[a.PLATFORM].values()):
+            folders = [folder for folder, (d, _) in DISPLAYS[a.PLATFORM].items() if d == display]
+            device, capped = DISPLAYS[a.PLATFORM][folders[0]][1], []
             for locale in listings:
-                files = images(os.path.join(SHOTS_ROOT, locale, folder, "*"))
+                files = [f for folder in folders for f in images(os.path.join(SHOTS_ROOT, locale, folder, "*"))]
                 if not files:
                     continue
+                if len(files) > MAX_SHOTS:
+                    capped.append(f"{locale} ({len(files) - MAX_SHOTS})")
+                    files = files[:MAX_SHOTS]
                 if locale not in localizations:
                     say(f"{locale}: upload {len(files)} {device} screenshots once the localization exists")
                     continue
                 print(f"{locale} {device} screenshots:")
                 upload_screenshots(a, localizations[locale]["id"], display, files, say, dry, processing)
+            if capped:
+                print(f"Apple takes {MAX_SHOTS} {device} screenshots, so the last ones stay out: {', '.join(capped)}")
     except OutOfTime:
         # said before the wait, which near the deadline usually runs out of time too; flushed, as that exit goes to stderr
         print("  Out of time: this set and the ones after it keep their screenshots until the next release or Listings run", flush=True)

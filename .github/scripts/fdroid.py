@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant and quilcast. Repo values come from env.
+# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant, quilcast and raincity. Repo values come from env.
 """Brings the app's open fdroiddata merge request up to a release: its metadata keeps one build entry, this version.
 Once the merge request is merged, F-Droid's checkupdates follows new tags itself and this does nothing. A merge request closed
 unmerged still gets its fork branch updated, then this fails: the release reaches F-Droid only once it is reopened.

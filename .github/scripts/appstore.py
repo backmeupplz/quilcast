@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant and quilcast. Repo values come from env.
+# Shared release script: keep .github/scripts/ identical in absplus, meshtastic-plus, todorant, quilcast and raincity. Repo values come from env.
 """Sends an uploaded iPhone build to App Review, released automatically once approved.
 A submission of an app version still waiting or in review is cancelled, and its version takes the new number and build;
 one holding only other items, such as custom product pages (todorant's appstore/cpp.py), is left to its review unless

@@ -1,8 +1,8 @@
 # Sends the store listings in the repo to both stores, every language (.github/scripts/listings.py): Google Play gets each
 # language's title, descriptions, feature graphic and screenshots from fastlane/metadata/android/, which go to review
 # when committed; the App Store gets each locale's name, subtitle, description, keywords, promotional text and 6.9"
-# screenshots from appstore/ on the version being prepared, so they ship with the next release (release.yml sends them
-# too, right before it submits). Only what differs from the store is sent.
+# iPhone, 13" iPad and iPhone Duo screenshots from appstore/ on the version being prepared, so they ship with the next
+# release (release.yml sends them too, right before it submits). Only what differs from the store is sent.
 # Run by hand (Actions → Listings → Run workflow): dry-run shows what would change and sends nothing.
 name: Listings
 on:
@@ -39,6 +39,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+      # the App Store's --until: 75 minutes from the job's start, however long Play takes, so the job (90 minutes) isn't
+      # stopped halfway through a screenshot set
+      - run: echo "LISTING_UNTIL=$(( $(date +%s) + 75 * 60 ))" >> "$GITHUB_ENV"
       - name: Google Play
         if: inputs.store != 'appstore'
         env:
@@ -55,4 +58,4 @@ jobs:
           keys=$(mktemp -d)
           trap 'rm -rf "$keys"' EXIT
           printf '%s\n' "$ASC_KEY_P8" > "$keys/AuthKey_$ASC_KEY_ID.p8"
-          API_PRIVATE_KEYS_DIR="$keys" python3 .github/scripts/listings.py appstore $DRY
+          API_PRIVATE_KEYS_DIR="$keys" python3 .github/scripts/listings.py appstore --until "$LISTING_UNTIL" $DRY
