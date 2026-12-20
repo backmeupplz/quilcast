@@ -7,10 +7,6 @@ import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, desig
 import removed from '../src/removed.json' with { type: 'json' }
 import { channelOf } from './channels.mjs'
 
-// the most lines of text a first cast with a picture grid can have for the second cast's article cover to lead (body
-// `near`). Measured at PageSpeed's phone size (412×823) on 2026-12-20: with 3 lines the cover's top is at 584 px, and each
-// line is 21 px, so at 7 the cover still shows 155 of its 163 px, more than a grid tile's 163×205
-const NEAR_LINES = 7
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const ownHosts = ['quilcast.com']
 const isSpace = (c) => (c.embeds || []).some((e) => /^https:\/\/(farcaster\.xyz|warpcast\.com)\/~\/spaces\//.test(e?.url || ''))
@@ -62,7 +58,7 @@ const plural = (x, one, many) => `${n(x)} ${x === 1 ? one : many}`
  *  { casts, got: { 'u:<url>': preview, 'c:<hash>': cast }, shapes: { <url>: [w, h] }, dead?: [<url>] }, and `pics`, the
  *  pictures it loads through /api/img. One in `dead` (/api/img has none for it, #1192) is drawn as the app draws it
  *  after its onError, and the app is told to do the same (ui.tsx seed), so neither asks for it and logs a 404. */
-export function body(d, version, now = Date.now(), tiles = false) {
+export function body(d, version, now = Date.now()) {
   const rules = new Map()
   // the app sets these sizes as style attributes; here they are classes in a <style> the page's CSP lets in by hash
   const cls = (decl) => rules.get(decl) || (rules.set(decl, `s${rules.size}`), rules.get(decl))
@@ -82,16 +78,17 @@ export function body(d, version, now = Date.now(), tiles = false) {
   // another site's or one uploaded here at a phone's size; `lead` tells the app to ask for it the same way, `meta` the
   // head's script to ask for it first (index.html). Still lazy: a browser with its own account never shows this page. `low`: a link preview's
   // pictures (other sites', often huge for their box) come after the casts' own (ui.tsx Img). `tiny`: an avatar or icon,
-  // never the first picture. `kind` 'tile': one of a grid's pictures (.imgs.n2 and up), only part of its row. It is held
-  // back for the second cast's article cover when the first cast is short enough to leave the cover's top on a phone's
-  // first screen (`near`: a few lines, no cards or quotes), as the larger paint there (#1679: a 2-picture grid's first led while the article cover under
-  // it loaded last, LCP 2 s). Otherwise the page is drawn again with `tiles` and the tile leads as the top-most picture,
-  // as before
+  // never the first picture. `tile`: one of a grid's pictures (.imgs.n2 and up), only part of its row.
+  // The first picture is only a guess at the largest: a full-width one Farcaster's CDN makes a phone's size (`set` and
+  // not a tile: a lone picture, an article's cover) in the first two casts comes with it, through quilcast.com too
+  // (`also`), so a wrong guess shares the connection rather than waits in line (#1679: a 2-picture grid's first led
+  // while the lone picture or article cover under it, the larger paint, loaded after it, LCP 2 s; straight from the CDN
+  // it still took 2.2 s, a second connection). A lone picture whose shape wasn't back in time has no srcset and still
+  // waits, as before. Still lazy, for the same reason as the first
   let first = true
   let cur = -1
-  let held = false
-  let near = false
   let lead = null
+  const also = []
   let meta = ''
   const dead = new Set(d.dead)
   // `slow`: another site's pictures quilcast.com can't make a phone's size (ledBody), and GIFs from Tenor and imgur, which
@@ -102,17 +99,17 @@ export function body(d, version, now = Date.now(), tiles = false) {
   const unsized = (u) => slow.has(u) || /^https:\/\/(media1?\.tenor\.com|i\.imgur\.com|quilcast\.com\/m)\/[^?#]*\.gif(?:[?#]|$)/i.test(u)
   const pics = new Set()
   // another site's picture comes through /api/img, so it never sees who is reading (shared.ts proxied)
-  // whether the picture at hand waits for a lead further on (a tile), or for the tile held back (anything but that cover)
-  const yields = (kind) => !tiles && (kind === 'tile' ? (held = true) : held && !(kind === 'cover' && near))
-  const img = (src, k = '', set, low, tiny, kind) => {
+  const img = (src, k = '', set, low, tiny, tile) => {
     if (dead.has(src)) return ''
     if (proxied(src) !== src) pics.add(src)
     src = proxied(src)
     const later = !tiny && first && unsized(src)
-    const top = !tiny && first && !later && !yields(kind) && (first = false, true)
+    const top = !tiny && first && !later && (first = false, true)
     if (top) (lead = src), (src = viaUs(src)), (set = set && viaUs(set)), (meta = `<meta name="quilcast:lead" content="${esc(set || src)}" data-sizes="${IMG_SIZES}">`)
     // the others wait (data-src) until the first one is on screen: index.html's head script lets them load then
-    const at = top ? '' : later ? 'data-app-' : 'data-'
+    const along = !top && !tiny && set && !tile && cur < 2
+    if (along) also.push(src), (src = viaUs(src)), (set = viaUs(set))
+    const at = top || along ? '' : later ? 'data-app-' : 'data-'
     return `<img${k ? ` class="${k}"` : ''} alt="" loading="lazy"${top ? ' fetchpriority="high"' : low ? ' fetchpriority="low"' : ''} referrerpolicy="no-referrer" ${at}src="${esc(src.replace(/^http:\/\//i, 'https://'))}"` +
       `${set ? ` ${at}srcset="${esc(set)}" sizes="${IMG_SIZES}"` : ''}>`
   }
@@ -140,14 +137,14 @@ export function body(d, version, now = Date.now(), tiles = false) {
     const last = four.length - 1 - [...four].reverse().findIndex((u) => !lost(u))
     const shape = boxOf(shown.length === 1 ? d.shapes[sized(shown[0], 'w=1200')] : null)
     const box = shape ? cls(shape) : ''
-    return (shown.length ? `<div class="imgs n${shown.length}">${four.map((u, i) => lost(u) ? '' : `<button class="img" aria-label="Open image ${i + 1} of ${imgs.length}">${img(sized(u, 'w=1200'), box, (shape || shown.length > 1) && srcsetOf(u), false, false, shown.length > 1 && 'tile')}${i === last && imgs.length > 4 ? `<span class="more-imgs">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '') +
+    return (shown.length ? `<div class="imgs n${shown.length}">${four.map((u, i) => lost(u) ? '' : `<button class="img" aria-label="Open image ${i + 1} of ${imgs.length}">${img(sized(u, 'w=1200'), box, (shape || shown.length > 1) && srcsetOf(u), false, false, shown.length > 1)}${i === last && imgs.length > 4 ? `<span class="more-imgs">+${imgs.length - 4}</span>` : ''}</button>`).join('')}</div>` : '') +
       four.filter(lost).map((u) => `<a class="linkcard img-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><span class="lc-text"><span class="lc-site">${icon(P.image, 14)}${esc(new URL(u).hostname.replace(/^www\./, ''))}</span>` +
         `${pathOf(u) ? `<span class="lc-desc">${esc(pathOf(u))}</span>` : ''}</span></a>`).join('') +
       // as Chrome and Safari draw it (they play HLS themselves); Firefox's app swaps in its play button. A video ahead of
       // any picture is the page's first picture by its poster, as big on a phone's screen as a picture would be
       urls.filter(isVid).map((u) => {
         let p = poster(u)
-        const top = p && first && !yields() && (first = false, true)
+        const top = p && first && (first = false, true)
         if (top) (lead = p), (p = viaUs(p)), (meta = `<meta name="quilcast:lead" content="${esc(p)}" data-sizes="${IMG_SIZES}">`)
         return `<div class="vid${vidBoxOf(d.shapes[u]) ? ` shaped ${cls(vidBoxOf(d.shapes[u]))}` : ''}"><video src="${esc(u)}"${p ? ` ${top ? '' : 'data-'}poster="${esc(p)}"` : ''} controls="" preload="none" playsinline=""></video></div>`
       }).join('')
@@ -208,9 +205,6 @@ export function body(d, version, now = Date.now(), tiles = false) {
     const pics = media(urls)
     const cards = spaces.map(space).join('') + links.map(link).join('')
     const { strip, compact } = embedLayout(urls, spaces.length + links.length)
-    // ponytail: lines guessed from characters (about 40 to a phone's line, a CJK or emoji one counts 2); measure the page
-    // if covers start to miss. A video makes the grid a strip, up to 300 px tall, so the cover is pushed off the screen
-    if (cur === 0) near = !spaces.length && !links.length && !quotesOf(c).length && !urls.some(isVid) && castText(c, true).split('\n').reduce((s, l) => s + Math.ceil(([...l].reduce((w, ch) => w + (ch.codePointAt(0) >= 0x2e80 ? 2 : 1), 0) || 1) / 40), 0) <= NEAR_LINES
     return (strip ? `<div class="strip">${pics}</div>` : pics) + (compact ? `<div class="cards">${cards}</div>` : cards) + quotesOf(c).map(quote).join('')
   }
   // an article: its cover, title and opening (ui.tsx ArticleCard)
@@ -219,7 +213,7 @@ export function body(d, version, now = Date.now(), tiles = false) {
     const cover = coverOf(c.embeds)
     const opening = cardOpening(all, c.embeds)
     const words = opening && sparing(textPic, () => articleHtml(opening, taggable(c.text || ''), true))
-    return `<div class="fc-article">${cover ? img(sized(cover, 'w=1200'), 'fa-cover', srcsetOf(cover), false, false, 'cover') : ''}<div class="fa-text"><b class="fa-title" dir="auto">${esc(title)}</b>` +
+    return `<div class="fc-article">${cover ? img(sized(cover, 'w=1200'), 'fa-cover', srcsetOf(cover)) : ''}<div class="fa-text"><b class="fa-title" dir="auto">${esc(title)}</b>` +
       `${opening ? `<div class="text article-text fa-open${linksOnly(words) ? ' links' : ''}" dir="auto">${words}</div>` : ''}<span class="fa-more">Read article</span></div></div>`
   }
   const count = (x) => `<span>${x ? n(x) : ''}</span>`
@@ -249,9 +243,8 @@ export function body(d, version, now = Date.now(), tiles = false) {
     `<main class="col"><div class="phead"><div class="phead-row"><a class="brand only-mobile" href="/" aria-label="Quilcast home">${logo(26)}</a><h1>Home</h1></div></div>` +
     `<div class="banner"><div><b>Farcaster without the middlemen</b><p>Quilcast talks straight to the Hypersnap network, and your keys never leave this browser.</p></div><a class="btn small" href="/join">Join</a></div>` +
     `${cards}<div></div></main></div>`
-  if (!lead && held) return body(d, version, now, true)
   // with no first picture to wait for, nothing waits
-  return { pics: [...pics], html: lead ? html : html.replace(/ data-(src|srcset|poster)=/g, ' $1='), css: [...rules].map(([decl, k]) => `#app .${k}{${decl}}`).join(''), lead, meta }
+  return { pics: [...pics], html: lead ? html : html.replace(/ data-(src|srcset|poster)=/g, ' $1='), css: [...rules].map(([decl, k]) => `#app .${k}{${decl}}`).join(''), lead, also, meta }
 }
 
 /** `body`, led by a picture quilcast.com has ready, waiting up to `ms` for `warm` to ready it. Another site's (/api/img)

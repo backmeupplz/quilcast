@@ -731,8 +731,11 @@ async function drawHome() {
   // the first picture is ready before the page that asks for it goes out: a slow site's big one can take seconds to come,
   // and one /i/ can't make small isn't the first (home.mjs ledBody). Not for long on the first draw, which visitors are
   // waiting for (homePage serves the bare app after 2 s)
-  const { html: app, css, lead, meta } = await ledBody(data, VERSION, warmLead, home ? 10e3 : 1000)
-  if (lead) leads.add(lead), (data.lead = lead), leads.size > 20 && leads.delete(leads.values().next().value)
+  const { html: app, css, lead, also, meta } = await ledBody(data, VERSION, warmLead, home ? 10e3 : 1000)
+  // the pictures loading with it (home.mjs `also`, Farcaster CDN ones only) are made ready without waiting for them
+  if (lead) (data.lead = lead), (data.also = also)
+  for (const u of lead ? [lead, ...also] : []) u !== lead && warmLead(u), leads.delete(u), leads.add(u)
+  while (leads.size > 20) leads.delete(leads.values().next().value)
   delete data.slow // the page's own: the app draws every picture
   // the app's stylesheet comes inline too, so the page paints without a second round trip, but only the rules this page
   // can use (server/purge.mjs): the whole of it is most of the page's bytes. The app loads the whole one before it draws

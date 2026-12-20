@@ -809,18 +809,18 @@ export const unfurl = (u: string) => {
 
 // image sizes the server read: a card drawn after warm() starts from them (and from `got`), at its final size
 const shapes = new Map<string, [number, number] | null>()
-// the home page's first picture (or video poster) comes through quilcast.com (server/home.mjs `lead`); the app asks for
-// it the same way, so it's the picture already there rather than another download. A Farcaster CDN picture in any of
-// its widths (the srcset's), anything else by its own address
-let lead = ''
-const our = <T extends string | undefined>(s: T): T => (lead && (s === lead || (/w=1200$/.test(lead) && s?.includes(lead.slice(0, -6)))) ? (viaUs(s!) as T) : s)
+// the home page's first picture (or video poster), and the pictures loading with it, come through quilcast.com
+// (server/home.mjs `lead`, `also`); the app asks for them the same way, so it's the picture already there rather than
+// another download. A Farcaster CDN picture in any of its widths (the srcset's), anything else by its own address
+let leads: string[] = []
+const our = <T extends string | undefined>(s: T): T => (s && leads.some((l) => s === l || (/w=1200$/.test(l) && s.includes(l.slice(0, -6)))) ? (viaUs(s) as T) : s)
 // the pictures /api/img had none for when the server drew its home page (server/home.mjs `dead`): never asked for, so
 // no 404 in the console. An avatar shows its letter, a link card goes without its picture, anything else is left out
 const dead = new Set<string>()
 
 /** What the server drew its home page with (server/home.mjs): with them the app's first frame is that page. */
-export function seed(d: { got: Record<string, unknown>; shapes: Record<string, [number, number] | null>; lead?: string; dead?: string[] }) {
-  lead = d.lead || ''
+export function seed(d: { got: Record<string, unknown>; shapes: Record<string, [number, number] | null>; lead?: string; also?: string[]; dead?: string[] }) {
+  leads = d.lead ? [d.lead, ...(d.also || [])] : []
   for (const u of d.dead || []) dead.add(u)
   for (const [k, v] of Object.entries(d.got)) {
     got.set(k, v)
