@@ -35,6 +35,7 @@ const parentOf = (b) => {
   const p = fields(fields(fields(b).get(7)).get(5), [1, 2, 5, 6]).get(3)
   return p && Buffer.from(fields(p).get(2)).toString('hex')
 }
+const embedsOf = (b) => (fields(fields(fields(b).get(7)).get(5), [1, 2, 5, 6]).get(6) || []).map((e) => Buffer.from(fields(e).get(1)).toString())
 const fake = () => {
   const sent = []
   return { sent, submit: async (b) => void sent.push(Buffer.from(b)), upload: async (c, url) => `https://quilcast.test/m/${url.split('/').pop()}` }
@@ -123,6 +124,36 @@ test('the same post always makes the same cast, signed with its own time', async
   assert.equal(textOf(lost.msg), `post 5\n\n${s.url}`)
   const [noUrl] = await toCast(post(6, { media: { all: [{ type: 'photo' }] } }), account(), '', (u) => upload(null, u))
   assert.match(textOf(noUrl.msg), /^post 6\n\nhttps:\/\/x\.com\/me\/status\/\d+$/)
+})
+
+test("the text's links (its own, a quote's, an article's, a lost photo's post) are embeds too, while there's a slot", async () => {
+  const { upload } = fake()
+  const up = (u) => upload(null, u)
+  const photo = (i) => ({ type: 'photo', url: `https://pbs.twimg.com/media/${i}.jpg` })
+  const quote = { url: 'https://x.com/a/status/123' }
+  const one = async (s, u = up) => (await toCast(s, account(), '', u))[0]
+  const q = await one(post(1, { text: 'look', quote }))
+  assert.deepEqual([textOf(q.msg), embedsOf(q.msg)], ['look\n\nhttps://x.com/a/status/123', [quote.url]])
+  // after the media, in the text's order, each once as the text has it; never one longer than the hub takes
+  const long = `https://blog.example/${'a'.repeat(300)}`
+  const m = await one(post(2, { text: `see https://x.com/a/status/123?s=20 and blog.example/p ${long} https://blog.example/p`, quote, media: { all: [photo('A')] } }))
+  assert.deepEqual(embedsOf(m.msg), ['https://quilcast.test/m/A.jpg', 'https://x.com/a/status/123?s=20', 'https://blog.example/p'])
+  // a long one takes no slot from the links after it
+  assert.deepEqual(embedsOf((await one(post(8, { text: `a.com ${long} b.com c.com d.com` }))).msg), ['https://a.com', 'https://b.com', 'https://c.com', 'https://d.com'])
+  // the post's own link keeps its card next to the quote's, which goes first, so 3 photos leave its slot to the quote
+  assert.deepEqual(embedsOf((await one(post(7, { text: 'new https://blog.example/q', quote }))).msg), [quote.url, 'https://blog.example/q'])
+  const three = await one(post(9, { text: 'new https://blog.example/q', quote, media: { all: ['A', 'B', 'C'].map(photo) } }))
+  assert.deepEqual(embedsOf(three.msg).slice(3), [quote.url])
+  // four media leave no slot: the quote's link is in the text only
+  assert.deepEqual(embedsOf((await one(post(3, { quote, media: { all: ['A', 'B', 'C', 'D'].map(photo) } }))).msg).length, 4)
+  // a lost photo's link to the post, and an X article's post's own link
+  const lost = post(4, { quote, media: { all: [photo('A')] } })
+  assert.deepEqual(embedsOf((await one(lost, async () => null)).msg), [quote.url, lost.url])
+  const a = post(5, { text: 'https://x.com/i/article/5', article: { id: '5' } })
+  assert.deepEqual(embedsOf((await one(a)).msg), [a.url])
+  // a long post's cards go with its first cast, with the media
+  const [first, next] = await toCast(post(6, { text: 'x'.repeat(10000) + '\n\n' + 'y'.repeat(100), quote }), account(), '', up)
+  assert.deepEqual([embedsOf(first.msg), embedsOf(next.msg)], [[quote.url], []])
 })
 
 test('off by default: nothing is cast for an account that never turned it on', async () => {

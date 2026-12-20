@@ -14,7 +14,8 @@
 //   DELETE /api/crosspost/<fid>  signed "quilcast-crosspost-off:<fid>:<ts>:" or "quilcast-delete:<fid>:<ts>:" (deleting
 //                                the account, forwarded by server/account.mjs) → { was }: revokes the key, forgets all
 // What goes over, as in Nikita's own crossposter: the account's own posts that start a conversation, quotes too (the
-// quoted post's link goes in the text, which Quilcast shows as a card), and the rest of a thread it started under the
+// quoted post's link goes in the text, and like its other links in the embeds the media leave free, so every client
+// shows its card), and the rest of a thread it started under the
 // cast of the post before. Replies to others and reposts stay on X. Photos and videos are put on Quilcast's server
 // (/api/upload, signed with the same key) and embedded; one that can't be is replaced by a link to the post (one that
 // can't be just now, as when the node or the upload is down, holds its post for the next round, for about an hour).
@@ -31,6 +32,7 @@ import { createServer } from 'node:http'
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { castAt, castBody, hex, keyAddMsg, keyRemoveSelf, MAX_CAST_BYTES, MT, rawEd, unhex } from '../src/fc.ts'
+import { EMBED_BYTES, MAX_EMBEDS, textLinks } from '../src/shared.ts'
 import { keysOf, keySigned } from './looks.mjs'
 import { fail, parseJson, readJsonFile, readText, safeGet, writeAtomic } from './net.mjs'
 import { submitTo } from './scheduled.mjs'
@@ -142,11 +144,21 @@ export async function toCast(s, c, parent, upload, patient = false) {
     if (url) embeds.push(url)
     else lost = true
   }
+  // the text's links (the post's own, the quoted post's, an X article's post's own, the post's own for lost media) are
+  // embeds too, in the slots the media leave, the quoted post's first, as the composer does (shared.ts castEmbeds): other
+  // clients show a card only for an embed, and Quilcast (urlsOf) shows a text link's card only when there are none. Not
+  // one longer than the hub takes.
+  // ponytail: with 4 media the links stay text only; a photo would have to make way for the quote's card
+  const texts = castTexts(s, lost ? s.url : '')
+  const id = s.quote?.url?.match(/\/status\/(\d+)/)?.[1]
+  const quoted = (u) => !!id && new RegExp(`/status(?:es)?/${id}(?!\\d)`, 'i').test(u)
+  const links = textLinks(texts.join('\n\n')).filter((u) => bytes(u) <= EMBED_BYTES)
+  const all = [...embeds, ...links.filter(quoted), ...links.filter((u) => !quoted(u))].slice(0, MAX_EMBEDS)
   // the media go with the first cast; each later one replies to the one before
   const out = []
-  for (const [i, text] of castTexts(s, lost ? s.url : '').entries()) {
+  for (const [i, text] of texts.entries()) {
     const to = i ? out[i - 1].hash : parent
-    const body = castBody({ text, embeds: i ? [] : embeds, parent: to ? { fid: c.fid, hash: to } : undefined })
+    const body = castBody({ text, embeds: i ? [] : all, parent: to ? { fid: c.fid, hash: to } : undefined })
     out.push(await castAt(c.fid, body, rawEd(unhex(c.priv)), (Number(s.created_timestamp) + i) * 1000))
   }
   return out
