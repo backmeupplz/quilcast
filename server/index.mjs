@@ -10,7 +10,7 @@ import { createServer } from 'node:http'
 import { extname, join, normalize, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
-import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, HOLIDAYS, isImg, isVid, n, poster, proxied, sized, stickerPack, themeVars, urlsOf } from '../src/shared.ts'
+import { castText, imagesIn, queue, rpc, safeUrl, unmarkdown, cleanDesign, cleanTheme, HOLIDAYS, isImg, isVid, n, poster, proxied, sized, stickerPack, themeVars, UPLOAD, urlsOf } from '../src/shared.ts'
 import { classify, classifyPart, coverOf, fromV2, headOf, isArticle, maybeArticle, partNow, plainOpening } from '../src/article.ts'
 import { clientIp, fail, fetchJson, fresh, gate, httpsUrl, imageInfo, ipGroup, keep, lru, parseJson, PIC_HEADERS, picGet, proxiedPic, readJson, readJsonFile, readText, safeGet, sendOn } from './net.mjs'
 import { loadTranslations, lookup as translations, translate } from './translate.mjs'
@@ -652,8 +652,16 @@ const smallImg = (u) => fresh(smallImgs, 40, 600e3, u, async () => {
   // (a busy or failing site, 429 or 5xx, is tried again next time; a picture that isn't there or too big is kept as null)
   if (r.status === 429 || r.status >= 500) throw new Error(`small ${r.status}`)
   if (r.status !== 200 || r.truncated) return null
-  const info = imageInfo(r.body)
-  const p = { body: r.body, type: info?.type }
+  return shrink(r.body)
+})
+/** A lead picture uploaded here (/m/, as it came: often megabytes), the same way. */
+const smallMedia = (name) => fresh(smallImgs, 40, 600e3, `/m/${name}`, async () => {
+  const body = await readFile(join(MEDIA, name)).catch(() => null)
+  return body && shrink(body)
+})
+const shrink = (body) => {
+  const info = imageInfo(body)
+  const p = { body, type: info?.type }
   if (!info || !/^image\/(png|jpeg|webp)$/.test(p.type) || animated(p) || info.w * info.h > 25e6) return null
   return new Promise((ok, no) => {
     const f = spawn(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-frames:v', '1', '-vf', "scale='min(600,iw)':-2", '-c:v', 'libwebp', '-quality', '75', '-f', 'webp', 'pipe:1'], { timeout: 15e3, stdio: ['pipe', 'pipe', 'ignore'] })
@@ -664,7 +672,7 @@ const smallImg = (u) => fresh(smallImgs, 40, 600e3, u, async () => {
     f.stdin.on('error', () => {})
     f.stdin.end(p.body)
   })
-})
+}
 /** The home page's first video's poster: its first frame, 360 px tall (a phone's box is about 190), or null. */
 const leadPoster = async (src) => {
   const p = await previews(() => posterOf(src)).catch(() => null)
@@ -676,7 +684,9 @@ function warmLead(lead) {
   const [, v] = lead.match(/^\/api\/poster\?url=(.+)$/) || []
   if (v) return leadPoster(decodeURIComponent(v))
   const [, o] = lead.match(/^\/api\/img\?u=(.+)$/) || []
-  return o ? smallImg(decodeURIComponent(o)).catch(() => null) : Promise.resolve()
+  if (o) return smallImg(decodeURIComponent(o)).catch(() => null)
+  const [, m] = lead.match(UPLOAD) || []
+  return m ? smallMedia(m).catch(() => null) : Promise.resolve()
 }
 let homeNext = null
 // the home page's pictures over 2 MB that /api/img had lately: pics doesn't keep them, so they aren't fetched again
@@ -1277,6 +1287,15 @@ const server = createServer(async (req, res) => {
       if (!leads.has(proxied(target)) || limited(`i:${ip}`, 120)) return elsewhere(proxied(target))
       const r = await smallImg(target).catch(() => null)
       if (!r) return elsewhere(proxied(target))
+      res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+      return res.writeHead(200, { 'content-type': 'image/webp', 'content-length': r.length, 'cache-control': 'public, max-age=86400' }).end(r)
+    }
+    // the home page's first picture uploaded here (shared.ts viaUs), the same way
+    const viaMedia = path.match(/^\/i\/m\/([0-9a-f]{24}\.(?:jpg|png|webp))\.webp$/)
+    if (viaMedia) {
+      if (!leads.has(`https://quilcast.com/m/${viaMedia[1]}`) || limited(`i:${ip}`, 120)) return elsewhere(`/m/${viaMedia[1]}`)
+      const r = await smallMedia(viaMedia[1]).catch(() => null)
+      if (!r) return elsewhere(`/m/${viaMedia[1]}`)
       res.setHeader('content-security-policy', "default-src 'none'; sandbox")
       return res.writeHead(200, { 'content-type': 'image/webp', 'content-length': r.length, 'cache-control': 'public, max-age=86400' }).end(r)
     }

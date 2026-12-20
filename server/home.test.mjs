@@ -114,6 +114,22 @@ test("a picture quilcast.com can't make a phone's size never leads, nor loads be
   assert.equal(still.lead, 'https://i.imgur.com/abc.jpg')
 })
 
+// #1679: a picture uploaded here led as it came, a 578 KB JPEG, and a phone's largest paint took 3.8 s
+test("a picture uploaded here leads made a phone's size through /i/m/, and one it can't make small steps aside", async () => {
+  const up = 'https://quilcast.com/m/b3c689b5f369360aadcbc770.jpg'
+  const small = (lead) => Promise.resolve(lead === up ? Buffer.from('webp') : null)
+  const { html, lead, meta } = await ledBody({ casts: [cast('a'.repeat(40), [up]), cast('b'.repeat(40), [plain])], got, shapes: {} }, '0.0.0', small, 1000)
+  assert.equal(lead, up)
+  assert.ok(meta.includes('content="/i/m/b3c689b5f369360aadcbc770.jpg.webp"'))
+  assert.ok(html.includes('fetchpriority="high" referrerpolicy="no-referrer" src="/i/m/b3c689b5f369360aadcbc770.jpg.webp">'))
+
+  const d = { casts: [cast('c'.repeat(40), [up]), cast('d'.repeat(40), [plain])], got, shapes: {} }
+  const next = await ledBody(d, '0.0.0', (l) => Promise.resolve(l === up ? null : Buffer.from('webp')), 1000)
+  assert.equal(next.lead, '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png')
+  assert.deepEqual(d.slow, [up])
+  assert.ok(next.html.includes(`data-app-src="${up}"`))
+})
+
 test("a cast's own video comes ahead of its link card: its poster is the first picture, from quilcast.com", () => {
   const v = 'https://stream.farcaster.xyz/v1/video/01a18616-1a75-a56e-1a34-d5e740f5898c.m3u8'
   const { html, lead, meta } = body({ casts: [cast('a'.repeat(40), [plain, v])], got, shapes: {} }, '0.0.0')

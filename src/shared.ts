@@ -203,14 +203,18 @@ export function proxied(u: string) {
   const bare = u.replace(/[\t\n\r]/g, '')
   return !u || DIRECT.test(bare) || (typeof location !== 'undefined' && bare.startsWith(`${location.origin}/`)) ? u : `/api/img?u=${encodeURIComponent(u)}`
 }
+/** A picture uploaded here (server/upload.mjs names), which /i/m/ makes a phone's size when it leads the home page. */
+export const UPLOAD = /^https:\/\/quilcast\.com\/m\/([0-9a-f]{24}\.(?:jpg|png|webp))$/
 /** The home page's first picture through quilcast.com itself (server/index.mjs /i/), so a phone gets it over the
  *  page's own connection instead of opening one to the CDN first. Always WebP (every browser shows it, and the CDN in
  *  front of us caches it by its extension). A video's poster (`poster`) comes as a JPEG of its own, at /i/v/: its usual
  *  address redirects to Cloudflare Stream, another connection, and the CDN keeps that redirect for an hour. Another
- *  site's picture (`proxied`) comes at /i/l.webp, made a phone's size: link previews come as big as their site made them. */
+ *  site's picture (`proxied`) comes at /i/l.webp, made a phone's size: link previews come as big as their site made them.
+ *  One uploaded here comes at /i/m/, made a phone's size too: uploads are kept as they came, often megabytes (#1679). */
 export const viaUs = (u: string) => u.replace(/https:\/\/imagedelivery\.net\/([\w-]+\/[\w-]+\/w=\d+)/g, '/i/$1.webp')
   .replace(/^\/api\/poster\?url=https%3A%2F%2Fstream\.farcaster\.xyz%2Fv1%2Fvideo%2F([0-9a-f-]{36})\.m3u8$/i, '/i/v/$1.jpg')
   .replace(/^\/api\/img\?u=/, '/i/l.webp?u=')
+  .replace(UPLOAD, '/i/m/$1.webp')
 // the box's width: the column less the avatar rail and the cast's padding (not `auto`: Chrome loads the 1200 px
 // picture when an image sized by layout is taken off the page)
 export const IMG_SIZES = '(max-width: 600px) calc(100vw - 86px), 512px'

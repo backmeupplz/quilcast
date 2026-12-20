@@ -326,6 +326,7 @@ test("quilcast.com passes on only the home page's first picture: anything else g
     ['/i/a/b/w=600.webp', 'https://imagedelivery.net/a/b/w=600'],
     ['/i/v/01a18616-1a75-a56e-1a34-d5e740f5898c.jpg', `/api/poster?url=${encodeURIComponent(v)}`],
     ['/i/l.webp?u=https%3A%2F%2Fexample.com%2Fog.png', '/api/img?u=https%3A%2F%2Fexample.com%2Fog.png'],
+    ['/i/m/0123456789abcdef01234567.png.webp', '/m/0123456789abcdef01234567.png'],
   ]) {
     const r = await fetch(base + path, { redirect: 'manual' })
     assert.deepEqual([r.status, r.headers.get('location'), r.headers.get('cache-control')], [302, to, 'no-store'], path)

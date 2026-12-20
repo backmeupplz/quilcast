@@ -269,10 +269,11 @@ describe('the app in WebKit', { concurrency: true }, () => {
   })
 
   test('signed out, a holiday that ends before the app starts comes off the server\'s page with it (#1679)', async () => {
-    const { page, errors, ctx, close } = await open({}, { when: '2026-12-31T23:59:50' })
+    // a minute before midnight: a slow machine (CI) can take over 10 s to get the page to its head script
+    const { page, errors, ctx, close } = await open({}, { when: '2026-12-31T23:59:00' })
     await page.waitForFunction(() => document.readyState !== 'loading' && document.querySelector('.ssr-home'), null, { timeout: 30e3 })
     assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--bg')), '#120806')
-    await ctx.clock.fastForward(20e3)
+    await ctx.clock.fastForward(80e3)
     await page.keyboard.press('Tab')
     await drawn(page)
     assert.deepEqual(await page.evaluate(() => [document.documentElement.style.getPropertyValue('--bg'), document.documentElement.dataset.theme ?? null]), ['', null])

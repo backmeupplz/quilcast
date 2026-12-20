@@ -3,7 +3,7 @@
 // search engines read it. The app starts from the same casts and link previews (the JSON next to it, ui.tsx seed),
 // clears #app and draws the same page in the same frame. Keep this in step with those components.
 import { cardOpening, coverOf, headOf, isArticle } from '../src/article.ts'
-import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isImg, isVid, linkify, linksOnly, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
+import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isImg, isVid, linkify, linksOnly, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, UPLOAD, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
 import removed from '../src/removed.json' with { type: 'json' }
 import { channelOf } from './channels.mjs'
 
@@ -75,8 +75,8 @@ export function body(d, version, now = Date.now()) {
   // `set`: the picture's srcset (ui.tsx Media). The page's first picture (a cast's, a link preview's, an article's cover,
   // a video's poster), the largest thing on a phone's first screen (when it's in the first two casts, else it's further
   // down), comes ahead of the rest and through quilcast.com (shared.ts viaUs), over the page's own connection, and
-  // another site's at a phone's size; `lead` tells the app to ask for it the same way, `meta` the head's script to ask
-  // for it first (index.html). Still lazy: a browser with its own account never shows this page. `low`: a link preview's
+  // another site's or one uploaded here at a phone's size; `lead` tells the app to ask for it the same way, `meta` the
+  // head's script to ask for it first (index.html). Still lazy: a browser with its own account never shows this page. `low`: a link preview's
   // pictures (other sites', often huge for their box) come after the casts' own (ui.tsx Img). `tiny`: an avatar or icon,
   // never the first picture
   let first = true
@@ -238,8 +238,8 @@ export function body(d, version, now = Date.now()) {
 }
 
 /** `body`, led by a picture quilcast.com has ready, waiting up to `ms` for `warm` to ready it. Another site's (/api/img)
- *  that `warm` gives back as nothing (an animated GIF, one over 8 MB, a failing site: server/index.mjs smallImg) would
- *  come whole, megabytes as a phone's largest paint, so it goes in `d.slow` and the next picture leads. One not back in
+ *  or one uploaded here (/m/) that `warm` gives back as nothing (an animated GIF, one over 8 MB, a failing site:
+ *  server/index.mjs smallImg) would come whole, megabytes as a phone's largest paint, so it goes in `d.slow` and the next picture leads. One not back in
  *  time leads as it is, as before: on a cold start every picture is, and the next draw knows (smallImg keeps it). */
 export async function ledBody(d, version, warm, ms) {
   const until = Date.now() + ms
@@ -248,7 +248,7 @@ export async function ledBody(d, version, warm, ms) {
     const out = body(d, version)
     if (!out.lead) return out
     const ready = await Promise.race([warm(out.lead), new Promise((ok) => setTimeout(ok, Math.max(0, until - Date.now()), late).unref())])
-    if (ready || ready === late || !out.lead.startsWith('/api/img?')) return out
+    if (ready || ready === late || !(out.lead.startsWith('/api/img?') || UPLOAD.test(out.lead))) return out
     ;(d.slow ||= []).push(out.lead)
   }
 }
