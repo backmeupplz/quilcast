@@ -6,7 +6,7 @@
 //                               from here: it sends no CORS origin), cut to what a list shows
 //   GET  /api/quorum/skin/<id>  one of its skins as a Quilcast theme
 //   POST /api/quorum/import     a Quorum skin's JSON (copied or saved from the app) as a Quilcast theme
-// Quorum skins carry their pictures and font inline as data: URIs; those are checked, kept in the media volume by
+// Quorum skins carry their pictures and font inline as data: URIs; those are checked, kept with the uploads (upload.mjs) by
 // their hash and linked as quilcast.com/m/<hash>.<ext>, so a converted theme is small and shares like any other.
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -93,7 +93,7 @@ const FONT = (b) => {
 }
 const TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'font/ttf': 'ttf', 'font/otf': 'otf', 'application/font-sfnt': 'ttf' }
 
-/** A skin's inline file, checked and kept in the media volume; its quilcast.com link, or undefined. `ip`: a pasted
+/** A skin's inline file, checked and kept with the uploads; its quilcast.com link, or undefined. `ip`: a pasted
  *  skin's sender, whose daily allowance a new file counts against. */
 async function store(uri, ip) {
   const m = typeof uri === 'string' && uri.match(/^data:([\w/+.-]+);base64,([A-Za-z0-9+/=\s]+)$/)

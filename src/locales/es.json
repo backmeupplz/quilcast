@@ -488,6 +488,7 @@
   "Upload failed ({status})": "Error al subir ({status})",
   "Upload limit reached for today.": "Llegaste al límite de subidas de hoy.",
   "Upload storage is full right now.": "El almacenamiento de subidas está lleno ahora mismo.",
+  "Media storage is unavailable right now.": "El almacenamiento de archivos no está disponible en este momento.",
   "Uploading photo…": "Subiendo foto…",
   "Uploading {pct}%": "Subiendo {pct}%",
   "Uploading…": "Subiendo…",

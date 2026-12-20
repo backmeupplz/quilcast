@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Falha no carregamento ({status})",
   "Upload limit reached for today.": "Atingiste o limite de carregamentos de hoje.",
   "Upload storage is full right now.": "O armazenamento de carregamentos está cheio neste momento.",
+  "Media storage is unavailable right now.": "O armazenamento de multimédia está indisponível de momento.",
   "Uploading photo…": "A carregar a foto…",
   "Uploading {pct}%": "A carregar {pct}%",
   "Uploading…": "A carregar…",

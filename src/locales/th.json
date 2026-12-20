@@ -858,6 +858,7 @@
   "Upload failed ({status})": "อัปโหลดไม่สำเร็จ ({status})",
   "Upload limit reached for today.": "อัปโหลดครบขีดจำกัดของวันนี้แล้ว",
   "Upload storage is full right now.": "พื้นที่อัปโหลดเต็มในขณะนี้",
+  "Media storage is unavailable right now.": "ที่เก็บสื่อใช้งานไม่ได้ในขณะนี้",
   "Uploading photo…": "กำลังอัปโหลดรูปภาพ…",
   "Uploading {pct}%": "กำลังอัปโหลด {pct}%",
   "Uploading…": "กำลังอัปโหลด…",

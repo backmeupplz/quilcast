@@ -858,6 +858,7 @@
   "Upload failed ({status})": "अपलोड फ़ेल हो गया ({status})",
   "Upload limit reached for today.": "आज की अपलोड लिमिट पूरी हो गई।",
   "Upload storage is full right now.": "अपलोड स्टोरेज अभी भरा हुआ है।",
+  "Media storage is unavailable right now.": "मीडिया स्टोरेज अभी उपलब्ध नहीं है।",
   "Uploading photo…": "फ़ोटो अपलोड हो रही है…",
   "Uploading {pct}%": "अपलोड हो रहा है {pct}%",
   "Uploading…": "अपलोड हो रहा है…",

@@ -488,6 +488,7 @@
   "Upload failed ({status})": "上传失败（{status}）",
   "Upload limit reached for today.": "今天的上传次数已达上限。",
   "Upload storage is full right now.": "上传存储空间目前已满。",
+  "Media storage is unavailable right now.": "媒体存储目前不可用。",
   "Uploading photo…": "正在上传照片…",
   "Uploading {pct}%": "上传中 {pct}%",
   "Uploading…": "上传中…",

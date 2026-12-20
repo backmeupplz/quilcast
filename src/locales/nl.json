@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Uploaden mislukt ({status})",
   "Upload limit reached for today.": "Uploadlimiet voor vandaag bereikt.",
   "Upload storage is full right now.": "De uploadopslag is op dit moment vol.",
+  "Media storage is unavailable right now.": "De mediaopslag is op dit moment niet beschikbaar.",
   "Uploading photo…": "Foto uploaden…",
   "Uploading {pct}%": "Uploaden {pct}%",
   "Uploading…": "Uploaden…",

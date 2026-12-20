@@ -858,6 +858,7 @@
   "Upload failed ({status})": "فشل الرفع ({status})",
   "Upload limit reached for today.": "بلغت حد الرفع لهذا اليوم.",
   "Upload storage is full right now.": "مساحة تخزين الرفع ممتلئة الآن.",
+  "Media storage is unavailable right now.": "تخزين الوسائط غير متاح حاليًا.",
   "Uploading photo…": "جارٍ رفع الصورة…",
   "Uploading {pct}%": "جارٍ الرفع {pct}%",
   "Uploading…": "جارٍ الرفع…",

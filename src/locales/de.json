@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Upload fehlgeschlagen ({status})",
   "Upload limit reached for today.": "Upload-Limit für heute erreicht.",
   "Upload storage is full right now.": "Der Upload-Speicher ist gerade voll.",
+  "Media storage is unavailable right now.": "Der Medienspeicher ist gerade nicht erreichbar.",
   "Uploading photo…": "Foto wird hochgeladen…",
   "Uploading {pct}%": "Wird hochgeladen: {pct} %",
   "Uploading…": "Wird hochgeladen…",

@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Yükleme başarısız ({status})",
   "Upload limit reached for today.": "Bugünkü yükleme sınırına ulaşıldı.",
   "Upload storage is full right now.": "Yükleme depolama alanı şu anda dolu.",
+  "Media storage is unavailable right now.": "Medya depolama şu anda kullanılamıyor.",
   "Uploading photo…": "Fotoğraf yükleniyor…",
   "Uploading {pct}%": "Yükleniyor %{pct}",
   "Uploading…": "Yükleniyor…",

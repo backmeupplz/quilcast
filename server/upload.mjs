@@ -7,7 +7,7 @@
 // Who's uploading is proven by one of the account's Farcaster keys (the browser's signer, as the node lists it). Farcaster's
 // CDN takes uploads the way Quorum does it, with a farcaster.xyz token from a login the custody signs; a browser that holds
 // the recovery phrase sends one along. The CDN only serves accounts that have a Warpcast signer, so other files (and every
-// upload without a login) are kept on our volume and served from /m/<name>.
+// upload without a login) are kept in our bucket (s3.mjs; on the volume without one) and served from /m/<name>.
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { keccak_256 } from '@noble/hashes/sha3.js'
 import { createHash, randomUUID } from 'node:crypto'
@@ -16,6 +16,7 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, stat, statfs, truncat
 import { join } from 'node:path'
 import { keySigned } from './looks.mjs'
 import { fail, fetchJson, gate, imageInfo, readJson, writeAtomic } from './net.mjs'
+import * as s3 from './s3.mjs'
 
 export const FC = process.env.FC_URL || 'https://client.farcaster.xyz'
 // farcaster.xyz's API answers its own site only
@@ -42,11 +43,32 @@ const TMP = join(MEDIA, '..', 'incoming')
 export const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }
 const LIMIT = { image: 10e6, video: 100e6 }
 const CHUNK = 8 * 1024 * 1024
-// the volume shares the host disk with every other service, so local storage is capped hard
+// the volume shares the host disk with every other service, so what's on it is capped hard: uploads while they arrive
+// (MAX_INCOMING), and without a bucket every file. FREE_FLOOR is the host disk's free space no upload may take: with a
+// bucket the disk only holds uploads on their way, so far less. Tests (server.test.mjs) set 0 so they don't depend on
+// the runner's free disk. The bucket costs money, so what we keep counts against a daily allowance and a total cap too.
 const MAX_ACTIVE = 40, MAX_ACTIVE_PER_FID = 3, MAX_INCOMING = 2e9
-// FREE_FLOOR is the host's: tests (server.test.mjs) set 0 so they don't depend on the runner's free disk
-const DAILY_LOCAL_PER_FID = 300e6, MEDIA_CAP = 20e9, FREE_FLOOR = Number(process.env.FREE_FLOOR || 40e9)
+const DAILY_LOCAL_PER_FID = 300e6, MEDIA_CAP = 20e9, FREE_FLOOR = Number(process.env.FREE_FLOOR || (s3.bucket ? 5e9 : 40e9))
 const known = (type) => typeof type === 'string' && Object.hasOwn(EXT, type)
+/** The type a media name is served as (fonts get here only from Quorum themes, themes.mjs), or undefined. */
+export const typeOf = (name) => {
+  const ext = name.split('.').pop()
+  return Object.keys(EXT).find((t) => EXT[t] === ext) || { ttf: 'font/ttf', otf: 'font/otf' }[ext]
+}
+/** Refuses `size` more bytes on the host disk when they'd leave less than FREE_FLOOR free. */
+const diskRoom = async (size) => {
+  const disk = await statfs(join(MEDIA, '..')).catch(() => null)
+  if (!disk || disk.bavail * disk.bsize - size < FREE_FLOOR) throw fail(507, 'Upload storage is full right now.')
+}
+/** A media file's size: from the bucket, or the volume (every file without a bucket; one not copied into it yet);
+ *  null when it's in neither. A bucket that fails throws, so an outage never looks like a missing file. */
+export async function mediaSize(name) {
+  return (s3.bucket && (await s3.head(name))) || (await stat(join(MEDIA, name)).catch(() => null))?.size || null
+}
+/** A media file's bytes, from wherever mediaSize finds it, or null. */
+export async function mediaBody(name) {
+  return (s3.bucket && (await s3.read(name))) || readFile(join(MEDIA, name)).catch(() => null)
+}
 
 // the first bytes must match the declared type, so nothing else can be stored under a media name (an image's are
 // imageInfo's, read from its header)
@@ -115,19 +137,15 @@ const jobs = new Map()
 const quota = new Map() // fid -> { day, bytes } stored on our volume today
 const spent = new Map() // login requests already used, so a captured one can't be replayed
 let mediaBytes = 0
-readdir(MEDIA).then(async (names) => {
-  for (const n of names) mediaBytes += (await stat(join(MEDIA, n)).catch(() => ({ size: 0 }))).size
-}, () => {})
-/** Keeps `body` on the volume as `name` outside an upload (Quorum skins' files, themes.mjs), under the same free-disk
- *  floor and total cap; `room(size)` may refuse (or count) a new file first. One already here costs nothing. */
+/** Keeps `body` as `name` outside an upload (Quorum skins' files, themes.mjs), under the same total cap (and without a
+ *  bucket, the free-disk floor); `room(size)` may refuse (or count) a new file first. One already kept costs nothing. */
 export async function keepMedia(name, body, room = () => {}) {
-  await mkdir(MEDIA, { recursive: true })
-  if (await stat(join(MEDIA, name)).catch(() => null)) return
-  const disk = await statfs(join(MEDIA, '..')).catch(() => null)
-  if (!disk || disk.bavail * disk.bsize - body.length < FREE_FLOOR) throw fail(507, 'Upload storage is full right now.')
+  if ((await mediaSize(name)) !== null) return
+  if (!s3.bucket) await diskRoom(body.length)
   if (mediaBytes + body.length > MEDIA_CAP) throw fail(429, 'Upload limit reached for today.')
   room(body.length)
-  if (await writeFile(join(MEDIA, name), body, { flag: 'wx' }).then(() => true, (e) => (e.code === 'EEXIST' ? false : Promise.reject(e)))) mediaBytes += body.length
+  if (s3.bucket) await s3.put(name, body, typeOf(name)), (mediaBytes += body.length)
+  else if (await mkdir(MEDIA, { recursive: true }).then(() => writeFile(join(MEDIA, name), body, { flag: 'wx' })).then(() => true, (e) => (e.code === 'EEXIST' ? false : Promise.reject(e)))) mediaBytes += body.length
 }
 // who put each file on the volume: <media>/owners/<fid> lists an account's uploads, one name a line (since 0.36.0), so
 // deleting an account (account.mjs) takes the files only it put here. owners/themes holds Quorum skins' pictures, and
@@ -161,14 +179,42 @@ async function legacyReady() {
   }
 }
 export const loadOwners = () => inTurn(legacyReady)
+// with a bucket, the files still only on the volume (all of them, the first time) are copied into it at start, each in
+// turn with uploads and account deletions, so one a deletion just took isn't brought back. The volume's copies stay
+// (reads try the bucket first) until they're removed by hand. A bucket that can't be listed is asked again, less and
+// less often (what it holds is also what the total cap counts); a file that can't be copied is tried at the next start.
+if (s3.bucket)
+  (async () => {
+    let there
+    for (let wait = Number(process.env.S3_RETRY_MS || 5e3); !there; wait = Math.min(wait * 2, 600e3))
+      there = await s3.list().catch(async (e) => (console.error('media: listing the bucket', e.message), await new Promise((ok) => setTimeout(ok, wait)), null))
+    for (const n of there.values()) mediaBytes += n
+    let copied = 0
+    let failed = 0
+    for (const name of await readdir(MEDIA).catch(() => [])) {
+      if (!NAME.test(name) || there.has(name)) continue
+      await inTurn(async () => {
+        const body = await readFile(join(MEDIA, name)).catch(() => null)
+        if (!body) return
+        await s3.put(name, body, typeOf(name) || 'application/octet-stream')
+        mediaBytes += body.length
+        copied++
+      }).catch((e) => (failed++, console.error('media: copying', name, e.message)))
+    }
+    console.log(`media: ${copied} files copied from the volume to the bucket${failed ? `, ${failed} failed (tried again at the next start)` : ''}`)
+  })()
+else
+  readdir(MEDIA).then(async (names) => {
+    for (const n of names) mediaBytes += (await stat(join(MEDIA, n)).catch(() => ({ size: 0 }))).size
+  }, () => {})
 export const own = (who, name) => inTurn(async () => (await legacyReady(), appendFile(join(owners, String(who)), name + '\n')))
 // files already recorded as the themes' this run
 const themed = new Set()
 /** A shared theme or design (or a Quorum skin's picture) links these files: they belong to the themes too, so deleting
- *  the account that uploaded one doesn't break it for everyone who wears it. Only files on the volume count. */
+ *  the account that uploaded one doesn't break it for everyone who wears it. Only files we keep count. */
 export async function ownThemes(text) {
   for (const [, name] of String(text).matchAll(/\/m\/([0-9a-f]{24}\.[a-z0-9]{3,4})(?![\w.])/g))
-    if (!themed.has(name) && (await stat(join(MEDIA, name)).catch(() => null))) themed.add(name), await own('themes', name)
+    if (!themed.has(name) && (await mediaSize(name)) !== null) themed.add(name), await own('themes', name)
 }
 /** Every recorded file and who put it here: name → Set of FIDs (or 'themes', 'legacy'). */
 export async function ownerMap() {
@@ -204,10 +250,12 @@ export function dropMedia(fid, gone, seen) {
         skipped++
         continue
       }
-      const s = await stat(join(MEDIA, name)).catch(() => null)
-      if (!s) continue
+      // from both: a copy left on the volume would still be served
+      const size = await mediaSize(name)
+      if (size === null) continue
+      if (s3.bucket) await s3.del(name)
       await rm(join(MEDIA, name), { force: true })
-      mediaBytes = Math.max(0, mediaBytes - s.size)
+      mediaBytes = Math.max(0, mediaBytes - size)
       n++
     }
     const file = join(owners, String(fid))
@@ -311,8 +359,8 @@ export async function start(req, { node }) {
   if (over.mine) throw fail(429, 'Finish your other uploads first.')
   for (const j of idled) if (over.all && j.state === 'receiving') drop(j, 'Upload timed out'), (over = full())
   if (over.all) throw fail(503, 'Uploads are busy right now, try again in a minute.')
-  const disk = await statfs(join(MEDIA, '..')).catch(() => null)
-  if (!disk || disk.bavail * disk.bsize - size < FREE_FLOOR) throw fail(507, 'Upload storage is full right now.')
+  // every upload waits on the disk until it's all here (its name is its whole content's hash; the CDN takes it in one go)
+  await diskRoom(size)
   // a farcaster.xyz token means the CDN will take it; no token (no Warpcast signer) means our volume.
   // The token is only a probe: the upload itself uses a fresh one from /done, so none is held while bytes arrive.
   let cdn = false
@@ -389,14 +437,16 @@ export async function done(req, id, { site, node }) {
     else {
       if (used(job.fid) + body.length > DAILY_LOCAL_PER_FID || mediaBytes + body.length > MEDIA_CAP) throw fail(429, 'Upload limit reached for today.')
       const name = `${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${EXT[job.type]}`
-      await mkdir(MEDIA, { recursive: true })
+      if (!s3.bucket) await mkdir(MEDIA, { recursive: true })
       // the same file is already here (someone posted it before): it isn't replaced, only gets one more owner; in turn
       // with deleting accounts, so one can't take it between the two
       const had = await inTurn(async () => {
         // the legacy list is taken before this file lands, or it would count as one from before 0.40.0 (or as someone's alone)
+        // ponytail: the bucket's put happens in this turn too, so a big video holds up others' owner changes for the
+        // seconds it takes; put before the turn (and again in it if a deletion took it meanwhile) if that ever shows
         await legacyReady()
-        const had = await stat(join(MEDIA, name)).catch(() => null)
-        if (!had) await rename(job.file, join(MEDIA, name))
+        const had = (await mediaSize(name)) !== null
+        if (!had) await (s3.bucket ? s3.put(name, body, job.type) : rename(job.file, join(MEDIA, name)))
         await appendFile(join(owners, String(job.fid)), name + '\n')
         return had
       })

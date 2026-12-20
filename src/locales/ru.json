@@ -488,6 +488,7 @@
   "Upload failed ({status})": "Не удалось загрузить ({status})",
   "Upload limit reached for today.": "Лимит загрузок на сегодня исчерпан.",
   "Upload storage is full right now.": "Хранилище загрузок сейчас заполнено.",
+  "Media storage is unavailable right now.": "Хранилище медиафайлов сейчас недоступно.",
   "Uploading photo…": "Загружаем фото…",
   "Uploading {pct}%": "Загрузка {pct}%",
   "Uploading…": "Загружаем…",

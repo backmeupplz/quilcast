@@ -81,7 +81,7 @@ Quilcast is a small project by one developer, and it depends on the Hypersnap no
 | `src/app.tsx`, `src/join.tsx` | Preact UI |
 | `server/index.mjs` | Serves `dist/` (brotli or gzip), fills in meta tags for `/c/<hash>` and `/u/<name>`, renders 1200×630 cast cards at `/og/c/<hash>.png` with resvg, serves `/m/` uploads |
 | `server/text.mjs` | The share cards' text: widths and wrapping by grapheme, and emoji in color. resvg draws no color fonts, so each emoji is Twemoji's picture (`@twemoji/svg`, defined once per card and drawn with `<use>`), placed where resvg's own layout of the text before it ends (the few all-dark ones get a light edge); emoji newer than Twemoji's set fall back to Noto Emoji's outline. `esc()` there also drops characters XML can't hold |
-| `server/upload.mjs` | `/api/upload`: Farcaster CDN relay with a local fallback |
+| `server/upload.mjs`, `server/s3.mjs` | `/api/upload`: Farcaster CDN relay, otherwise kept in our S3 bucket (on the media volume when none is set) |
 | `src/dms.ts`, `src/messages.tsx`, `server/dm.mjs` | Messages: shared state and live updates, the pages, and the relay to farcaster.xyz's direct-cast endpoints (and nowhere else) |
 | `server/unfurl.mjs` | `/api/unfurl`: Open Graph metadata for link previews, public hosts only |
 | `src/themes.tsx`, `server/themes.mjs` | App themes: the editor, Settings > Theme, Quorum export (`toSkin`); sharing them and converting Quorum skins (`fromSkin`, its inline pictures and font stored on the media volume). The engine (`wear`, `ThemeLayers`, `ThemeCard`) is in `src/ui.tsx`, the format (`cleanTheme`, `themeVars`) in `src/shared.ts` |
@@ -167,6 +167,8 @@ Quilcast's contracts on Base live in `contracts/` and are built, tested, deploye
 
 ## Hosting
 
-Production runs from the `Dockerfile` on Tugport; a push to `main` deploys it. Legal pages are `public/terms.html` and `public/privacy.html` (served at `/terms` and `/privacy`).
+Production runs from the `Dockerfile` on Tugport; a push to `main` deploys it.
+
+Uploads that don't go to Farcaster's CDN, and Quorum skins' pictures and fonts, are kept in an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO) when `S3_BUCKET` is set, along with `S3_ENDPOINT` (path-style, e.g. `https://<account>.r2.cloudflarestorage.com`), `S3_REGION` (`auto` on R2), `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. The key needs to get, put, delete and list objects in that bucket (without list, AWS answers a missing file with a 403, which reads as the bucket failing), and the bucket should hold nothing else. The bucket stays private: `/m/<name>` serves its files through the server, with ranges, the type taken from the name, and a `sandbox` CSP. At start, the server copies any media file that is only on the volume into the bucket. The volume's copies stay, and reads try the bucket first, so they can be removed by hand after a start that logs `media: N files copied` with nothing failed. Remove only the top-level `<24 hex>.<ext>` files: the same folder also holds the server's other data (`DATA_DIR` defaults to it), and `owners/` must stay, since account deletion relies on it. Uploads still arrive on the disk in chunks (at most 2 GB at once) before they go on, so they're refused while the host disk has less than `FREE_FLOOR` free: 5 GB with a bucket, 40 GB without. Without `S3_BUCKET`, files stay on the volume as before. Legal pages are `public/terms.html` and `public/privacy.html` (served at `/terms` and `/privacy`).
 
 Emoji on the share cards are [Twemoji](https://github.com/jdecked/twemoji) graphics, © Twitter and other contributors, modified (the all-dark ones are drawn with a light outline, and a few without their clip paths) and licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).

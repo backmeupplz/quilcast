@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Uppladdningen misslyckades ({status})",
   "Upload limit reached for today.": "Dagens uppladdningsgräns är nådd.",
   "Upload storage is full right now.": "Lagringen för uppladdningar är full just nu.",
+  "Media storage is unavailable right now.": "Medielagringen är inte tillgänglig just nu.",
   "Uploading photo…": "Laddar upp foto…",
   "Uploading {pct}%": "Laddar upp {pct} %",
   "Uploading…": "Laddar upp…",

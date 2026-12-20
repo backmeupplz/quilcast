@@ -488,6 +488,7 @@
   "Upload failed ({status})": "アップロードに失敗しました（{status}）",
   "Upload limit reached for today.": "今日のアップロード上限に達しました。",
   "Upload storage is full right now.": "アップロード用ストレージが現在いっぱいです。",
+  "Media storage is unavailable right now.": "メディアストレージは現在利用できません。",
   "Uploading photo…": "写真をアップロード中…",
   "Uploading {pct}%": "アップロード中 {pct}%",
   "Uploading…": "アップロード中…",

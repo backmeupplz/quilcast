@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { Readable } from 'node:stream'
 import { extname, join, normalize, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
@@ -21,7 +22,8 @@ import { connect as roomConnect, descriptor as roomDescriptor, hostOp as roomHos
 import { cached, unfurl } from './unfurl.mjs'
 import { relay } from './snap.mjs'
 import { exploreLists, listsOf, loadLists, ownId, ownList, readList, saveList, served, shownBy } from './lists.mjs'
-import { cancel, chunk, done, EXT, loadOwners, MEDIA, start, status } from './upload.mjs'
+import { cancel, chunk, done, loadOwners, MEDIA, mediaBody, start, status, typeOf } from './upload.mjs'
+import * as s3 from './s3.mjs'
 import { crosspost, deleteAccount } from './account.mjs'
 import { load, route as notifyRoute } from './notify.mjs'
 import { keys as vapidKeys } from './push.mjs'
@@ -299,14 +301,14 @@ async function listCard(l, tall = false) {
 // a design never changes, so neither does its card; called inside a render slot already (renders() isn't reentrant)
 const designPng = (id, d) => once(`design:${id}`, () => designCard(cleanDesign(d)))
 
-/** A theme's picture: our own media from the volume, Tenor's animated WebP as its GIF (resvg can't decode animated
+/** A theme's picture: our own media from the bucket (or volume), Tenor's animated WebP as its GIF (resvg can't decode animated
  *  WebP; Tenor's "AAAAe" variant is a small GIF of the same picture), anything else fetched. */
 const themeImage = (u, max = 6e6, sticker = false) => {
   const own = u.match(/^https:\/\/quilcast\.com\/m\/([0-9a-f]{24}\.(png|jpg|gif|webp))$/)
-  if (own) return readFile(join(MEDIA, own[1])).then((b) => {
-    const info = imageInfo(b)
+  if (own) return mediaBody(own[1]).then((b) => {
+    const info = b && imageInfo(b)
     return info && info.w * info.h <= 16e6 ? { uri: `data:${info.type};base64,${b.toString('base64')}`, w: info.w, h: info.h } : null
-  }, () => null)
+  })
   return imageData(tenorGif(u, sticker ? 'i' : 'e'), max)
 }
 
@@ -656,7 +658,8 @@ const smallImg = (u) => fresh(smallImgs, 40, 600e3, u, async () => {
 })
 /** A lead picture uploaded here (/m/, as it came: often megabytes), the same way. */
 const smallMedia = (name) => fresh(smallImgs, 40, 600e3, `/m/${name}`, async () => {
-  const body = await readFile(join(MEDIA, name)).catch(() => null)
+  // (a bucket that fails rejects, so it isn't kept as "no picture")
+  const body = await mediaBody(name)
   return body && shrink(body)
 })
 const shrink = (body) => {
@@ -1352,26 +1355,66 @@ const server = createServer(async (req, res) => {
       return res.writeHead(200, { 'content-type': 'image/webp', 'content-length': body.length, 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' }).end(req.method === 'HEAD' ? undefined : body)
     }
 
-    const media = path.match(/^\/m\/([0-9a-f]{24})\.([a-z0-9]{3,4})$/)
+    const media = path.match(/^\/m\/([0-9a-f]{24}\.[a-z0-9]{3,4})$/)
     if (media) {
-      // fonts get here only from Quorum themes (server/themes.mjs)
-      const type = Object.keys(EXT).find((t) => EXT[t] === media[2]) || { ttf: 'font/ttf', otf: 'font/otf' }[media[2]]
-      const file = join(MEDIA, `${media[1]}.${media[2]}`)
-      const size = type && (await stat(file).catch(() => null))?.size
-      if (!size) return res.writeHead(404).end()
+      const name = media[1]
+      const type = typeOf(name)
+      if (!type) return res.writeHead(404).end()
       // uploads are served inert: no sniffing, no scripts, sandboxed if anything tries to render them as a page
       res.setHeader('content-security-policy', "default-src 'none'; sandbox")
       const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
-      let from = 0
-      let to = size - 1
-      if (range) {
-        from = range[1] ? Number(range[1]) : size - Number(range[2])
-        to = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
-        if (!(from >= 0 && from <= to)) return res.writeHead(416, { 'content-range': `bytes */${size}` }).end()
+      /** The bytes `range` asks for in a file of `size`, [from, to], or null when they're past its end (a 416). */
+      const span = (size) => {
+        if (!range) return [0, size - 1]
+        const from = range[1] ? Number(range[1]) : size - Number(range[2])
+        const to = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+        return from >= 0 && from <= to ? [from, to] : null
       }
-      res.writeHead(range ? 206 : 200, { 'content-type': type, 'content-length': to - from + 1, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', ...(range && { 'content-range': `bytes ${from}-${to}/${size}` }) })
-      if (req.method === 'HEAD') return res.end()
-      return createReadStream(file, { start: from, end: to }).on('error', () => res.destroy()).pipe(res)
+      const send = (size, [from, to], body) => {
+        res.writeHead(range ? 206 : 200, { 'content-type': type, 'content-length': to - from + 1, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', ...(range && { 'content-range': `bytes ${from}-${to}/${size}` }) })
+        return body ? body.on('error', () => res.destroy()).pipe(res) : res.end()
+      }
+      const unsatisfiable = (size) => res.writeHead(416, { 'content-range': `bytes */${size}` }).end()
+      // from the bucket (server/s3.mjs) in one call, the reader's range passed on; a file it hasn't got is looked for on
+      // the volume (from before it, or every file without one). A bucket that fails is a 502 nobody keeps, never a
+      // missing (or cached) file.
+      if (s3.bucket) {
+        const failed = (r, e) => (r?.body?.cancel().catch(() => {}), e?.status || console.error('s3 get', name, e?.message ?? r?.status), res.writeHead(502, { 'cache-control': 'no-store' }).end())
+        // it has 30 s to start answering; a reader who leaves ends the download
+        const ac = new AbortController()
+        const timer = setTimeout(() => ac.abort(), 30e3)
+        res.once('close', () => ac.abort())
+        const head = req.method === 'HEAD'
+        let r
+        try {
+          r = await s3.get(name, { method: head ? 'HEAD' : 'GET', range: head ? undefined : range ? range[0] : 'bytes=0-', signal: ac.signal })
+        } catch (e) {
+          return failed(null, e)
+        } finally {
+          clearTimeout(timer)
+        }
+        if (r?.status === 416) return r.body?.cancel().catch(() => {}), res.writeHead(416, { ...(r.headers.get('content-range') && { 'content-range': r.headers.get('content-range') }) }).end()
+        if (r?.status === 206) {
+          const [, from, to, size] = r.headers.get('content-range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/)?.map(Number) || []
+          if (!(size > 0 && from <= to && to < size) || (!range && (from !== 0 || to !== size - 1))) return failed(r)
+          return send(size, [from, to], Readable.fromWeb(r.body))
+        }
+        if (r) {
+          // all of it: a HEAD, or a store that sent the whole file for a range (fine only when that's what was asked)
+          const size = Number(r.headers.get('content-length') ?? NaN)
+          if (!(size > 0)) return failed(r)
+          const want = span(size)
+          if (!want) return r.body?.cancel().catch(() => {}), unsatisfiable(size)
+          if (!head && (want[0] !== 0 || want[1] !== size - 1)) return failed(r)
+          return send(size, want, head ? null : Readable.fromWeb(r.body))
+        }
+      }
+      const file = join(MEDIA, name)
+      const size = (await stat(file).catch(() => null))?.size
+      if (!size) return res.writeHead(404).end()
+      const want = span(size)
+      if (!want) return unsatisfiable(size)
+      return send(size, want, req.method === 'HEAD' ? null : createReadStream(file, { start: want[0], end: want[1] }))
     }
 
     // .3x2.png is the same card for mini app embeds, which Farcaster clients show at 3:2
@@ -1534,7 +1577,9 @@ const server = createServer(async (req, res) => {
       if (!pngs.has(k) && limited(`og:${ip}`, 30)) return res.writeHead(429).end()
       const x = await SHARED[kind][0](id)
       if (!x) return res.writeHead(404).end()
-      const p = await (pngs.get(k) || renders(() => (kind === 'design' ? designPng : themePng)(id, x)))
+      // (a picture that couldn't be read, its bucket failing, is a 502 nobody keeps)
+      const p = await (pngs.get(k) || renders(() => (kind === 'design' ? designPng : themePng)(id, x))).catch((e) => (console.error('og', k, e.message), null))
+      if (!p) return res.writeHead(502, { 'cache-control': 'no-store' }).end()
       return res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' }).end(p)
     }
 

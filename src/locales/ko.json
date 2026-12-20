@@ -858,6 +858,7 @@
   "Upload failed ({status})": "업로드하지 못했어요({status})",
   "Upload limit reached for today.": "오늘의 업로드 한도에 도달했어요.",
   "Upload storage is full right now.": "지금은 업로드 저장 공간이 가득 찼어요.",
+  "Media storage is unavailable right now.": "지금은 미디어 저장소를 사용할 수 없습니다.",
   "Uploading photo…": "사진 업로드 중…",
   "Uploading {pct}%": "업로드 중 {pct}%",
   "Uploading…": "업로드 중…",

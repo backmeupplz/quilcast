@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Échec de l’envoi ({status})",
   "Upload limit reached for today.": "Limite d’envois atteinte pour aujourd’hui.",
   "Upload storage is full right now.": "L’espace de stockage des envois est plein pour le moment.",
+  "Media storage is unavailable right now.": "Le stockage des médias est indisponible pour le moment.",
   "Uploading photo…": "Envoi de la photo…",
   "Uploading {pct}%": "Envoi : {pct} %",
   "Uploading…": "Envoi…",

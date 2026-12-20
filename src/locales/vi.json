@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Tải lên thất bại ({status})",
   "Upload limit reached for today.": "Bạn đã đạt giới hạn tải lên hôm nay.",
   "Upload storage is full right now.": "Bộ nhớ tải lên hiện đã đầy.",
+  "Media storage is unavailable right now.": "Kho lưu trữ phương tiện hiện không khả dụng.",
   "Uploading photo…": "Đang tải ảnh lên…",
   "Uploading {pct}%": "Đang tải lên {pct}%",
   "Uploading…": "Đang tải lên…",

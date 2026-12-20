@@ -858,6 +858,7 @@
   "Upload failed ({status})": "Gagal mengunggah ({status})",
   "Upload limit reached for today.": "Batas unggahan hari ini sudah tercapai.",
   "Upload storage is full right now.": "Penyimpanan unggahan sedang penuh.",
+  "Media storage is unavailable right now.": "Penyimpanan media sedang tidak tersedia.",
   "Uploading photo…": "Mengunggah foto…",
   "Uploading {pct}%": "Mengunggah {pct}%",
   "Uploading…": "Mengunggah…",
