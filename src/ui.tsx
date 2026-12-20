@@ -1517,7 +1517,7 @@ function ArticleCard({ c }: { c: Cast }) {
   const opening = cardOpening(all, c.embeds)
   return (
     <div class="fc-article">
-      {cover && <Img class="fa-cover" src={sized(cover, 'w=1200')} srcset={srcsetOf(cover)} sizes={IMG_SIZES} />}
+      {cover && <Img class="fa-cover" src={sized(cover, 'w=1200')} srcset={our(srcsetOf(cover))} sizes={IMG_SIZES} />}
       <div class="fa-text">
         <b class="fa-title" dir="auto">{title}</b>
         {opening && <RichText text={opening} class="text article-text fa-open" tags={taggable(c.text || '')} article="preview" />}
@@ -1545,7 +1545,7 @@ export function ArticleView({ c, root, onParts, given }: { c: Cast; root: Part; 
   const cover = coverOf(c.embeds)
   return (
     <div class="fc-article full">
-      {cover && <Img class="fa-cover" src={sized(cover, 'w=1200')} srcset={srcsetOf(cover)} sizes={IMG_SIZES} />}
+      {cover && <Img class="fa-cover" src={sized(cover, 'w=1200')} srcset={our(srcsetOf(cover))} sizes={IMG_SIZES} />}
       <h1 class="fa-title" dir="auto">{title}</h1>
       <ArticleBlocks c={c} text={opening} raw={c.text || ''} embeds={c.embeds} skip={cover ? [0] : []} />
       {a ? a.parts.slice(1).map((p, i) => (p ? <ArticleBlocks key={p.hash} c={c} text={a.texts[i + 1]!} raw={p.text} embeds={p.embeds} format={p.format} /> : <div key={i} class="note">{t('A part of this article is missing.')}</div>))

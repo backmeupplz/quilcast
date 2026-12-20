@@ -130,6 +130,37 @@ test("a picture uploaded here leads made a phone's size through /i/m/, and one i
   assert.ok(next.html.includes(`data-app-src="${up}"`))
 })
 
+// #1679: the first of a 2-picture grid led while the next cast's article cover, the larger paint on a phone, waited
+// behind data-src (PageSpeed mobile 99, LCP 2 s)
+test("a short cast's picture grid holds its lead for the next cast's article cover; otherwise the top-most picture leads", () => {
+  const pic = (x) => `https://imagedelivery.net/a/${x}/original`
+  const c = { ...cast('d7'.repeat(20), [pic('cover')]), text: 'Title\n\nopening' }
+  const article = { ...c, article: { fid: 3, hash: c.hash, at: 1, text: c.text, mentions: [], positions: [], embeds: c.embeds, format: 1, chain: { index: 0, count: 1 } } }
+  const grid = cast('a'.repeat(40), [pic('p'), pic('q')])
+  const draw = (casts) => body({ casts, got, shapes: {} }, '0.0.0')
+  const { html, lead, meta } = draw([grid, article])
+  assert.equal(lead, 'https://imagedelivery.net/a/cover/w=1200')
+  assert.ok(meta.includes('content="/i/a/cover/w=600.webp 600w, /i/a/cover/w=1200.webp 1200w"'))
+  assert.match(html, /<img class="fa-cover" alt="" loading="lazy" fetchpriority="high" referrerpolicy="no-referrer" src="\/i\/a\/cover\/w=1200\.webp"/)
+  assert.ok(html.includes('data-src="https://imagedelivery.net/a/p/w=1200"') && !html.includes('src="/i/a/p/'))
+  // up to 7 lines of text (home.mjs NEAR_LINES)
+  assert.equal(draw([{ ...grid, text: Array(7).fill('line').join('\n') }, article]).lead, 'https://imagedelivery.net/a/cover/w=1200')
+  // the grid's first leads, as before: alone, before a lone picture or a card's in the next cast (below its text, maybe
+  // off the first screen), and before a cover pushed down by a long first cast, a card (a tweet's, with its own photos),
+  // a stack of cards or a quote
+  const tile = 'https://imagedelivery.net/a/p/w=1200'
+  const tweeted = 'https://x.com/cass_on_mars/status/2'
+  got[`u:${tweeted}`] = { url: tweeted, tweet: { text: 'two photos', author: { name: 'Cass', handle: 'cass_on_mars' }, photos: [pic('p'), pic('q')] } }
+  assert.equal(draw([grid]).lead, tile)
+  assert.equal(draw([grid, cast('c'.repeat(40), [pic('r')])]).lead, tile)
+  assert.equal(draw([grid, cast('e'.repeat(40), [plain])]).lead, tile)
+  for (const first of [{ ...grid, text: 'many words '.repeat(30) }, { ...grid, text: '漢字'.repeat(80) }, { ...grid, embeds: [...grid.embeds, { url: 'https://stream.farcaster.xyz/v1/video/01a18616-1a75-a56e-1a34-d5e740f5898c.m3u8' }] }, { ...grid, text: Array(8).fill('line').join('\n') }, { ...grid, embeds: [{ url: tweeted }] }, { ...grid, embeds: [...grid.embeds, { url: plain }] }, { ...grid, embeds: [...grid.embeds, { cast_id: { fid: 3, hash: '0x' + 'e'.repeat(40) } }] }]) {
+    const out = draw([first, article])
+    assert.equal(out.lead, tile)
+    assert.ok(out.html.includes('src="/i/a/p/w=1200.webp"') && out.html.includes('data-src="https://imagedelivery.net/a/cover/w=1200"'))
+  }
+})
+
 test("a cast's own video comes ahead of its link card: its poster is the first picture, from quilcast.com", () => {
   const v = 'https://stream.farcaster.xyz/v1/video/01a18616-1a75-a56e-1a34-d5e740f5898c.m3u8'
   const { html, lead, meta } = body({ casts: [cast('a'.repeat(40), [plain, v])], got, shapes: {} }, '0.0.0')
