@@ -9,17 +9,24 @@
 //   node scripts/move-media.mjs probe --read-only  the same without writing: on the bucket's first object
 //   node scripts/move-media.mjs copy [--save FILE] [--gone FILE]
 //       copies each object the destination lacks (or has at another size), then checks every name and size. --save
-//       writes the source's listing to FILE; --gone FILE then deletes from the destination what FILE lists but the
-//       source no longer has (taken by account deletion while the move ran), and copies only what FILE doesn't list,
-//       so a file deleted after the switch isn't brought back.
+//       writes, after a pass with nothing failed or missing, the names now in both to FILE; --gone FILE then deletes
+//       from the destination what FILE lists but the source no longer has (taken by account deletion while the move
+//       ran), and copies only what FILE doesn't list, so a file deleted after the switch isn't brought back.
 //
-// Cutover: copy --save first.json; flip quilcast.quilcast's S3_* to the new bucket and redeploy; copy --gone
-// first.json (the uploads that reached the old bucket meanwhile); the old bucket stays untouched throughout.
+// Cutover: copy --save first.json until it passes; flip quilcast.quilcast's S3_* to the new bucket and redeploy; as soon
+// as that's live, copy --gone first.json --save second.json (the uploads that reached the old bucket meanwhile: until
+// then they're a 404, and one whose account is deleted before it's copied comes back unowned); again only with --gone
+// second.json. The old bucket is only read, never written.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const [cmd, ...args] = process.argv.slice(2)
-const flag = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined)
+function flag(f) {
+  if (!args.includes(f)) return undefined
+  const v = args[args.indexOf(f) + 1]
+  if (!v || v.startsWith('--')) throw new Error(`${f} needs a file`)
+  return v
+}
 const env = { ...process.env }
 // server/s3.mjs reads its bucket from the env when loaded, so each bucket is a copy of the module loaded under its own env
 async function store(prefix, tag) {
@@ -100,8 +107,8 @@ if (cmd === 'probe') {
 } else if (cmd === 'copy') {
   const from = await store('FROM_', 'from')
   const to = await store('', 'to')
+  if (flag('--save') && flag('--save') === flag('--gone')) throw new Error('--save and --gone need two files')
   const src = await from.list()
-  if (flag('--save')) writeFileSync(flag('--save'), JSON.stringify([...src]))
   let dst = await to.list()
   let copied = 0
   let failed = 0
@@ -109,6 +116,8 @@ if (cmd === 'probe') {
   // after the switch, account deletion only takes files from the destination: what the first listing had was copied
   // then, so only what's new since is copied again, and what's gone from the source since is deleted
   const first = flag('--gone') && new Map(JSON.parse(readFileSync(flag('--gone'), 'utf8')))
+  // account deletion takes a few files at a time: a source this much smaller is the wrong bucket, or an emptied one
+  if (first && src.size < first.size * 0.95) throw new Error(`the source lists ${src.size} objects, ${first.size} before: not deleting anything`)
   if (first)
     for (const name of first.keys())
       if (!src.has(name) && dst.has(name)) await to.del(name), deleted++
@@ -116,7 +125,7 @@ if (cmd === 'probe') {
     if (dst.get(name) === size || first?.has(name)) continue
     try {
       // ponytail: whole files in memory (uploads are at most 2 GB); stream them if that ever runs out
-      const r = await from.get(name)
+      const r = await from.get(name, { signal: AbortSignal.timeout(1800e3) })
       if (!r) continue // deleted since the listing
       const body = Buffer.from(await r.arrayBuffer())
       if (body.length !== size) throw new Error(`read ${body.length} bytes of ${size}`)
@@ -134,6 +143,8 @@ if (cmd === 'probe') {
   for (const [n, s] of missing) console.log('MISMATCH', n, s, dst.get(n) ?? 'missing')
   if (extra.length) console.log(`${extra.length} only in the destination (uploads since the switch, or not media):`, extra.slice(0, 20).join(' '))
   if (missing.length || failed) process.exitCode = 1
+  // only after a clean pass, and only what's in the destination now: a later --gone skips these names
+  else if (flag('--save')) writeFileSync(flag('--save'), JSON.stringify([...src].filter(([n, s]) => first?.has(n) || dst.get(n) === s)))
 } else {
   console.error('usage: node scripts/move-media.mjs probe [--read-only] | copy [--save FILE] [--gone FILE]')
   process.exitCode = 2

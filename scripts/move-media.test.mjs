@@ -2,6 +2,7 @@
 // and the pass after the switch brings only what's new, drops what the source lost and revives nothing deleted since.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,8 @@ const srv = createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x')
   const [, b, name] = u.pathname.split('/')
   const objects = buckets[b]
-  if (!objects || !q.headers.authorization?.startsWith('AWS4-HMAC-SHA256 ')) return (r.statusCode = 403), r.end()
+  // the old bucket is only read
+  if (!objects || !q.headers.authorization?.startsWith('AWS4-HMAC-SHA256 ') || (b === 'old' && q.method !== 'GET' && q.method !== 'HEAD')) return (r.statusCode = 403), r.end()
   if (!name) {
     const names = [...objects.keys()].sort()
     const from = Number(u.searchParams.get('continuation-token') || 0)
@@ -28,6 +30,7 @@ const srv = createServer(async (q, r) => {
   if (q.method === 'PUT') return objects.set(name, Buffer.concat(parts)), r.end()
   if (q.method === 'DELETE') return objects.delete(name), (r.statusCode = 204), r.end()
   const o = objects.get(name)
+  if (name.startsWith('broken')) return (r.statusCode = 500), r.end()
   if (!o) return (r.statusCode = 404), r.end()
   const m = q.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
   if (m && Number(m[1]) >= o.length) return r.writeHead(416, { 'content-range': `bytes */${o.length}` }).end()
@@ -50,7 +53,14 @@ test('the probe passes on a store that answers as S3 does, and leaves nothing be
 
 test('the move: everything first, then only what changed, nothing deleted since revived', async () => {
   const first = join(dir, 'first.json')
-  assert.match((await run('copy', '--save', first)).stdout, /^5 copied, 0 failed, 0 deleted; source 5 objects/)
+  // a file that can't be copied fails the pass, and nothing is saved for the next one to skip
+  buckets.old.set('broken.jpg', Buffer.from('x'))
+  const bad = await run('copy', '--save', first).catch((e) => e)
+  assert.equal(bad.code, 1)
+  assert.match(bad.stdout, /1 failed/)
+  assert.ok(!existsSync(first))
+  buckets.old.delete('broken.jpg')
+  assert.match((await run('copy', '--save', first)).stdout, /^0 copied, 0 failed, 0 deleted; source 5 objects/)
   assert.deepEqual([...buckets.new].sort(), [...buckets.old].sort())
   const ro = (await run('probe', '--read-only')).stdout
   assert.match(ro, /ok +a range past the end is a 416/)
@@ -60,8 +70,18 @@ test('the move: everything first, then only what changed, nothing deleted since 
   buckets.old.set('666666666666666666666666.png', Buffer.from('new'))
   buckets.old.delete(a)
   buckets.new.delete(b)
-  const { stdout } = await run('copy', '--gone', first)
+  const second = join(dir, 'second.json')
+  const { stdout } = await run('copy', '--gone', first, '--save', second)
   assert.match(stdout, /^1 copied, 0 failed, 1 deleted/)
+  assert.equal(JSON.parse(readFileSync(second, 'utf8')).length, 5)
+  // run again with what it saved: nothing to do, still nothing revived
+  assert.match((await run('copy', '--gone', second)).stdout, /^0 copied, 0 failed, 0 deleted/)
   assert.ok(!buckets.new.has(a) && !buckets.new.has(b) && buckets.new.has(c))
+  // the source near emptied (or the wrong bucket): nothing is deleted
+  const all = new Map(buckets.old)
+  buckets.old.clear()
+  assert.match((await run('copy', '--gone', second).catch((e) => e)).message, /not deleting anything/)
+  assert.ok(buckets.new.has(c))
+  for (const [k, v] of all) buckets.old.set(k, v)
   assert.equal(String(buckets.new.get('666666666666666666666666.png')), 'new')
 })
