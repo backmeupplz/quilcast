@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} tego nie przyjął ({status}).",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} dostanie Twój FID ({name}) i to, co wybierzesz na tej karcie, podpisane Twoim kluczem Quilcast. Podpis działa tylko dla {host}: nie może nic opublikować, nikogo obserwować ani niczego zmienić na Twoim koncie.",
   "{host} only accepts keys registered on Optimism": "{host} przyjmuje tylko klucze zarejestrowane na Optimism",
-  "This wallet doesn't hold that token.": "Ten portfel nie ma tego tokena."
+  "This wallet doesn't hold that token.": "Ten portfel nie ma tego tokena.",
+  "Feedback": "Opinia",
+  "Send feedback…": "Wyślij opinię…",
+  "No email opened? Copy the address and details, then paste them into an email.": "Nie otworzył się e-mail? Skopiuj adres i szczegóły, a potem wklej je do wiadomości.",
+  "Copied. Send them to {email}.": "Skopiowano. Wyślij je na {email}.",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "Nie skonfigurowano aplikacji pocztowej, więc wiadomość została skopiowana. Wklej ją do nowego e-maila."
 }

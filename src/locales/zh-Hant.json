@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} 未接受（{status}）。",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} 會收到你的 FID（{name}）以及你在這張卡片中的選擇，並附有你的 Quilcast 金鑰簽章。這個簽章只對 {host} 有效：無法發文、追蹤他人或變更你帳戶中的任何內容。",
   "{host} only accepts keys registered on Optimism": "{host} 只接受在 Optimism 上註冊的金鑰",
-  "This wallet doesn't hold that token.": "這個錢包沒有該代幣。"
+  "This wallet doesn't hold that token.": "這個錢包沒有該代幣。",
+  "Feedback": "意見回饋",
+  "Send feedback…": "傳送意見回饋…",
+  "No email opened? Copy the address and details, then paste them into an email.": "沒有開啟郵件？複製地址和詳細資訊，再貼到郵件中。",
+  "Copied. Send them to {email}.": "已複製。請寄至 {email}。",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "沒有設定郵件 App，所以已複製郵件內容。請貼到新郵件中。"
 }

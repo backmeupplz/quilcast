@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} tidak menerimanya ({status}).",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} menerima FID-mu ({name}) dan pilihanmu di kartu ini, ditandatangani dengan kunci Quilcast-mu. Tanda tangan ini hanya berlaku untuk {host}: tidak bisa memposting, mengikuti, atau mengubah apa pun di akunmu.",
   "{host} only accepts keys registered on Optimism": "{host} hanya menerima kunci yang terdaftar di Optimism",
-  "This wallet doesn't hold that token.": "Dompet ini tidak memiliki token itu."
+  "This wallet doesn't hold that token.": "Dompet ini tidak memiliki token itu.",
+  "Feedback": "Masukan",
+  "Send feedback…": "Kirim masukan…",
+  "No email opened? Copy the address and details, then paste them into an email.": "Email tidak terbuka? Salin alamat dan detailnya, lalu tempel ke email.",
+  "Copied. Send them to {email}.": "Tersalin. Kirim ke {email}.",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "Belum ada aplikasi email yang disiapkan, jadi emailnya sudah disalin. Tempel ke email baru."
 }

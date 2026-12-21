@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} не прийняв це ({status}).",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} отримає ваш FID ({name}) і те, що ви обрали в цій картці, з підписом вашим ключем Quilcast. Підпис діє лише для {host}: ним не можна публікувати, підписуватися чи щось змінювати в акаунті.",
   "{host} only accepts keys registered on Optimism": "{host} приймає лише ключі, зареєстровані в Optimism",
-  "This wallet doesn't hold that token.": "У цьому гаманці немає такого токена."
+  "This wallet doesn't hold that token.": "У цьому гаманці немає такого токена.",
+  "Feedback": "Відгук",
+  "Send feedback…": "Надіслати відгук…",
+  "No email opened? Copy the address and details, then paste them into an email.": "Лист не відкрився? Скопіюйте адресу й дані та вставте їх у лист.",
+  "Copied. Send them to {email}.": "Скопійовано. Надішліть на {email}.",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "Поштовий застосунок не налаштовано, тому лист скопійовано. Вставте його в новий лист."
 }

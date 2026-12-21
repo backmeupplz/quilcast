@@ -1,0 +1,1 @@
+Ein neuer Feedback-Button öffnet eine E-Mail an uns, in der die Version der App und dein System schon eingetragen sind. Ist keine Mail-App eingerichtet, wird die E-Mail zum Einfügen kopiert.

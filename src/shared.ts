@@ -1036,6 +1036,8 @@ export const P = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   vmore: 'M12 5h.01M12 12h.01M12 19h.01',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',
+  // a speech bubble with an exclamation mark: Send feedback
+  feedback: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v4M12 15h.01',
   mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6',
   plus: 'M12 5v14M5 12h14',
   check: 'M20 6 9 17l-5-5',

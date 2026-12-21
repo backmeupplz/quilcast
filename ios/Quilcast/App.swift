@@ -39,6 +39,35 @@ let bar = """
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', later); later() })()
 """
 
+/** What Send feedback's email says about the app (the page's feedback.ts `Native`): nothing about the person. */
+@MainActor func device() -> String {
+    let info = Bundle.main.infoDictionary
+    var u = utsname()
+    uname(&u)
+    // the hardware model (iPhone17,1), never the device's name; a simulator's own machine is the Mac's
+    let machine = withUnsafeBytes(of: u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine
+    let about = [
+        "platform": UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone",
+        "version": info?["CFBundleShortVersionString"] as? String ?? "",
+        "build": info?["CFBundleVersion"] as? String ?? "",
+        "os": "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
+        "device": model,
+    ]
+    let json = (try? JSONSerialization.data(withJSONObject: about)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+    return "window.quilcastDevice = \(json)"
+}
+
+/** A mailto: link's address, subject and body as text to paste into an email, for when no mail app takes it. Send
+ *  feedback's body starts with two empty lines to write in and a "--" line, which are left out. */
+func mailText(_ url: URL) -> String {
+    let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    let q = { (name: String) in c?.queryItems?.first { $0.name.lowercased() == name }?.value ?? "" }
+    var body = q("body").replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    if body.hasPrefix("--\n") { body.removeFirst(3) }
+    return "To: \(c?.path ?? "")\nSubject: \(q("subject"))\n\n\(body)\n"
+}
+
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     // The menu bar, and the shortcuts a held ⌘ lists, with a keyboard on an iPad (or an iPhone). They act on the window
@@ -142,6 +171,7 @@ class Web: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         config.defaultWebpagePreferences.preferredContentMode = .mobile
         config.applicationNameForUserAgent = "Mobile/15E148 QuilcastApp/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "") (iOS)"
         config.userContentController.addUserScript(WKUserScript(source: bar, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: device(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "bar")
         config.userContentController.add(self, name: "requestReview")
         #if DEBUG
@@ -288,14 +318,25 @@ class Web: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         guard let url = action.request.url else { return .cancel }
         // mini apps navigate inside their own frames
         if action.targetFrame?.isMainFrame == false || ours(url) || url.scheme == "about" || url.scheme == "blob" { return .allow }
-        await UIApplication.shared.open(url)
+        await elsewhere(url)
         return .cancel
+    }
+
+    /** Opens a link in Safari, or another app (a mailto: link in Mail). With no mail app (or none set up), the email is
+     *  copied instead and the page says so (Send feedback, ui.tsx quilcastMailCopied). */
+    func elsewhere(_ url: URL) async {
+        if !(await UIApplication.shared.open(url)), url.scheme?.lowercased() == "mailto" { copyMail(url) }
+    }
+
+    func copyMail(_ url: URL) {
+        UIPasteboard.general.string = mailText(url)
+        web.evaluateJavaScript("window.quilcastMailCopied?.()")
     }
 
     // target=_blank and window.open: our pages load here, everything else opens in Safari
     func webView(_ web: WKWebView, createWebViewWith config: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if ours(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
+            if ours(url) { web.load(action.request) } else { Task { await elsewhere(url) } }
         }
         return nil
     }

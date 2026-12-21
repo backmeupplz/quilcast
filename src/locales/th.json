@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} ไม่รับสิ่งนี้ ({status})",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} จะได้รับ FID ของคุณ ({name}) และสิ่งที่คุณเลือกในการ์ดนี้ ลงนามด้วยคีย์ Quilcast ของคุณ ลายเซ็นนี้ใช้ได้กับ {host} เท่านั้น: โพสต์ ติดตาม หรือเปลี่ยนแปลงอะไรในบัญชีของคุณไม่ได้",
   "{host} only accepts keys registered on Optimism": "{host} รับเฉพาะคีย์ที่ลงทะเบียนบน Optimism",
-  "This wallet doesn't hold that token.": "กระเป๋านี้ไม่มีโทเค็นนั้น"
+  "This wallet doesn't hold that token.": "กระเป๋านี้ไม่มีโทเค็นนั้น",
+  "Feedback": "ความคิดเห็น",
+  "Send feedback…": "ส่งความคิดเห็น…",
+  "No email opened? Copy the address and details, then paste them into an email.": "อีเมลไม่เปิดใช่ไหม คัดลอกที่อยู่และรายละเอียด แล้ววางลงในอีเมล",
+  "Copied. Send them to {email}.": "คัดลอกแล้ว ส่งไปที่ {email}",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "ไม่มีแอปอีเมลที่ตั้งค่าไว้ จึงคัดลอกอีเมลไว้ให้แล้ว วางลงในอีเมลฉบับใหม่"
 }

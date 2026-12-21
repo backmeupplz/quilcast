@@ -8,7 +8,7 @@ import { Composer } from './compose.tsx'
 import { kv, vaultOpened } from './keys.ts'
 import { OGRE_FID, ogreTap } from './ogre.ts'
 import { castText, isRoomMessage, composeLink, imagesIn, listMatch, listWords, n, nativeFid, newOnTop, unmarkdown, peekOf, quotedOf, quotesOf as quotedHashes, oncePerFeed, shownFor, sized, type Look, type Theme } from './shared.ts'
-import { ago, AppIcon, copyText, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
+import { ago, AppIcon, copyText, Avatar, dropAppAction, syncAppActions, cards, sparkle, isPinned, pinned, sameApp, togglePin, CastCard, DesignCard, designOf, dressed, theme, ThemeCard, ThemeLayers, themeChanged, wear, worn, fetchCast, warm, seed, handle, FeedbackButton, Header, Icon, Img, launchApp, launchUrl, LinkSheet, loadListed, type Listed, Logo, Menu, nameOf, P, quotedLine, ReportSheet, requireAccount, TipSheet, TrainSheet, RichText, sendFeedback, shell, SilenceItems, stop, spans, Tabs, toast, untilText, langName, VidPeek, urlsOf, UserRow, userPath, Viewer, w, askPush, appPushOn, Seg, useOn, useRerenderOn } from './ui.tsx'
 import removedList from './removed.json' with { type: 'json' }
 import type { AppMeta } from './miniapp.tsx'
 import { lang, LANGS, loadLang, t, tn } from './i18n.ts'
@@ -56,10 +56,10 @@ const ThemeEditor = lazy<{ start: Theme | null; close: () => void }>(() => impor
 // --- bits ---
 
 function Toast() {
-  const [m, setM] = useState('')
+  const [m, setM] = useState<{ x: string; action?: { label: string; run: () => void } } | null>(null)
   const t = useRef(0)
-  shell.toast = (x) => (setM(x), clearTimeout(t.current), (t.current = window.setTimeout(() => setM(''), 3500)))
-  return m ? <div class="toast" role="status">{m}</div> : null
+  shell.toast = (x, action) => (setM(x ? { x, action } : null), clearTimeout(t.current), (t.current = window.setTimeout(() => setM(null), action ? 10000 : 3500)))
+  return m && <div class="toast" role="status">{m.x}{m.action && <button type="button" class="toast-act" onClick={() => (setM(null), m.action!.run())}>{m.action.label}</button>}</div>
 }
 
 /** The recovery phrase of an account this browser doesn't keep it for, asked when the account itself has to sign
@@ -176,7 +176,6 @@ function PlayBanner() {
   )
 }
 const Version = () => <>v{__VERSION__} · <a href="https://github.com/backmeupplz/quilcast" target="_blank" rel="noopener">{t('Source')}</a>{!app && <> · <a href={APPSTORE} target="_blank" rel="noopener">{t('iPhone app')}</a> · <a href={PLAY} target="_blank" rel="noopener">{t('Android app')}</a></>}</>
-const feedback = `mailto:support@borodutch.com?subject=${encodeURIComponent('Quilcast feedback')}&body=${encodeURIComponent(`\n\nQuilcast v${__VERSION__}${app ? `, ${app[2]} app ${app[1]}` : ''}`)}`
 
 /** A translated sentence with one {key} placeholder filled by an element, so translators can move it. */
 const With = ({ s, k, children }: { s: string; k: string; children: ComponentChildren }) => {
@@ -730,14 +729,14 @@ function Home() {
       {settings.quorum ? (
         // Quorum's feed: Discover first, a refresh button, the composer, and a line saying what the feed holds
         <>
-          <Header title={t('Home')} back={false} action={<button class="icon-btn" aria-label={t('Refresh')} title={t('Refresh')} onClick={reload}><Icon d={P.refresh} /></button>}>
+          <Header title={t('Home')} back={false} action={<><FeedbackButton class="icon-btn fb-head" /><button class="icon-btn" aria-label={t('Refresh')} title={t('Refresh')} onClick={reload}><Icon d={P.refresh} /></button></>}>
             <Tabs tabs={[['trending', `${t('Discover')} 🌐`], ['following', t('Following')], ...listTabs]} value={tab} set={pick} many={listTabs.length > 0} />
           </Header>
           {!as && <QuorumCompose />}
           {!listLink && <div class="q-sub">{!following ? <><span>🌐 {t('Public posts')}</span><span class="muted">{t('Trending on the network')}</span></> : <><span>{t('Following')}</span><span class="muted">{as ? t('From people @{name} follows', { name: name! }) : t('From people you follow')}</span></>}</div>}
         </>
       ) : (
-        <Header title={t('Home')} back={false}>
+        <Header title={t('Home')} back={false} action={<FeedbackButton class="icon-btn fb-head" />}>
           <Tabs tabs={[['following', t('Following')], ['trending', t('Trending')], ...listTabs]} value={tab} set={pick} many={listTabs.length > 0} />
         </Header>
       )}
@@ -2731,7 +2730,8 @@ function Settings({ page }: { page?: string }) {
             <nav class="set-list">{row('appearance', P.sun, { system: t('System'), light: t('Light'), dark: t('Dark') }[settings.theme])}{row('language', P.globe, LANGS[lang])}</nav>
             <nav class="set-list">{row('feed', P.shield)}{row('follows', P.user)}</nav>
             <nav class="set-list">{row('network', P.link)}</nav>
-            <p class="foot">Quilcast <Version /> · <a href={feedback}>{t('Send feedback')}</a></p>
+            <nav class="set-list"><button type="button" class="set-row" onClick={sendFeedback}><span class="set-ico"><Icon d={P.feedback} size={18} /></span><span class="set-t">{t('Send feedback…')}</span></button></nav>
+            <p class="foot">Quilcast <Version /></p>
           </>
         )}
         {on === 'account' && account && (
@@ -3203,7 +3203,7 @@ function App() {
           : r0 === 'rooms' ? (r1 && me ? <RoomView key={r1} id={decode(r1)} /> : me ? <Rooms /> : <Join />)
           : r0 === 'design' ? <><Header title={t('Profile design')} /><div class="design-page"><DesignCard id={r1} /></div></>
           : r0 === 'theme' ? <><Header title={t('Theme')} /><div class="design-page"><ThemeCard id={r1} big /></div></>
-            : r0 === 'join' ? <><Header /><Join step={r1} /></>
+            : r0 === 'join' ? <><Header /><Join step={r1} /><p class="foot join-fb"><button type="button" class="link-btn" onClick={sendFeedback}>{t('Send feedback')}</button></p></>
               : <Home />
   const nav: [string, string, string][] = [['', t('Home'), P.home], ['search', t('Search'), P.search], ['channel', t('Channels'), P.hash], ['lists', t('Lists'), P.list], ...(me ? [['notifications', t('Notifications'), P.bell], ['messages', t('Messages'), P.mail], ['apps', t('Mini apps'), P.apps], ['spaces', t('Spaces'), P.mic], ['rooms', t('Rooms'), P.reply], ['write', t('Articles'), P.article]] as [string, string, string][] : []), me ? ['u', t('Profile'), P.user] : ['join', t('Join'), P.user], ['settings', t('Settings'), P.gear], ...(me ? [['wallet', t('Wallet'), P.wallet]] as [string, string, string][] : [])]
   const href = (k: string) => (k === 'u' ? userPath(me!) : `/${k}`)
@@ -3239,6 +3239,7 @@ function App() {
           {me ? <button class="btn cast-btn" onClick={() => setCompose({})}><Icon d={P.plus} /><span>{t('Create a post')}</span></button> : <a class="btn cast-btn" href="/join" aria-label={t('Join')}><Icon d={P.user} /><span>{t('Join')}</span></a>}
           <div class="q-bottom">
             <a class={`navlink${active('settings') ? ' on' : ''}`} href="/settings">{ico('settings', P.gear)}<span>{t('Settings')}</span></a>
+            <FeedbackButton class="navlink" named />
             <LightDark set={setMode} />
             {me && <AccountMenu me={me} quorum />}
           </div>
@@ -3248,6 +3249,7 @@ function App() {
           <a class="brand" href="/"><Logo size={30} /><span>Quilcast</span></a>
           {nav.filter(([k]) => k !== 'join').map(([k, label, d]) => <a class={`navlink${active(k) ? ' on' : ''}`} href={href(k)}>{ico(k, d)}<span>{label}</span></a>)}
           {me ? <button class="btn cast-btn" onClick={() => setCompose({})}><Icon d={P.pen} /><span>{t('Cast')}</span></button> : <a class="btn cast-btn" href="/join" aria-label={t('Join')}><Icon d={P.user} /><span>{t('Join')}</span></a>}
+          <FeedbackButton class="navlink side-fb" named />
           {me && <AccountMenu me={me} />}
         </nav>
       )}

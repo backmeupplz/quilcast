@@ -1,0 +1,1 @@
+Tombol Masukan baru membuka email ke kami dengan versi aplikasi dan sistem Anda sudah terisi. Jika belum ada aplikasi email yang disiapkan, email disalin agar bisa Anda tempel.

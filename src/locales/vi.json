@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host} không chấp nhận ({status}).",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host} sẽ nhận FID của bạn ({name}) và những gì bạn chọn trong thẻ này, được ký bằng khóa Quilcast của bạn. Chữ ký chỉ dùng được cho {host}: nó không thể đăng bài, theo dõi hay thay đổi gì trên tài khoản của bạn.",
   "{host} only accepts keys registered on Optimism": "{host} chỉ chấp nhận khóa đã đăng ký trên Optimism",
-  "This wallet doesn't hold that token.": "Ví này không có token đó."
+  "This wallet doesn't hold that token.": "Ví này không có token đó.",
+  "Feedback": "Góp ý",
+  "Send feedback…": "Gửi góp ý…",
+  "No email opened? Copy the address and details, then paste them into an email.": "Không mở được email? Hãy sao chép địa chỉ và thông tin, rồi dán vào một email.",
+  "Copied. Send them to {email}.": "Đã sao chép. Hãy gửi đến {email}.",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "Chưa có ứng dụng email nào được thiết lập, nên email đã được sao chép. Hãy dán vào một email mới."
 }

@@ -15,6 +15,7 @@ import { trainOk, trainSheet, trainTold } from './trainask.ts'
 import { holdTip, setHoldTip, tipOk, tipSheet, tipTold } from './tipask.ts'
 import { pinKey, pinnedCast, setPinnedCast, usePinnedCast } from './castpin.ts'
 import { noTranslate, offersTranslation, translatableFrom } from './lang.ts'
+import { browserName, feedbackMail, SUPPORT, type Native } from './feedback.ts'
 import { bound, FIT, TAP_ZOOM, zoomAt, type Zoom } from './zoom.ts'
 import { openMessage, parseEnvelope, roomKeys, roomOfMessage, type Envelope, type RoomMedia } from './rooms.ts'
 
@@ -26,7 +27,8 @@ const wm = () => import('./walletmove.tsx')
 
 // module-level hooks the shell fills in, so any component can toast or open the composer
 export const shell = {
-  toast: (_: string) => {},
+  // `action`: a button on the toast (Copy), which then stays a little longer
+  toast: (_: string, _action?: { label: string; run: () => void }) => {},
   // text, embeds and onDone come from mini apps; onDone gets the new cast's hash, or null if nothing was posted
   compose: (_: { parent?: Cast; quote?: Cast; channel?: string; text?: string; embeds?: string[]; onDone?: (hash: string | null) => void; scheduled?: boolean } = {}) => {},
   // opens the image viewer (Viewer)
@@ -64,6 +66,39 @@ export const copyText = (text: Promise<string>, done: string, fail?: string) => 
     : text.then((s) => navigator.clipboard.writeText(s))
   write.then(() => toast(done), () => text.then(() => (fail ? toast(fail) : toast("Couldn't copy it.")), (e) => toast(e.message)))
 }
+/** *Send feedback…* (feedback.ts). The iOS and Android apps hand the mailto: link to the mail app, or copy the email
+ *  when there is none and call quilcastMailCopied. A browser can't tell whether a mail app took the link, so it opens
+ *  in a new tab (a web mail handler never replaces Quilcast) and a toast offers the email to copy; so do apps from
+ *  before 1.2.2, which open the link but tell the page nothing. */
+export function sendFeedback() {
+  const g = window as { quilcastDevice?: Native; QuilcastApp?: { device?: () => string } }
+  let native: Native | undefined
+  try {
+    native = g.quilcastDevice ?? (g.QuilcastApp?.device && JSON.parse(g.QuilcastApp.device()))
+  } catch {}
+  // apps from before 1.2.2 only say which they are and their version, in the user agent
+  const old = navigator.userAgent.match(/QuilcastApp\/(\S+) \((\w+)\)/)
+  const os = browserName(navigator.userAgent), language = lang
+  const f = feedbackMail(native ? { ...native, web: __VERSION__, language } : old ? { platform: old[2], version: old[1], web: __VERSION__, os, language } : { platform: 'web', version: __VERSION__, os, language })
+  if (old || native) {
+    // a link in the page itself, which the app opens elsewhere rather than load
+    const a = document.createElement('a')
+    a.href = f.url
+    a.click()
+    if (native) return
+  } else window.open(f.url, '_blank', 'noopener')
+  shell.toast(t('No email opened? Copy the address and details, then paste them into an email.'), {
+    label: t('Copy'),
+    run: () => copyText(Promise.resolve(f.text), t('Copied. Send them to {email}.', { email: SUPPORT })),
+  })
+}
+;(window as { quilcastMailCopied?: () => void }).quilcastMailCopied = () => shell.toast(t('No mail app is set up, so the email is copied. Paste it into a new email.'))
+/** The Feedback button: an icon with its name beside it where there's room (the sidebar's foot) or as its label. */
+export const FeedbackButton = ({ class: c = 'icon-btn', named }: { class?: string; named?: boolean }) => (
+  <button type="button" class={c} aria-label={t('Send feedback')} title={t('Send feedback')} onClick={sendFeedback}>
+    {named ? <><span class="ico"><Icon d={P.feedback} size={22} /></span><span>{t('Feedback')}</span></> : <Icon d={P.feedback} />}
+  </button>
+)
 /** A segmented control: one button per [value, label] (labels come translated), the one equal to `on` lit. */
 export const Seg = <V,>({ opts, on, set, disabled }: { opts: [V, string][]; on: V; set: (v: V) => void; disabled?: boolean }) => <div class="seg">{opts.map(([v, label]) => <button type="button" class={on === v ? 'on' : ''} disabled={disabled} onClick={() => set(v)}>{label}</button>)}</div>
 /** A wallet address as 0x1234…abcd. */

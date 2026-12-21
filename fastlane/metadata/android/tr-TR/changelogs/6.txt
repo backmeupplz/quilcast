@@ -1,0 +1,1 @@
+Yeni Geri bildirim düğmesi, uygulamanın sürümü ve sistemin önceden doldurulmuş olarak bize bir e-posta açar. Kurulu bir e-posta uygulaması yoksa e-posta, yapıştırman için kopyalanır.

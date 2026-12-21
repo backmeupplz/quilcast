@@ -1,0 +1,1 @@
+Un nuovo pulsante Feedback apre un’email per noi con la versione dell’app e il tuo sistema già compilati. Se non c’è un’app di posta configurata, l’email viene copiata da incollare.

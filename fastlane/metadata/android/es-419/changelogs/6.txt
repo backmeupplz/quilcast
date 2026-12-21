@@ -1,0 +1,1 @@
+Un nuevo botón de Comentarios abre un correo para nosotros con la versión de la app y tu sistema ya completados. Si no hay ninguna app de correo configurada, el correo se copia para que lo pegues.

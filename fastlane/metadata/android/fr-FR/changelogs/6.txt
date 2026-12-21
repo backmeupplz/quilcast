@@ -1,0 +1,1 @@
+Un nouveau bouton Avis ouvre un e-mail à notre intention, avec la version de l’app et votre système déjà renseignés. Si aucune app de messagerie n’est configurée, l’e-mail est copié pour que vous le colliez.

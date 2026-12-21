@@ -1,0 +1,1 @@
+A new Feedback button opens an email to us with the app's version and your system already filled in. If no mail app is set up, the email is copied for you to paste instead.

@@ -1,0 +1,1 @@
+Um novo botão de Feedback abre um e-mail para nós com a versão do app e o seu sistema já preenchidos. Se nenhum app de e-mail estiver configurado, o e-mail é copiado para você colar.

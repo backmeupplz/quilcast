@@ -1,0 +1,1 @@
+Um novo botão de Comentários abre um email para nós com a versão da app e o teu sistema já preenchidos. Se não houver nenhuma app de email configurada, o email é copiado para o colares.

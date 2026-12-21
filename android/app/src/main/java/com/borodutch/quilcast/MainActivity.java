@@ -3,11 +3,15 @@ package com.borodutch.quilcast;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.MailTo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +29,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Quilcast is the web app at quilcast.com, so the app is a window onto it: the site keeps its keys in this WebView's
@@ -85,6 +91,18 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void requestReview() {
                 runOnUiThread(() -> RatingPrompt.cast(MainActivity.this));
+            }
+
+            // what Send feedback's email says about the app (the page's feedback.ts `Native`): nothing about the person
+            @JavascriptInterface
+            public String device() {
+                try {
+                    return new JSONObject().put("platform", "Android").put("version", BuildConfig.VERSION_NAME)
+                        .put("build", String.valueOf(BuildConfig.VERSION_CODE)).put("os", "Android " + Build.VERSION.RELEASE)
+                        .put("device", Build.MANUFACTURER + " " + Build.MODEL).toString();
+                } catch (JSONException e) {
+                    return "null";
+                }
             }
         }, "QuilcastApp");
         web.setWebViewClient(new WebViewClient() {
@@ -168,11 +186,36 @@ public class MainActivity extends Activity {
         return u != null && ours(u) ? u.toString() : HOME;
     }
 
+    // a mailto: link goes to a mail app; with none, the email is copied instead and the page says so (Send feedback,
+    // ui.tsx quilcastMailCopied)
     void open(Uri u) {
+        boolean mail = "mailto".equalsIgnoreCase(u.getScheme());
+        Intent intent = new Intent(mail ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u);
+        MailTo m = mail ? mailTo(u) : null;
+        // some mail apps read the subject and body only from these
+        if (m != null && m.getBody() != null) intent.putExtra(Intent.EXTRA_SUBJECT, m.getSubject()).putExtra(Intent.EXTRA_TEXT, m.getBody().replace("\r\n", "\n"));
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, u));
-        } catch (ActivityNotFoundException ignored) {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            if (!mail) return;
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Quilcast", mailText(m, u)));
+            web.evaluateJavascript("window.quilcastMailCopied?.()", null);
         }
+    }
+
+    // MailTo only reads a lowercase "mailto:"
+    static MailTo mailTo(Uri u) {
+        String s = "mailto:" + u.getEncodedSchemeSpecificPart();
+        return MailTo.isMailTo(s) ? MailTo.parse(s) : null;
+    }
+
+    /** A mailto: link's address, subject and body as text to paste into an email. Send feedback's body starts with two
+     *  empty lines to write in and a "--" line, which are left out. */
+    static String mailText(MailTo m, Uri u) {
+        if (m == null) return u.toString();
+        String body = m.getBody() == null ? "" : m.getBody().replace("\r\n", "\n").trim();
+        if (body.startsWith("--\n")) body = body.substring(3);
+        return "To: " + m.getTo() + "\nSubject: " + (m.getSubject() == null ? "" : m.getSubject()) + "\n\n" + body + "\n";
     }
 
     // Back walks the page's history (the manifest opts out of predictive back so this still runs on Android 16)

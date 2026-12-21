@@ -1,0 +1,1 @@
+Een nieuwe Feedback-knop opent een e-mail aan ons met de versie van de app en je systeem al ingevuld. Is er geen mail-app ingesteld, dan wordt de e-mail gekopieerd zodat je hem kunt plakken.

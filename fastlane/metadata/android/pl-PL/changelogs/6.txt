@@ -1,0 +1,1 @@
+Nowy przycisk Opinia otwiera e-mail do nas z wpisaną już wersją aplikacji i twoim systemem. Jeśli nie skonfigurowano aplikacji pocztowej, wiadomość zostaje skopiowana do wklejenia.

@@ -1,0 +1,1 @@
+Nút Góp ý mới mở một email gửi chúng tôi với phiên bản ứng dụng và hệ thống của bạn đã điền sẵn. Nếu chưa thiết lập ứng dụng email, email sẽ được sao chép để bạn dán.

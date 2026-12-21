@@ -1592,5 +1592,10 @@
   "{host} didn't take that ({status}).": "{host}에서 받아들이지 않았어요 ({status}).",
   "{host} gets your FID ({name}) and what you picked in this card, signed with your Quilcast key. The signature only works for {host}: it can't post, follow or change anything on your account.": "{host}은(는) Quilcast 키로 서명된 내 FID({name})와 이 카드에서 고른 내용을 받습니다. 서명은 {host}에서만 유효하며, 게시하거나 팔로우하거나 계정을 바꿀 수 없습니다.",
   "{host} only accepts keys registered on Optimism": "{host}은(는) Optimism에 등록된 키만 받습니다",
-  "This wallet doesn't hold that token.": "이 지갑에는 그 토큰이 없어요."
+  "This wallet doesn't hold that token.": "이 지갑에는 그 토큰이 없어요.",
+  "Feedback": "의견",
+  "Send feedback…": "의견 보내기…",
+  "No email opened? Copy the address and details, then paste them into an email.": "메일이 열리지 않았나요? 주소와 세부 정보를 복사해 메일에 붙여 넣으세요.",
+  "Copied. Send them to {email}.": "복사했어요. {email}(으)로 보내 주세요.",
+  "No mail app is set up, so the email is copied. Paste it into a new email.": "설정된 메일 앱이 없어 메일 내용을 복사했어요. 새 메일에 붙여 넣으세요."
 }
