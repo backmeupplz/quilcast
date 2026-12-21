@@ -19,6 +19,7 @@
 // second.json. The old bucket is only read, never written.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const [cmd, ...args] = process.argv.slice(2)
 function flag(f) {
@@ -107,7 +108,7 @@ if (cmd === 'probe') {
 } else if (cmd === 'copy') {
   const from = await store('FROM_', 'from')
   const to = await store('', 'to')
-  if (flag('--save') && flag('--save') === flag('--gone')) throw new Error('--save and --gone need two files')
+  if (flag('--save') && resolve(flag('--save')) === resolve(flag('--gone') ?? '')) throw new Error('--save and --gone need two files')
   const src = await from.list()
   let dst = await to.list()
   let copied = 0
