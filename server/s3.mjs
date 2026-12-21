@@ -29,7 +29,7 @@ export function sign(method, url, headers, b, now = new Date()) {
 
 /** One call to the bucket; resolves the Response whatever its status. `signal` ends it (a reader who left); otherwise it
  *  has `ms` to answer. */
-function call(method, key, { query = '', headers = {}, body, ms = 30e3, signal } = {}) {
+export function call(method, key, { query = '', headers = {}, body, ms = 30e3, signal } = {}) {
   const url = `${bucket.endpoint}/${enc(bucket.name)}/${key}${query}`
   return fetch(url, { method, headers: sign(method, url, headers, bucket), body, signal: signal || AbortSignal.timeout(ms) })
 }
