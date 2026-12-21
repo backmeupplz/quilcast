@@ -2,7 +2,7 @@
 // at start, /m/ served from it as from the volume, new uploads landing only there, and deleting an account taking a
 // file from both. The real server against a fake bucket and node.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises'
@@ -96,7 +96,7 @@ const port = 40000 + Math.floor(Math.random() * 20000)
 const base = `http://127.0.0.1:${port}`
 let srv
 before(async () => {
-  srv = spawn(process.execPath, [new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, SNAPCHAIN_URL: '', MEDIA_DIR: media, FREE_FLOOR: '0', S3_RETRY_MS: '100', SITE_URL: 'https://quilcast.test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'media', S3_REGION: KEY.region, S3_ACCESS_KEY_ID: KEY.id, S3_SECRET_ACCESS_KEY: KEY.secret }, stdio: ['ignore', 'ignore', 'pipe'] })
+  srv = spawn(process.execPath, [new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, SNAPCHAIN_URL: '', MEDIA_DIR: media, FREE_FLOOR: '0', MEDIA_CAP: '1000000', S3_RETRY_MS: '100', SITE_URL: 'https://quilcast.test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'media', S3_REGION: KEY.region, S3_ACCESS_KEY_ID: KEY.id, S3_SECRET_ACCESS_KEY: KEY.secret }, stdio: ['ignore', 'ignore', 'pipe'] })
   let stderr = ''
   srv.stderr.setEncoding('utf8').on('data', (s) => (stderr = (stderr + s).slice(-8192)))
   await until(() => fetch(base + '/health').then((r) => r.ok, () => false)).catch(() => assert.fail(stderr))
@@ -179,6 +179,19 @@ test('an upload lands in the bucket only, its bytes gone from the disk', async (
   assert.ok(!existsSync(join(media, mine)))
   assert.deepEqual(await readdir(join(media, '..', 'incoming')), [])
   assert.deepEqual(Buffer.from(await (await fetch(`${base}/m/${mine}`)).arrayBuffer()), png)
+})
+
+test("past MEDIA_CAP, counted from what the bucket holds, an upload is refused before it's sent", async () => {
+  // under the 1 MB cap alone, over it with what the bucket already holds (600 bytes of filler and more)
+  const r = await fetch(base + '/api/upload', { method: 'POST', headers: { 'content-type': 'image/png', 'x-size': '999500', 'x-fid': '7', ...signed(signer, 'quilcast-upload', 7, '', Date.now() + 2) } })
+  assert.equal(r.status, 429)
+  assert.equal((await r.json()).error, 'Upload limit reached for today.')
+})
+
+test("a MEDIA_CAP that isn't a number stops the server rather than turning the cap off", () => {
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(new URL('./upload.mjs', import.meta.url).href)})`], { env: { ...process.env, MEDIA_CAP: '400GB', MEDIA_DIR: media }, encoding: 'utf8', timeout: 30e3 })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /MEDIA_CAP and FREE_FLOOR are numbers of bytes/)
 })
 
 test('a bucket that fails is a 502 nobody keeps, never a missing file, and an upload fails rather than landing elsewhere', async () => {

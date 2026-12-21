@@ -46,9 +46,12 @@ const CHUNK = 8 * 1024 * 1024
 // the volume shares the host disk with every other service, so what's on it is capped hard: uploads while they arrive
 // (MAX_INCOMING), and without a bucket every file. FREE_FLOOR is the host disk's free space no upload may take: with a
 // bucket the disk only holds uploads on their way, so far less. Tests (server.test.mjs) set 0 so they don't depend on
-// the runner's free disk. The bucket costs money, so what we keep counts against a daily allowance and a total cap too.
+// the runner's free disk. The bucket costs money, so what we keep counts against a daily allowance and a total cap too
+// (MEDIA_CAP, in bytes): 400 GB keeps Cloudflare R2's storage under about $7 a month, 20 GB on the shared disk. A cost
+// guard that a typo turned off (NaN) would let anything in, so the server won't start with one.
 const MAX_ACTIVE = 40, MAX_ACTIVE_PER_FID = 3, MAX_INCOMING = 2e9
-const DAILY_LOCAL_PER_FID = 300e6, MEDIA_CAP = 20e9, FREE_FLOOR = Number(process.env.FREE_FLOOR || (s3.bucket ? 5e9 : 40e9))
+const DAILY_LOCAL_PER_FID = 300e6, MEDIA_CAP = Number(process.env.MEDIA_CAP || (s3.bucket ? 400e9 : 20e9)), FREE_FLOOR = Number(process.env.FREE_FLOOR || (s3.bucket ? 5e9 : 40e9))
+if (!(MEDIA_CAP >= 0 && FREE_FLOOR >= 0)) throw new Error('MEDIA_CAP and FREE_FLOOR are numbers of bytes')
 const known = (type) => typeof type === 'string' && Object.hasOwn(EXT, type)
 /** The type a media name is served as (fonts get here only from Quorum themes, themes.mjs), or undefined. */
 export const typeOf = (name) => {
@@ -136,13 +139,19 @@ async function toCdn(job, body, token) {
 const jobs = new Map()
 const quota = new Map() // fid -> { day, bytes } stored on our volume today
 const spent = new Map() // login requests already used, so a captured one can't be replayed
-let mediaBytes = 0
+// with a bucket, nothing is kept until it has been listed: until then what it holds is unknown, so over any cap
+let mediaBytes = s3.bucket ? Infinity : 0
+/** Whether keeping `size` more bytes would pass MEDIA_CAP; while the bucket is still being listed, try again soon. */
+const overCap = (size) => {
+  if (mediaBytes === Infinity) throw fail(503, 'Uploads are busy right now, try again in a minute.')
+  return mediaBytes + size > MEDIA_CAP
+}
 /** Keeps `body` as `name` outside an upload (Quorum skins' files, themes.mjs), under the same total cap (and without a
  *  bucket, the free-disk floor); `room(size)` may refuse (or count) a new file first. One already kept costs nothing. */
 export async function keepMedia(name, body, room = () => {}) {
   if ((await mediaSize(name)) !== null) return
   if (!s3.bucket) await diskRoom(body.length)
-  if (mediaBytes + body.length > MEDIA_CAP) throw fail(429, 'Upload limit reached for today.')
+  if (overCap(body.length)) throw fail(429, 'Upload limit reached for today.')
   room(body.length)
   if (s3.bucket) await s3.put(name, body, typeOf(name)), (mediaBytes += body.length)
   else if (await mkdir(MEDIA, { recursive: true }).then(() => writeFile(join(MEDIA, name), body, { flag: 'wx' })).then(() => true, (e) => (e.code === 'EEXIST' ? false : Promise.reject(e)))) mediaBytes += body.length
@@ -188,7 +197,7 @@ if (s3.bucket)
     let there
     for (let wait = Number(process.env.S3_RETRY_MS || 5e3); !there; wait = Math.min(wait * 2, 600e3))
       there = await s3.list().catch(async (e) => (console.error('media: listing the bucket', e.message), await new Promise((ok) => setTimeout(ok, wait)), null))
-    for (const n of there.values()) mediaBytes += n
+    mediaBytes = [...there.values()].reduce((a, n) => a + n, 0)
     let copied = 0
     let failed = 0
     for (const name of await readdir(MEDIA).catch(() => [])) {
@@ -367,7 +376,7 @@ export async function start(req, { node }) {
   const token = auth && (await fcToken(auth))
   if (token) cdn = await fcJson('/v1/generate-image-upload-url', token, { method: 'POST', body: '{}' }).then(() => true, (e) => e.message !== 'missing_warpcast_signer')
   // files we keep ourselves count against a daily allowance and a total cap
-  if (!cdn && (used(fid) + size > DAILY_LOCAL_PER_FID || mediaBytes + size > MEDIA_CAP)) throw fail(429, 'Upload limit reached for today.')
+  if (!cdn && (used(fid) + size > DAILY_LOCAL_PER_FID || overCap(size))) throw fail(429, 'Upload limit reached for today.')
   const id = randomUUID()
   await mkdir(TMP, { recursive: true })
   jobs.set(id, { id, fid, signer: auth?.signer, kind, type, size, cdn, file: join(TMP, id), received: 0, state: 'receiving', at: Date.now() })
@@ -435,7 +444,7 @@ export async function done(req, id, { site, node }) {
     if (!looksLike(job.type, body)) throw fail(415, "That file doesn't look like the image or video it claims to be.")
     if (job.cdn) job.url = await toCdn(job, body, token)
     else {
-      if (used(job.fid) + body.length > DAILY_LOCAL_PER_FID || mediaBytes + body.length > MEDIA_CAP) throw fail(429, 'Upload limit reached for today.')
+      if (used(job.fid) + body.length > DAILY_LOCAL_PER_FID || overCap(body.length)) throw fail(429, 'Upload limit reached for today.')
       const name = `${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${EXT[job.type]}`
       if (!s3.bucket) await mkdir(MEDIA, { recursive: true })
       // the same file is already here (someone posted it before): it isn't replaced, only gets one more owner; in turn
