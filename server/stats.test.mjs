@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, test } from 'node:test'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 // the module's clock, moved on by the tests
 let now = Date.parse('2026-11-06T12:00:00Z')
@@ -10,7 +10,7 @@ Date.now = () => now
 const DAY = 864e5
 // each test its own dir: an earlier test's copy of the module may still have a write pending (#923)
 let dir
-beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), 'quilcast-stats-'))))
+beforeEach(async () => (dir = tmpDir('quilcast-stats-')))
 // a fresh copy of the module, as after a restart
 let n = 0
 const fresh = async () => {

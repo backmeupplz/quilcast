@@ -5,17 +5,28 @@
 # The first run records every fetch/XHR answer in <network file>; later runs answer the same requests from it (and add
 # any they hadn't seen), so every language and size shows the same casts; pick.py chooses the home feed's casts. Run it against `npm run build && npm start`, sequentially.
 # Needs Python websockets (user site-packages, so no -I) and Google Chrome.
-import asyncio, base64, json, os, subprocess, sys, tempfile, time, urllib.request
+import asyncio, atexit, base64, json, os, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 import websockets
 from layout import TARGETS, frame
 
 base, out, netfile, lang = sys.argv[1:5]
 targets = sys.argv[5:] or list(TARGETS)
 port = 9400 + (os.getpid() % 500)
+STOP = signal.SIGINT, signal.SIGTERM, signal.SIGHUP
+def stop(*_):  # so a stopped run cleans up too, without a second signal cutting that short
+    for s in STOP: signal.signal(s, signal.SIG_IGN)
+    if 'chrome' in globals():
+        chrome.kill()
+        time.sleep(.3)  # its helpers write to the profile for a moment longer
+    for d in 'work', 'prof': shutil.rmtree(globals().get(d, ''), ignore_errors=True)
+    os._exit(1)  # sys.exit can get stuck in asyncio
+for s in STOP: signal.signal(s, stop)
 prof = tempfile.mkdtemp(prefix='shots-chrome-')
+atexit.register(shutil.rmtree, prof, ignore_errors=True)
 chrome = subprocess.Popen(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless=new', f'--remote-debugging-port={port}',
                            f'--user-data-dir={prof}', '--use-mock-keychain', '--no-first-run', '--remote-allow-origins=*', '--hide-scrollbars',
-                           f'--lang={lang}', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           f'--lang={lang}', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          env={**os.environ, 'MAC_CHROMIUM_TMPDIR': prof})  # a killed Chrome leaves its temp dir
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 SETTINGS = {'lang': lang, 'theme': 'light'}
 PROFILE = 'kenny'  # the MySpace-style profile: a well-known account with a look made in Quilcast
@@ -162,3 +173,4 @@ try:
     asyncio.run(asyncio.wait_for(main(), 600))
 finally:
     chrome.kill()
+    chrome.wait()  # so it can't write to its profile while that's deleted

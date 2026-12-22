@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { _db, _write, alertState, check, dropAlerts, flushAlerts, group, loadAlerts, message, offAlerts, pushTo, say } from './alerts.mjs'
 import { loadMutes } from './mutes.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 // a fake node (its notifications for each fid, and usernames) and spam service
 let notes = {}
@@ -35,7 +35,7 @@ let node, dir
 before(async () => {
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok))
   node = `http://127.0.0.1:${srv.address().port}`
-  dir = await mkdtemp(join(tmpdir(), 'alerts-'))
+  dir = tmpDir('alerts-')
   loadAlerts(dir)
   await loadMutes(dir)
 })

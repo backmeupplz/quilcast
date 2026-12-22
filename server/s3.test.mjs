@@ -5,14 +5,14 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { sign } from './s3.mjs'
 import { pngStub, signed, until, uploaded } from './testkit.mjs'
+import { own, tmpDir } from '../scripts/tmp.mjs'
 
 test('requests are signed as AWS documents it (Signature Version 4 examples)', () => {
   const key = { region: 'us-east-1', id: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' }
@@ -80,7 +80,7 @@ const node = createServer((q, r) => {
 })
 const [s3Port, nodePort] = [await listen(s3), await listen(node)]
 // (in a folder of its own: uploads arrive next to it)
-const media = join(await mkdtemp(join(tmpdir(), 'qc-s3-')), 'media')
+const media = join(tmpDir('qc-s3-'), 'media')
 // on the volume before the bucket: a picture from before uploads were recorded, one fid 7 alone uploaded, and one of our
 // own files that isn't media
 const nameOf = (b, ext = 'png') => `${createHash('sha256').update(b).digest('hex').slice(0, 24)}.${ext}`
@@ -96,7 +96,7 @@ const port = 40000 + Math.floor(Math.random() * 20000)
 const base = `http://127.0.0.1:${port}`
 let srv
 before(async () => {
-  srv = spawn(process.execPath, [new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, SNAPCHAIN_URL: '', MEDIA_DIR: media, FREE_FLOOR: '0', MEDIA_CAP: '1000000', S3_RETRY_MS: '100', SITE_URL: 'https://quilcast.test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'media', S3_REGION: KEY.region, S3_ACCESS_KEY_ID: KEY.id, S3_SECRET_ACCESS_KEY: KEY.secret }, stdio: ['ignore', 'ignore', 'pipe'] })
+  srv = own(spawn(process.execPath, [new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, SNAPCHAIN_URL: '', MEDIA_DIR: media, FREE_FLOOR: '0', MEDIA_CAP: '1000000', S3_RETRY_MS: '100', SITE_URL: 'https://quilcast.test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'media', S3_REGION: KEY.region, S3_ACCESS_KEY_ID: KEY.id, S3_SECRET_ACCESS_KEY: KEY.secret }, stdio: ['ignore', 'ignore', 'pipe'] }))
   let stderr = ''
   srv.stderr.setEncoding('utf8').on('data', (s) => (stderr = (stderr + s).slice(-8192)))
   await until(() => fetch(base + '/health').then((r) => r.ok, () => false)).catch(() => assert.fail(stderr))

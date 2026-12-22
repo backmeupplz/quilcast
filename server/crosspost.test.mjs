@@ -1,8 +1,7 @@
 // X crossposting (server/crosspost.mjs): what a post becomes, and how the rounds cast each one once.
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { before, test } from 'node:test'
@@ -11,6 +10,7 @@ import { hex, keyAddAuth, keyCustody, MT } from '../src/fc.ts'
 import { castParent, castTexts, getCrosspost, idAt, loadCrosspost, mediaUrl, newKey, PER_DAY, read, revoke, round, step, toCast, turnOff, turnOn } from './crosspost.mjs'
 import { fields } from './scheduled.mjs'
 import { signed } from './testkit.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 const T0 = Date.parse('2026-11-19T12:00:00Z')
 let n = 0
@@ -43,7 +43,7 @@ const fake = () => {
 
 let dir
 before(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'crosspost-'))
+  dir = tmpDir('crosspost-')
   await loadCrosspost(dir)
 })
 
@@ -314,7 +314,7 @@ test("an X account that can't be read shows in Settings after a few rounds, and 
 
 test('a round that stops at a rate limit goes on from the next account', async () => {
   const keepDir = dir
-  await loadCrosspost((dir = await mkdtemp(join(tmpdir(), 'crosspost-round-'))))
+  await loadCrosspost((dir = tmpDir('crosspost-round-')))
   try {
     for (const fid of [31, 32, 33]) await stored({ fid, handle: `h${fid}` })
     const seen = []
@@ -335,7 +335,7 @@ test('a round that stops at a rate limit goes on from the next account', async (
 
 test("a Turn off whose revoke failed is tried again each round, and the account goes once it lands", async () => {
   const keepDir = dir
-  await loadCrosspost((dir = await mkdtemp(join(tmpdir(), 'crosspost-off-'))))
+  await loadCrosspost((dir = tmpDir('crosspost-off-')))
   try {
     await stored({ fid: 41, on: false, off: true })
     const { sent, submit, upload } = fake()
@@ -352,7 +352,7 @@ test("a Turn off whose revoke failed is tried again each round, and the account 
 
 test('only accounts that turned it on take one of the places, not unfinished Turn ons', async () => {
   const keepDir = dir
-  await loadCrosspost((dir = await mkdtemp(join(tmpdir(), 'crosspost-cap-'))))
+  await loadCrosspost((dir = tmpDir('crosspost-cap-')))
   process.env.CROSSPOST_MAX = '2'
   const { MAX_ACCOUNTS: max, newKey: fresh, loadCrosspost: load } = await import('./crosspost.mjs?cap')
   await load(dir)

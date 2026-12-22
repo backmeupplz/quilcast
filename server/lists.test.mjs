@@ -2,10 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { keptList, listMatch, listWords } from '../src/shared.ts'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { alternate, clean, contentHash, exploreLists, keyActive, listsOf, loadLists, ownId, readList, saveList, shownBy, signedBy } from './lists.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 test("caster-list: the spec's test vector hashes as it says", () => {
   const d = { id: '3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a', revision: 4, name: 'Builders', description: 'People shipping on Farcaster & Hypersnap 🛠️', emoji: '🛠️', network: 'combined', accounts: [8004, 4167, 3356316], only: ['base', '"quotes"'] }
@@ -95,7 +93,7 @@ test("caster-list: a registry page that didn't load could hold the key's removal
 })
 
 test("caster-list: our own lists are saved only as signed, never rolled back, and served so that they verify", async (t) => {
-  await loadLists(await mkdtemp(join(tmpdir(), 'qc-lists-')), 'https://quilcast.test')
+  await loadLists(tmpDir('qc-lists-'), 'https://quilcast.test')
   const priv = ed25519.utils.randomSecretKey()
   const key = '0x' + Buffer.from(ed25519.getPublicKey(priv)).toString('hex')
   t.mock.method(globalThis, 'fetch', async (u) => new Response(JSON.stringify(String(u).includes('signersByFid?fid=77') ? { signers: [{ key }] } : String(u).includes('signersByFid') ? { signers: [] } : { events: [] })))

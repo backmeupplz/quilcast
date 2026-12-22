@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import https from 'node:https'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mock, test } from 'node:test'
 import { PassThrough } from 'node:stream'
 import { blocked, clientIp, fresh, imageInfo, ipGroup, lru, picGet, picInfo, proxiedPic, readBody, safeGet, sendOn, writeAtomic } from './net.mjs'
 import { inlineOf, scan } from './unfurl.mjs'
 import { looksLike } from './upload.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 test('private, loopback, link-local, CGNAT and their IPv6 forms are blocked', () => {
   for (const ip of ['127.0.0.1', '10.0.1.5', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.119.195.36', '0.0.0.0', '224.0.0.1', '::1', '::', '::ffff:10.0.0.1', '::ffff:a00:1', 'fd12::1', 'fe80::1', 'fec0::1', '64:ff9b::a00:1', '2002:a00:1::', 'ff02::1'])
@@ -263,7 +263,7 @@ test("a mini app embed's inline view is taken only on the app's own origin, its 
 })
 
 test("writeAtomic leaves no temporary file when the rename fails, and fresh() doesn't keep a rejection", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'qc-atomic-'))
+  const dir = tmpDir('qc-atomic-')
   // a file can't take a directory's place
   await assert.rejects(writeAtomic(dir, '{}'))
   assert.deepEqual(await readdir(join(dir, '..')).then((l) => l.filter((f) => f.startsWith(dir.split('/').pop() + '.'))), [])

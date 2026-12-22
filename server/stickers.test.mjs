@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { renderAsync } from '@resvg/resvg-js'
 import { createHash } from 'node:crypto'
 import * as stickers from './stickers.mjs'
 import { loadStickers, manifest, pruning, stickerFile, stickerStill } from './stickers.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 const svgPng = async (w, h, body) => (await renderAsync(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)).asPng()
 // stickerStill's data URI as PNG bytes
@@ -33,7 +33,7 @@ const frameFiles = (tmp, w, h, bodies) =>
   }))
 
 test('a sticker without a still (an animated WebP that came in as it is) gets one from its first frame, kept', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'stickers-test-'))
+  const tmp = tmpDir('stickers-test-')
   await loadStickers(tmp)
   // two 200×120 frames, red then blue: img2webp makes them an animated WebP
   const frames = await frameFiles(tmp, 200, 120, ['<rect width="200" height="120" fill="#f00"/>', '<rect width="200" height="120" fill="#00f"/>'])
@@ -56,7 +56,7 @@ test('a sticker without a still (an animated WebP that came in as it is) gets on
 })
 
 test("an animated sticker's first frame, which the encoder crops to what's drawn, is put back in its place on the whole canvas", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'stickers-test-'))
+  const tmp = tmpDir('stickers-test-')
   await loadStickers(tmp)
   // a small square off-center on a transparent 320 px canvas, then elsewhere
   const frames = await frameFiles(tmp, 320, 320, [[220, 200], [40, 60]].map(([x, y]) => `<rect x="${x}" y="${y}" width="60" height="60" fill="#f00"/>`))
@@ -72,7 +72,7 @@ test("an animated sticker's first frame, which the encoder crops to what's drawn
 })
 
 test('stills kept of a cropped first frame (smaller than the canvas) go when the stickers load, and are made again whole', async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'stickers-test-'))
+  const tmp = tmpDir('stickers-test-')
   await loadStickers(tmp)
   const frames = await frameFiles(tmp, 320, 320, [[220, 200], [40, 60]].map(([x, y]) => `<rect x="${x}" y="${y}" width="60" height="60" fill="#f00"/>`))
   const [bad, good, plain] = ['1', '2', '3'].map((c) => c.repeat(24))
@@ -91,7 +91,7 @@ test('stills kept of a cropped first frame (smaller than the canvas) go when the
 })
 
 test("stickers made before manifests get their SHA-256 and size at load; a big pack's manifest comes in parts of 100", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'stickers-test-'))
+  const tmp = tmpDir('stickers-test-')
   await loadStickers(tmp)
   const [png] = await frameFiles(tmp, 200, 120, ['<rect width="200" height="120" fill="#f00"/>'])
   const h = 'c'.repeat(24)

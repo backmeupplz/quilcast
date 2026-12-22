@@ -2,12 +2,12 @@
 // never one before the legacy list (every file there before 0.40.0) has been written.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { tmpDir } from '../scripts/tmp.mjs'
 
-const media = await mkdtemp(join(tmpdir(), 'qc-owners-'))
+const media = tmpDir('qc-owners-')
 process.env.MEDIA_DIR = media
 // production as 0.36–0.39 left it: fid 7's list names a file someone else uploaded first (a re-upload replaced it and
 // recorded only fid 7), and there is no legacy list yet

@@ -4,13 +4,13 @@
 // Needs a build (dist/) and WebKit for Playwright: npm run build && npx playwright install webkit && npm run test:e2e
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { webkit } from 'playwright'
 import { until } from '../server/testkit.mjs'
+import { own, tmpDir } from '../scripts/tmp.mjs'
 
 const listen = (srv) => new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv.address().port)))
 const cast = (n, extra = {}) => ({ hash: '0x' + String(n).repeat(40), text: `cast number ${n}`, timestamp: '2026-01-02T00:00:00Z', embeds: [], author: { fid: n, username: `user${n}` }, reactions: { likes_count: 5, recasts_count: 0 }, replies: { count: 0 }, ...extra })
@@ -141,10 +141,11 @@ let srv, browser
 // one of our portable lists (server/lists.mjs), kept before the server starts: looky's casts
 const LIST = '0c0ffee0-1111-4222-8333-444455556666'
 before(async () => {
-  const media = await mkdtemp(join(tmpdir(), 'qc-'))
+  const media = join(tmpDir('qc-'), 'media') // in a folder of its own: uploads arrive next to it
+  await mkdir(media)
   await mkdir(join(media, 'lists'))
   await writeFile(join(media, 'lists', `${LIST}.json`), JSON.stringify({ list: { format: 'caster-list', version: 1, id: LIST, revision: 1, name: 'Lookers', emoji: '👀', network: 'combined', accounts: [looky.fid], curator: { network: 'farcaster', fid: looky.fid } }, listed: true, at: 1 }))
-  srv = spawn(process.execPath, [new URL('../server/index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, FC_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: media, SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}` }, stdio: 'ignore' })
+  srv = own(spawn(process.execPath, [new URL('../server/index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, FC_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: media, SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}` }, stdio: 'ignore' }))
   // the server draws the home page in the background: wait until it serves it
   await until(async () => (await fetch(`http://127.0.0.1:${port}/`).then((r) => r.text(), () => '')).includes('id="app-js"'))
   browser = await webkit.launch()

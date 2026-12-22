@@ -5,9 +5,8 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync, gzipSync, inflateSync } from 'node:zlib'
@@ -20,6 +19,7 @@ import { address, ecSign, rawEd } from '../src/fc.ts'
 import { verify } from '../scripts/verify.mjs'
 import { imageInfo } from './net.mjs'
 import { embedOf, hostGet, pngStub, signed, sizeOf, thread, until, uploaded } from './testkit.mjs'
+import { own, tmpDir } from '../scripts/tmp.mjs'
 
 const listen = (srv) => new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv.address().port)))
 let internalHits = 0
@@ -223,7 +223,8 @@ let sixDown = true
 let eightPages = 0
 const MEMES = 'chain://eip155:1/erc721:0xfd8427165df67df6d7fd689ae67c8ebf56d9ca61'
 const nodePort = await listen(node)
-const media = await mkdtemp(join(tmpdir(), 'qc-media-'))
+const media = join(tmpDir('qc-media-'), 'media') // in a folder of its own: uploads arrive next to it
+await mkdir(media)
 await writeFile(join(media, '0123456789abcdef01234567.png'), Buffer.from('0123456789'))
 // a real picture someone uploaded before uploads were recorded (0.36.0), named after its content as uploads are
 const OLD_PNG = pngStub(1, 99)
@@ -244,7 +245,7 @@ let srv
 // moves the server's clock on by ms (testclock.mjs)
 const later = (ms) => new Promise((ok) => (srv.once('message', ok), srv.send(ms)))
 before(async () => {
-  srv = spawn(process.execPath, ['--import', new URL('./testclock.mjs', import.meta.url).pathname, new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, BASE_RPC: `http://127.0.0.1:${nodePort}/rpc`, FC_URL: `http://127.0.0.1:${nodePort}`, FARCASTER_API_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: media, FREE_FLOOR: '0', UPLOAD_IDLE_MS: '60000', SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}`, OPENROUTER_API_KEY: 'test-key', OPENROUTER_URL: `http://127.0.0.1:${nodePort}/or/chat`, REPORT_WEBHOOK: `http://127.0.0.1:${nodePort}/report-hook?to=mods`, TELEGRAM_API: `http://127.0.0.1:${nodePort}/tg`, TELEGRAM_BOT_TOKEN: 'tg-token', TELEGRAM_CHAT_ID: '76', SPAM_URL: `http://127.0.0.1:${nodePort}/spam`, SENDCLAP_URL: `http://127.0.0.1:${nodePort}/sendclap`,SCHEDULED_EVERY_MS: '200', REMIND_EVERY_MS: '100', SNAPCHAIN_URL: '', CROSSPOST_URL: `http://127.0.0.1:${nodePort}/xp` }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] })
+  srv = own(spawn(process.execPath, ['--import', new URL('./testclock.mjs', import.meta.url).pathname, new URL('./index.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), NODE_URL: `http://127.0.0.1:${nodePort}`, BASE_RPC: `http://127.0.0.1:${nodePort}/rpc`, FC_URL: `http://127.0.0.1:${nodePort}`, FARCASTER_API_URL: `http://127.0.0.1:${nodePort}`, MEDIA_DIR: media, FREE_FLOOR: '0', UPLOAD_IDLE_MS: '60000', SITE_URL: 'https://quilcast.test', QUORUM_URL: `http://127.0.0.1:${nodePort}`, OPENROUTER_API_KEY: 'test-key', OPENROUTER_URL: `http://127.0.0.1:${nodePort}/or/chat`, REPORT_WEBHOOK: `http://127.0.0.1:${nodePort}/report-hook?to=mods`, TELEGRAM_API: `http://127.0.0.1:${nodePort}/tg`, TELEGRAM_BOT_TOKEN: 'tg-token', TELEGRAM_CHAT_ID: '76', SPAM_URL: `http://127.0.0.1:${nodePort}/spam`, SENDCLAP_URL: `http://127.0.0.1:${nodePort}/sendclap`,SCHEDULED_EVERY_MS: '200', REMIND_EVERY_MS: '100', SNAPCHAIN_URL: '', CROSSPOST_URL: `http://127.0.0.1:${nodePort}/xp` }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }))
   // the last of what it says on stderr, to show if it never comes up (kept short, and drained so it never blocks)
   let stderr = ''
   srv.stderr.setEncoding('utf8').on('data', (s) => (stderr = (stderr + s).slice(-8192)))

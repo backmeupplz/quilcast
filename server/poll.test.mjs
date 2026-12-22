@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { writeFile } from 'node:fs/promises'
 import { addPoll, contractSigned, getPoll, loadPolls, parseSiwf, pollCard, tally, vote } from './poll.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
-const data = await mkdtemp(join(tmpdir(), 'qc-poll-'))
+const data = tmpDir('qc-poll-')
 await loadPolls(data)
 const HOST = 'poll.quilcast.com'
 const custody = privateKeyToAccount(generatePrivateKey())

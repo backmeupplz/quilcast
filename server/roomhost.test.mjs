@@ -2,15 +2,13 @@
 // accounts with real keys, against a stand-in node, and what the server can't do (seal to a device of its own choosing).
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { b64u, openSealed } from '../src/rooms.ts'
 import { bannedAt, fullSigners, hostedSlug, newKey, plan, proofBody, sealTo, verifyDevice } from '../src/roomhost.ts'
 import { connect, descriptor, dropRoomHost, hostOp, loadRoomHost, roomInfo } from './roomhost.mjs'
 import { signed } from './testkit.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 const SITE = 'https://quilcast.test'
 const hex = (b) => Buffer.from(b).toString('hex')
@@ -37,7 +35,7 @@ const node = createServer((q, r) => {
 })
 await new Promise((ok) => node.listen(0, '127.0.0.1', ok))
 const NODE = `http://127.0.0.1:${node.address().port}`
-await loadRoomHost(await mkdtemp(join(tmpdir(), 'qc-rooms-')), SITE)
+await loadRoomHost(tmpDir('qc-rooms-'), SITE)
 test.after(() => node.close())
 
 const req = (body, headers = {}) => Object.assign([JSON.stringify(body)], { headers })

@@ -2,20 +2,20 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, beforeEach, test } from 'node:test'
 import { FOLD } from '../server/home.mjs'
 import { cspProblems, digest, scripts, verify } from './verify.mjs'
+import { tmpDir } from './tmp.mjs'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 const b64 = (s) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`
 const HEAD = 'var x=1'
 const INDEX = `<!doctype html><html><head><script>${HEAD}</script><script type="application/ld+json">{"a":1}</script><link rel="stylesheet" href="/assets/a.css"></head><body><div id="app"></div><script type="module" src="/assets/a.js"></script></body></html>`
-const dist = mkdtempSync(join(tmpdir(), 'verify-'))
+const dist = tmpDir('verify-')
 mkdirSync(join(dist, 'assets'))
 writeFileSync(join(dist, 'index.html'), INDEX)
 writeFileSync(join(dist, 'about.html'), '<!doctype html><p>About</p>')
@@ -81,7 +81,7 @@ test('a changed file fails, even when build.json is changed to match', async () 
 })
 
 test("a file of the build the site doesn't have fails", async () => {
-  const mine = mkdtempSync(join(tmpdir(), 'verify-'))
+  const mine = tmpDir('verify-')
   writeFileSync(join(mine, 'build.json'), JSON.stringify({ ...build, files: { ...build.files, '/gone.js': sha('x') } }))
   const v = await check({ dist: mine })
   assert.ok(v.problems.includes('/gone.js: 404'))
@@ -278,7 +278,7 @@ test("a site whose /build.json is a page, not a manifest, says it publishes none
 })
 
 test('the CLI runs when started through a symlink (macOS /tmp is /private/tmp) instead of exiting 0 unchecked', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'verify-sym-'))
+  const dir = tmpDir('verify-sym-')
   mkdirSync(join(dir, 'real'))
   symlinkSync(join(dir, 'real'), join(dir, 'link'))
   // a downloaded copy on its own (it imports nothing of the repo), reached through a linked directory and a linked file

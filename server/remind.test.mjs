@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { addReminder, cut, deliver, duration, human, loadRemind, oneClickReminder, PER_TOKEN, remindRound } from './remind.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
-const data = await mkdtemp(join(tmpdir(), 'qc-remind-'))
+const data = tmpDir('qc-remind-')
 await loadRemind(data, 'https://quilcast.test')
 const files = () => readdir(join(data, 'remind'))
 // due time and id, without the token key

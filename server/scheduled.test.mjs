@@ -1,8 +1,7 @@
 // Scheduled casts (server/scheduled.mjs): what a PUT's messages must be, and how the rounds send them.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { Readable } from 'node:stream'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { before, test } from 'node:test'
 import { ed25519 } from '@noble/curves/ed25519.js'
@@ -10,6 +9,7 @@ import { castAt, castBody, envelope, MT, pb, rawEd } from '../src/fc.ts'
 import { createServer } from 'node:http'
 import { dropScheduled, fields, LATEST, loadScheduled, readCast, readItem, SOONEST, submitTo, tick } from './scheduled.mjs'
 import { signed, thread as chain } from './testkit.mjs'
+import { tmpDir } from '../scripts/tmp.mjs'
 
 const priv = ed25519.utils.randomSecretKey()
 const key = { ...rawEd(priv), priv }
@@ -20,7 +20,7 @@ const thread = (texts, at, { fid = 7, k = key } = {}) => chain(texts, at, fid, k
 
 let dir
 before(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'scheduled-'))
+  dir = tmpDir('scheduled-')
   await loadScheduled(dir)
 })
 
