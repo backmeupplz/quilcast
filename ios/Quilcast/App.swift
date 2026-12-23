@@ -132,6 +132,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // a closed window's page stops: the script handlers hold the page's controller, which holds the web view
     func sceneDidDisconnect(_ scene: UIScene) {
         web.web?.configuration.userContentController.removeAllScriptMessageHandlers()
+        web.answer?(nil)
     }
 
     // back from the background (a link opened in Safari), not from Control Center or a system alert over the app
@@ -341,9 +342,56 @@ class Web: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         return nil
     }
 
-    // a crashed web content process leaves a blank page; load it again
+    // the page's alert(), confirm() and prompt(): WebKit shows nothing by itself and answers as if they were cancelled
+    func webView(_ web: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        _ = await ask(message, frame, cancel: false)
+    }
+
+    func webView(_ web: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        await ask(message, frame) != nil
+    }
+
+    func webView(_ web: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? {
+        await ask(prompt, frame, text: defaultText ?? "")
+    }
+
+    // Answers the dialog that's up, once. The page's script stands still until then.
+    var answer: ((String?) -> Void)?
+
+    /** Shows `message` with OK and Cancel, and a field with `text` in it if there's one. The field's text ("" without one)
+     *  on OK, nil on Cancel or when it can't be shown (under the community rules, say). Only for our own page: a mini
+     *  app's dialog would look like ours. */
+    func ask(_ message: String, _ frame: WKFrameInfo, cancel: Bool = true, text: String? = nil) async -> String? {
+        guard frame.isMainFrame, presentedViewController == nil, view.window != nil else { return nil }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        if let text {
+            alert.addTextField {
+                $0.text = text
+                $0.accessibilityLabel = message
+                // names and links, which a capital first letter can break
+                $0.autocorrectionType = .no
+                $0.autocapitalizationType = .none
+            }
+        }
+        if cancel { alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in self?.answer?(nil) }) }
+        let ok = UIAlertAction(title: String(localized: "OK"), style: .default) { [weak self, weak alert] _ in self?.answer?(alert?.textFields?.first?.text ?? "") }
+        alert.addAction(ok)
+        alert.preferredAction = ok
+        return await withCheckedContinuation { done in
+            answer = { [weak self] in
+                self?.answer = nil
+                done.resume(returning: $0)
+            }
+            present(alert, animated: true)
+            // the page would stand still for good if UIKit refused
+            if alert.presentingViewController == nil { answer?(nil) }
+        }
+    }
+
+    // a crashed web content process leaves a blank page, and maybe its dialog; load it again
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
         crashed = true
+        if let answer { dismiss(animated: true); answer(nil) }
         web.reload()
     }
 }

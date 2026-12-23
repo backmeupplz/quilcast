@@ -12,8 +12,8 @@ android {
         applicationId = "com.borodutch.quilcast"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.2"
+        versionCode = 7
+        versionName = "1.2.3"
     }
     // Without the key (e.g. on F-Droid's build server) release builds come out unsigned.
     signingConfigs {

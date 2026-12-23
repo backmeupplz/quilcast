@@ -178,6 +178,67 @@ final class FoldTests: XCTestCase {
         page.dismiss(animated: false)
     }
 
+    func testThePagesDialogsAskAndAnswer() async throws {
+        try await load("<p>Dialogs</p><iframe srcdoc='<p>A frame</p>'></iframe>")
+        // runs `script` in the page (which stands still until it's answered), taps `button` and returns what the page got
+        func ask(_ script: String, _ message: String, type: String? = nil, tap button: String) async throws -> String {
+            let got = Task { try await js("return JSON.stringify(\(script)) ?? 'undefined'") }
+            func dialog() -> UIAlertController? { page.presentedViewController as? UIAlertController }
+            try await until("\(script) shows a dialog") { dialog().map { !$0.isBeingPresented && !$0.isBeingDismissed } ?? false }
+            let alert = try XCTUnwrap(dialog())
+            XCTAssertEqual(alert.message, message)
+            if let type { alert.textFields?.first?.text = type }
+            snapshot("dialog-\(script.prefix { $0 != "(" })")
+            let action = try XCTUnwrap(alert.actions.first { $0.title == button }, "\(script) has \(button)")
+            alert.perform(Selector(("_dismissWithAction:")), with: action) // what a tap on the button calls
+            return try await got.value
+        }
+        if page.presentedViewController != nil {
+            page.dismiss(animated: false)
+            try await until("the rules closed") { self.page.presentedViewController == nil }
+        }
+        var got = try await ask("confirm('End it?')", "End it?", tap: "OK")
+        XCTAssertEqual(got, "true")
+        got = try await ask("confirm('End it?')", "End it?", tap: "Cancel")
+        XCTAssertEqual(got, "false")
+        got = try await ask("prompt('Wallet name', 'Main')", "Wallet name", tap: "OK")
+        XCTAssertEqual(got, "\"Main\"", "the field starts with the name it has")
+        got = try await ask("prompt('Wallet name', 'Main')", "Wallet name", type: "Savings", tap: "OK")
+        XCTAssertEqual(got, "\"Savings\"")
+        got = try await ask("prompt('Wallet name')", "Wallet name", tap: "OK")
+        XCTAssertEqual(got, "\"\"", "an empty field isn't Cancel")
+        got = try await ask("prompt('Wallet name', 'Main')", "Wallet name", tap: "Cancel")
+        XCTAssertEqual(got, "null")
+        // one right after another
+        let both = Task { try await js("return String(confirm('One?') && confirm('Two?'))") }
+        for message in ["One?", "Two?"] {
+            func dialog() -> UIAlertController? { page.presentedViewController as? UIAlertController }
+            try await until("\(message) is asked") { dialog()?.message == message && dialog()?.isBeingPresented == false }
+            dialog()?.perform(Selector(("_dismissWithAction:")), with: dialog()?.preferredAction)
+        }
+        got = try await both.value
+        XCTAssertEqual(got, "true")
+        got = try await ask("alert('Done')", "Done", tap: "OK")
+        XCTAssertEqual(got, "undefined")
+        XCTAssertNil(page.answer)
+        // under the community rules nothing can be asked, and the page isn't left waiting
+        present(rules())
+        got = try await js("return String(confirm('End it?'))")
+        XCTAssertEqual(got, "false")
+        page.dismiss(animated: false)
+        try await until("the rules closed") { self.page.presentedViewController == nil }
+        // a frame's (a mini app's) dialogs aren't shown as ours
+        let framed = try await js("return String(document.querySelector('iframe').contentWindow.confirm('Sign?'))")
+        XCTAssertEqual(framed, "false")
+        // answered without a button, as a closing window does (SceneDelegate.sceneDidDisconnect), the page goes on
+        let asked = Task { try await js("return String(confirm('Still there?'))") }
+        try await until("the dialog is up") { self.page.answer != nil }
+        page.answer?(nil)
+        page.dismiss(animated: false)
+        let left = try await asked.value
+        XCTAssertEqual(left, "false")
+    }
+
     func testComingBackLeavesThePageWhereItWasWithItsBarsAtTheBottom() async throws {
         // the app's bars that stay put on the screen, with this checkout's styles (as above), over a long feed
         let styles = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../src/style.css")
