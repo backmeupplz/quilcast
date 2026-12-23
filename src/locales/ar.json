@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "ستظل الرموز المُرسلة إلى @{name} تذهب إلى هذه المحفظة. لإيقاف ذلك، أزل توثيقها أولًا.",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "تذهب الرموز المُرسلة إلى @{name} إلى العنوان الموثّق أولًا، وهو الآن {address}. لن تصل إلى هنا إلا بعد إزالة كل العناوين الموثّقة قبل هذا العنوان.",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "بعد ذلك ستذهب الرموز المُرسلة إلى @{name} إلى {address}، وهو العنوان الموثّق التالي.",
-  "The network takes one key change a minute. Try again in a minute.": "تقبل الشبكة تغييرًا واحدًا للمفاتيح في الدقيقة. حاول مجددًا بعد دقيقة."
+  "The network takes one key change a minute. Try again in a minute.": "تقبل الشبكة تغييرًا واحدًا للمفاتيح في الدقيقة. حاول مجددًا بعد دقيقة.",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "أيضًا من Borodutch Labs: {link} هو مدير كلمات المرور الذي نطوّره، مفتوح المصدر وبتشفير ما بعد الكم، ولا يخزّن خادمه سوى نص مشفّر، وهو مجاني عند الاستضافة الذاتية أو بـ 3.49 دولار سنويًا على Plaintext Cloud."
 }

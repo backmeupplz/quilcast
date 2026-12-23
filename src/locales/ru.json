@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "Токены, отправленные на @{name}, по-прежнему будут приходить на этот кошелёк. Чтобы это прекратить, сначала уберите его подтверждение.",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "Токены, отправленные на @{name}, приходят на адрес, подтверждённый первым, сейчас это {address}. Сюда они начнут приходить, только когда будут убраны все адреса, подтверждённые раньше этого.",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "После этого токены, отправленные на @{name}, будут приходить на {address}, следующий подтверждённый адрес.",
-  "The network takes one key change a minute. Try again in a minute.": "Сеть принимает одно изменение ключа в минуту. Попробуйте ещё раз через минуту."
+  "The network takes one key change a minute. Try again in a minute.": "Сеть принимает одно изменение ключа в минуту. Попробуйте ещё раз через минуту.",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "Также от Borodutch Labs: {link} — наш постквантовый менеджер паролей с открытым исходным кодом, сервер которого хранит только шифротекст. На собственном сервере он бесплатен, а в Plaintext Cloud стоит 3,49 $ в год."
 }

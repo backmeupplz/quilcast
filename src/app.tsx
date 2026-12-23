@@ -175,6 +175,12 @@ function PlayBanner() {
     </div>
   )
 }
+/** Our other product, in the reader's language. The page sends no referrer, so the link sends its origin for Plaintext to count. */
+const Sister = () => {
+  const [before, after] = t('Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.').split('{link}')
+  const page = lang === 'en' ? '' : `${lang.toLowerCase()}/`
+  return <>{before}<a href={`https://getplaintext.org/${page}`} target="_blank" rel="noopener" referrerpolicy="origin">Plaintext</a>{after}</>
+}
 const Version = () => <>v{__VERSION__} · <a href="https://github.com/backmeupplz/quilcast" target="_blank" rel="noopener">{t('Source')}</a>{!app && <> · <a href={APPSTORE} target="_blank" rel="noopener">{t('iPhone app')}</a> · <a href={PLAY} target="_blank" rel="noopener">{t('Android app')}</a></>}</>
 
 /** A translated sentence with one {key} placeholder filled by an element, so translators can move it. */
@@ -2732,6 +2738,7 @@ function Settings({ page }: { page?: string }) {
             <nav class="set-list">{row('network', P.link)}</nav>
             <nav class="set-list"><button type="button" class="set-row" onClick={sendFeedback}><span class="set-ico"><Icon d={P.feedback} size={18} /></span><span class="set-t">{t('Send feedback…')}</span></button></nav>
             <p class="foot">Quilcast <Version /></p>
+            {!app && <p class="foot"><Sister /></p>}
           </>
         )}
         {on === 'account' && account && (
@@ -3261,6 +3268,7 @@ function App() {
           <b>{t('About Quilcast')}</b>
           <p>{t('A small, open Farcaster client that reads from and posts to Quilibrium\'s Hypersnap network, with your keys kept in your browser.')}</p>
           <p class="foot"><Version /></p>
+          {!app && <p class="foot"><Sister /></p>}
           <p class="foot ogre-only"><a href="/shrek/credits.html" target="_blank">{t('Shrek credits')}</a></p>
         </div>
       </aside>}

@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "Os tokens enviados para @{name} continuarão a ir para esta carteira. Para o evitar, remove primeiro a verificação dela.",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "Os tokens enviados para @{name} vão para o endereço verificado primeiro, agora {address}. Só chegarão aqui quando todos os endereços verificados antes deste forem removidos.",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "Os tokens enviados para @{name} irão então para {address}, o endereço verificado seguinte.",
-  "The network takes one key change a minute. Try again in a minute.": "A rede aceita uma alteração de chave por minuto. Tente novamente dentro de um minuto."
+  "The network takes one key change a minute. Try again in a minute.": "A rede aceita uma alteração de chave por minuto. Tente novamente dentro de um minuto.",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "Também da Borodutch Labs: o {link} é o nosso gestor de palavras-passe pós-quântico e de código aberto em que o servidor só guarda texto cifrado, gratuito no seu próprio servidor ou por 3,49 $ por ano no Plaintext Cloud."
 }

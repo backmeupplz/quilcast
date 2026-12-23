@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "傳送給 @{name} 的代幣仍會轉到這個錢包。如不希望這樣,請先移除它的驗證。",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "傳送給 @{name} 的代幣會轉到最先驗證的地址，目前是 {address}。只有移除所有早於此地址驗證的地址後，代幣才會轉到這裡。",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "之後傳送給 @{name} 的代幣會轉到下一個已驗證的地址 {address}。",
-  "The network takes one key change a minute. Try again in a minute.": "網路每分鐘只接受一次金鑰變更。請一分鐘後重試。"
+  "The network takes one key change a minute. Try again in a minute.": "網路每分鐘只接受一次金鑰變更。請一分鐘後重試。",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "同樣來自 Borodutch Labs：{link} 是我們開放原始碼的後量子密碼管理工具，伺服器只儲存密文。自架免費，使用 Plaintext Cloud 每年 3.49 美元。"
 }

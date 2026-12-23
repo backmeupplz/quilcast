@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "Token yang dikirim ke @{name} akan tetap masuk ke dompet ini. Untuk menghentikannya, hapus verifikasinya dulu.",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "Token yang dikirim ke @{name} masuk ke alamat yang pertama diverifikasi, saat ini {address}. Token baru masuk ke sini setelah semua alamat yang diverifikasi sebelum alamat ini dihapus.",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "Setelah itu, token yang dikirim ke @{name} akan masuk ke {address}, alamat terverifikasi berikutnya.",
-  "The network takes one key change a minute. Try again in a minute.": "Jaringan menerima satu perubahan kunci per menit. Coba lagi dalam satu menit."
+  "The network takes one key change a minute. Try again in a minute.": "Jaringan menerima satu perubahan kunci per menit. Coba lagi dalam satu menit.",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "Juga dari Borodutch Labs: {link} adalah pengelola kata sandi pascakuantum sumber terbuka buatan kami yang servernya hanya menyimpan teks terenkripsi, gratis di server sendiri atau US$3,49 per tahun di Plaintext Cloud."
 }

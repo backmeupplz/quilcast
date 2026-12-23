@@ -1616,5 +1616,6 @@
   "Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.": "@{name} को भेजे गए टोकन आगे भी इसी वॉलेट में आएँगे। इसे रोकने के लिए पहले इसका वेरिफ़िकेशन हटाएँ।",
   "Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.": "@{name} को भेजे गए टोकन सबसे पहले वेरिफ़ाई हुए एड्रेस पर जाते हैं, जो अभी {address} है। वे यहाँ तभी आएँगे जब इससे पहले वेरिफ़ाई हुए सभी एड्रेस हटा दिए जाएँ।",
   "Tokens sent to @{name} will then go to {address}, the next address verified.": "इसके बाद @{name} को भेजे गए टोकन {address} पर जाएँगे, जो अगला वेरिफ़ाइड एड्रेस है।",
-  "The network takes one key change a minute. Try again in a minute.": "नेटवर्क एक मिनट में कुंजी का एक ही बदलाव लेता है। एक मिनट में फिर से कोशिश करें।"
+  "The network takes one key change a minute. Try again in a minute.": "नेटवर्क एक मिनट में कुंजी का एक ही बदलाव लेता है। एक मिनट में फिर से कोशिश करें।",
+  "Also from Borodutch Labs: {link} is our open-source, post-quantum password manager where the server only stores ciphertext, free to self-host or $3.49 a year on Plaintext Cloud.": "Borodutch Labs की ओर से एक और ऐप: {link} हमारा ओपन-सोर्स, पोस्ट-क्वांटम पासवर्ड मैनेजर है, जिसमें सर्वर सिर्फ़ सिफ़रटेक्स्ट स्टोर करता है। सेल्फ़-होस्ट करने पर यह मुफ़्त है, और Plaintext Cloud पर इसकी कीमत $3.49 प्रति वर्ष है।"
 }
