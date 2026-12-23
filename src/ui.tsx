@@ -1335,7 +1335,7 @@ export function LinkSheet() {
 }
 
 /** An ask sheet's keys: Escape cancels; Tab goes round its buttons and never into the page under it. */
-const askKeys = (close: (ok: boolean) => void) => (e: KeyboardEvent) => {
+export const askKeys = (close: (ok: boolean) => void) => (e: KeyboardEvent) => {
   if (e.key === 'Escape') return e.stopPropagation(), close(false)
   if (e.key !== 'Tab') return
   e.preventDefault()

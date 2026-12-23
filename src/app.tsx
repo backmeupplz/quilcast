@@ -2466,7 +2466,7 @@ function DeleteAccount() {
         <>
           <p class="hint">{t("This removes your casts, likes, recasts and follows from Farcaster, empties your profile and deletes what Quilcast's server keeps for this account (profile look, mutes, drafts, and the photos and videos only it uploaded there). Then it signs out and erases the account's keys from this device. It can't be undone.")}</p>
           <p class="hint">{a.wallet ? t('Your Farcaster ID itself stays registered on Optimism, since nobody can delete it, and your wallet still controls it.') : t('Your Farcaster ID itself stays registered on Optimism, since nobody can delete it, and whoever has the recovery phrase still controls it. Export your keys first if you want to keep it.')}</p>
-          <p class="hint">{t("Its username, verified wallet addresses and GitHub name stay with it (the app that verified an address can remove it). Other Farcaster apps and indexers may keep copies of public messages, and files uploaded to Farcaster's own image service stay there.")}</p>
+          <p class="hint">{t("Its username, verified wallet addresses and GitHub name stay with it (remove an Ethereum address in Settings → Wallets first if you want it unlinked). Other Farcaster apps and indexers may keep copies of public messages, and files uploaded to Farcaster's own image service stay there.")}</p>
           <div class="actions"><button class="btn ghost small" onClick={() => setAsk(false)}>{t('Cancel')}</button></div>
         </>
       )}

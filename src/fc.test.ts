@@ -194,3 +194,13 @@ test("a link card without a title shows the link's page", async () => {
   assert.equal(pathOf('https://a.com/'), '')
   assert.equal(pathOf('https://a.com/%E0%A4%A'), '')
 })
+
+test('an address verification: the claim a wallet signs is the one the network checked', async () => {
+  const { recoverAddress } = await import('viem')
+  const { hashTyped, hex, verificationClaim, VERIFY_SCOPES } = await import('./fc.ts')
+  // a verification a native Hypersnap account made in another app, as haatz.quilibrium.com serves it (/v1/verificationsByFid)
+  const claim = verificationClaim(4294967428, '0x577a93f0ccaa67d91a173c25a818ff88f30b9c37', '0xa61e0a61f656348b4ce11745d53ec34084fe049d2889aa4040c1cada5aea9c56')
+  const signature = ('0x' + Buffer.from('VspZSnB/QXIBU5D7ulLERk+G39mgesbPWekfbmfeDa9lXIKpfzM2BZ7Fr9RSUS+5jdzTp55FhR+pPHGWeguUDRs=', 'base64').toString('hex')) as `0x${string}`
+  assert.equal((await recoverAddress({ hash: `0x${hex(hashTyped(claim))}`, signature })).toLowerCase(), claim.message.address)
+  assert.deepEqual(VERIFY_SCOPES, [1, 2, 3, 4, 5, 6, 11, 7, 8])
+})

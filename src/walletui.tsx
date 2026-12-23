@@ -1,16 +1,16 @@
 // The Quilcast wallet's pages: /wallet (address, balances and NFTs of the wallet picked in its switcher) and the
 // Wallets section of Settings (create, import, rename, back up, remove). Keys live in src/vault.ts; mini apps sign
 // with them through src/miniapp.tsx. Balances and NFTs come from Blockscout's public explorers, read in the browser.
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { formatUnits } from 'viem'
-import { getUser, go, read, save, safeUrl, settings } from './api.ts'
+import { account, getUser, go, read, save, safeUrl, settings, type Account } from './api.ts'
 import { matches, newest, toActivity, type Activity } from './activity.ts'
 import { t } from './i18n.ts'
 import { proxied, rpc } from './shared.ts'
-import { ago, Header, Icon, Menu, P, Seg, shell, shortAddr as short, Tabs, toast, useRerenderOn } from './ui.tsx'
+import { ago, askKeys, Header, Icon, Menu, P, Seg, shell, shortAddr as short, Tabs, toast, useOn, useRerenderOn } from './ui.tsx'
 import { balanceOf, erc20Meta, logoOf, parseToken, pastedToken, tipAddress, tokensOn, type Rpc, type TokenId } from './tokens.ts'
 import { explorer, pending, SendSheet, SwapSheet } from './walletmove.tsx'
-import { activeWallet, addWallet, custodyAccounts, newPhrase, parseSecret, removeWallet, renameWallet, revealWallet, setActive, setCustodyWallet, walletList, type WalletEntry } from './vault.ts'
+import { activeWallet, addWallet, custodyAccounts, newPhrase, parseSecret, removeWallet, renameWallet, revealWallet, setActive, setCustodyWallet, signerOf, walletList, type WalletEntry } from './vault.ts'
 
 
 /** Re-render when wallets are added, removed, renamed or switched. */
@@ -557,9 +557,27 @@ function ActivityList({ address }: { address: string }) {
 export function WalletSettings() {
   const list = useWallets()
   const [adding, setAdding] = useState(false)
+  // the addresses verified on the signed-in account: null while loading, undefined when the node didn't say
+  const [verified, setVerified] = useState<string[] | null | undefined>(null)
+  const load = () => writes().then((m) => m.verifiedAddresses()).then(setVerified, () => setVerified(undefined))
+  const signedIn = !!account?.done
+  useEffect(() => void (signedIn && load()), [])
+  // a change started before this page was left and opened again ends with this event
+  useRerenderOn('verifying')
+  useOn('verifying', () => void (signedIn && !changing && load()))
+  const row = (address: string, w?: WalletEntry) => signedIn && verified && <Verification key={address} address={address} w={w} verified={verified} load={load} />
+  const own = list.filter((w) => !w.custody)
   return (
     <div class="wallet-list">
-      {list.filter((w) => !w.custody).map((w) => <WalletRow w={w} />)}
+      {own.map((w) => <WalletRow key={w.id} w={w} receives={signedIn && verified?.[0] === w.address.toLowerCase()}>{row(w.address, w)}</WalletRow>)}
+      {/* verified in another app, or its wallet was removed from here: the link can still be taken off */}
+      {verified?.filter((a) => !own.some((w) => w.address.toLowerCase() === a)).map((a) => (
+        <div class="wallet-row" key={a}>
+          <span class="wallet-name"><b>{t('Another wallet')}</b><code class="muted">{short(a)}</code></span>
+          {row(a)}
+        </div>
+      ))}
+      {signedIn && verified === undefined && <p class="hint">{t("Couldn't check which addresses are verified.")} <button class="link-btn" onClick={load}>{t('Retry')}</button></p>}
       <button class="btn ghost small" onClick={() => setAdding(true)}><Icon d={P.plus} />{t('Add a wallet')}</button>
       <p class="hint">{t('Mini apps can use these alongside any wallet extension; Quilcast asks you before each signature or transaction.')}</p>
       {custodyAccounts().length > 0 && (
@@ -576,7 +594,90 @@ export function WalletSettings() {
   )
 }
 
-function WalletRow({ w }: { w: WalletEntry }) {
+// kept apart from the call on it: a failing call inside import().then() would look like a failed chunk and reload the page
+const writes = () => import('./write.ts')
+
+/** Asks before something that matters, in the page itself: confirm() shows nothing in the iOS app. */
+function Ask({ title, yes, danger, ok, close, children }: { title: string; yes: string; danger?: boolean; ok: () => void; close: () => void; children: any }) {
+  const button = useRef<HTMLButtonElement>(null)
+  // it takes the focus, so Escape and Tab reach it, and gives it back
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null
+    button.current?.focus()
+    return () => from?.focus?.()
+  }, [])
+  return (
+    <div class="modal" onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={askKeys(close)}>
+      <div class="sheet wallet-form" role="alertdialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        {children}
+        <div class="sheet-btns">
+          <button type="button" class="btn ghost" ref={button} onClick={close}>{t('Cancel')}</button>
+          <button type="button" class={danger ? 'btn danger' : 'btn'} onClick={() => (close(), ok())}>{yes}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// the address whose verification is being changed: one at a time, as each may need the key's permission first, and kept
+// while the page is left
+let changing = ''
+const setChanging = (a: string) => ((changing = a), dispatchEvent(new Event('verifying')))
+
+/** Whether `address` is verified on the signed-in account, which is public, and the button to verify it or take that
+ *  back. Only ever done from here: adding a wallet publishes nothing. `verified`: all its verified addresses, the oldest
+ *  first. */
+function Verification({ address, w, verified, load }: { address: string; w?: WalletEntry; verified: string[]; load: () => Promise<void> }) {
+  // the account the question names, whichever gets selected before it's answered or done
+  const [asking, setAsking] = useState<Account | null>(null)
+  const on = verified.includes(address.toLowerCase())
+  const name = nameOf(asking || account!)
+  const change = async (a: Account) => {
+    if (changing) return
+    setChanging(address)
+    try {
+      const m = await writes()
+      if (on) await m.unverifyAddress(address, a)
+      else {
+        const block = await rpc(CHAINS.find((c) => c.id === 1)!.rpc, 'eth_getBlockByNumber', ['latest', false])
+        const signer = await signerOf(w!.id)
+        await m.verifyAddress(address, block.hash, (claim) => signer.signTypedData(claim as Parameters<typeof signer.signTypedData>[0]), a)
+      }
+      toast(on ? t('Verification removed') : t('Address verified'))
+    } catch (e: any) {
+      toast(e.message)
+    }
+    await load()
+    setChanging('')
+  }
+  return (
+    <div class="setting">
+      <span class="hint">{on ? t('Verified: publicly linked to @{name}', { name }) : t('Not verified')}{verified[0] === address.toLowerCase() && <><br />{t('Receives tokens sent to @{name}', { name })}</>}</span>
+      <button class="btn ghost small" disabled={!!changing} onClick={() => setAsking(account)}>{changing === address ? t('Working…') : on ? t('Remove verification') : t('Verify this address')}</button>
+      {asking && (
+        <Ask title={on ? t('Remove verification') : t('Verify this address')} yes={on ? t('Remove') : t('Verify and link publicly')} danger={on} ok={() => change(asking)} close={() => setAsking(null)}>
+          {on ? (
+            <>
+              <p>{t('Remove the verification of {address}? The network stops linking it to @{name}, but others may have kept a copy of the link.', { address: short(address), name })}</p>
+              {verified[0] === address.toLowerCase() && verified[1] && <p>{t('Tokens sent to @{name} will then go to {address}, the next address verified.', { address: short(verified[1]), name })}</p>}
+            </>
+          ) : (
+            <>
+              <p>{t('Verify {address} for @{name}? This publicly links the wallet to your Farcaster account: anyone can see that it is yours, what it holds and everything it does. You can remove the verification later, but others may keep a copy of the link.', { address: short(address), name })}</p>
+              <p>{verified[0] ? t('Tokens sent to @{name} go to the address verified first, now {address}. They come here only once every address verified before this one is removed.', { address: short(verified[0]), name }) : t('Tokens sent to @{name} will go to this address.', { name })}</p>
+            </>
+          )}
+          <p class="hint">{t("The first time, your account also has to approve that this browser's key may add and remove verified addresses.")}</p>
+        </Ask>
+      )}
+    </div>
+  )
+}
+const nameOf = (a: Account) => a.username || String(a.fid)
+
+/** `receives`: tokens sent to the signed-in account's @username go to this wallet. */
+function WalletRow({ w, receives, children }: { w: WalletEntry; receives?: boolean; children?: any }) {
   const [secret, setSecret] = useState('')
   const [open, setOpen] = useState(false)
   const rename = () => {
@@ -584,7 +685,7 @@ function WalletRow({ w }: { w: WalletEntry }) {
     name && renameWallet(w.id, name)
   }
   const reveal = async () => (secret ? setSecret('') : setSecret(await revealWallet(w.id).catch((e) => (toast(e.message), ''))))
-  const remove = () => confirm(t('Remove {name} from this browser? Without its recovery phrase or key you lose access to what it holds.', { name: w.name })) && removeWallet(w.id)
+  const [removing, setRemoving] = useState(false)
   return (
     <div class="wallet-row">
       <div class="setting">
@@ -595,11 +696,18 @@ function WalletRow({ w }: { w: WalletEntry }) {
             <Menu class="right" close={() => setOpen(false)}>
               <button role="menuitem" onClick={() => (setOpen(false), rename())}>{t('Rename')}</button>
               <button role="menuitem" onClick={() => (setOpen(false), reveal())}>{secret ? t('Hide the backup') : w.kind === 'phrase' ? t('Show recovery phrase') : t('Show private key')}</button>
-              <button role="menuitem" class="danger" onClick={() => (setOpen(false), remove())}>{t('Remove')}</button>
+              <button role="menuitem" class="danger" onClick={(e) => (e.currentTarget.closest('.wrap-menu')!.querySelector('button')!.focus(), setOpen(false), setRemoving(true))}>{t('Remove')}</button>
             </Menu>
           )}
         </span>
       </div>
+      {children}
+      {removing && (
+        <Ask title={t('Remove')} yes={t('Remove')} danger ok={() => removeWallet(w.id)} close={() => setRemoving(false)}>
+          <p>{t('Remove {name} from this browser? Without its recovery phrase or key you lose access to what it holds.', { name: w.name })}</p>
+          {receives && <p>{t('Tokens sent to @{name} will still go to this wallet. To stop that, remove its verification first.', { name: nameOf(account!) })}</p>}
+        </Ask>
+      )}
       {secret && <><p class="hint warn">{t('Anyone who sees this can take everything in the wallet.')}</p><code class="phrase">{secret}</code></>}
     </div>
   )

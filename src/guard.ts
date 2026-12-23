@@ -162,7 +162,7 @@ export async function signKeyAdd<A extends { fid?: number; nonce?: number }>(k: 
   if (!(await h.confirm(k))) throw rpcError(4001, 'You declined.')
   const a = h.accounts().find((x) => x.fid === k.fid)
   if (a && k.nonce > (a.nonce || 0)) h.save({ ...a, nonce: k.nonce })
-  if ('request' in h.wallet) return h.wallet.request(k.typed.domain.chainId, [address, JSON.stringify(k.typed)])
+  if ('request' in h.wallet) return h.wallet.request(k.typed.domain.chainId!, [address, JSON.stringify(k.typed)])
   const { EIP712Domain: _, ...types } = k.typed.types
   return (await h.wallet.signer()).signTypedData({ ...k.typed, types })
 }

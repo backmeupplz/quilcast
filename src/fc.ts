@@ -44,15 +44,18 @@ export const pb = (...fields: Field[]) =>
     }),
   )
 
-export const MT = { CAST_ADD: 1, CAST_REMOVE: 2, REACTION_ADD: 3, REACTION_REMOVE: 4, LINK_ADD: 5, LINK_REMOVE: 6, USER_DATA_ADD: 11, KEY_ADD: 16, KEY_REMOVE: 17 }
+export const MT = { CAST_ADD: 1, CAST_REMOVE: 2, REACTION_ADD: 3, REACTION_REMOVE: 4, LINK_ADD: 5, LINK_REMOVE: 6, VERIFICATION_ADD: 7, VERIFICATION_REMOVE: 8, USER_DATA_ADD: 11, KEY_ADD: 16, KEY_REMOVE: 17 }
 // every message type a non-custody signer may sign (KEY_ADD/REMOVE excluded)
 // the browser's signer may only do what the app does: casts, reactions, follows and profile edits
 // (no verifications, username proofs, frame actions or storage lending)
 export const SCOPES = [MT.CAST_ADD, MT.CAST_REMOVE, MT.REACTION_ADD, MT.REACTION_REMOVE, MT.LINK_ADD, MT.LINK_REMOVE, MT.USER_DATA_ADD]
 export const SCOPES_VERSION = 2
+/** What the signer may do once someone verifies a wallet address (write.ts ensureVerifier): asked for only then, so
+ *  everyone else's key stays as narrow as above. */
+export const VERIFY_SCOPES = [...SCOPES, MT.VERIFICATION_ADD, MT.VERIFICATION_REMOVE]
 
 const castId = (fid: number, hash: string) => pb([1, fid], [2, unhex(hash)])
-const BODY_FIELD: Record<number, number> = { 1: 5, 2: 6, 3: 7, 4: 7, 5: 14, 6: 14, 11: 12, 16: 19, 17: 20 }
+const BODY_FIELD: Record<number, number> = { 1: 5, 2: 6, 3: 7, 4: 7, 5: 14, 6: 14, 7: 9, 8: 10, 11: 12, 16: 19, 17: 20 }
 // message timestamps and key deadlines count seconds from the Farcaster epoch (2021-01-01)
 const fcNow = () => Math.floor(Date.now() / 1000) - 1609459200
 
@@ -91,19 +94,26 @@ export const reactionUrlBody = (type: 1 | 2, url: string) => pb([1, type], [3, u
 export const followBody = (fid: number) => pb([1, 'follow'], [3, fid])
 export const userDataBody = (type: number, value: string) => pb([1, type], [2, value])
 export const castRemoveBody = (hash: string) => pb([1, unhex(hash)])
+/** An address linked to the account, with the address's own signature of verificationClaim(). The fields left out are
+ *  zeros: a plain wallet (not a contract), on Ethereum. */
+export const verificationAddBody = (addr: string, claimSig: string, blockHash: string) => pb([1, unhex(addr)], [2, unhex(claimSig)], [3, unhex(blockHash)])
+export const verificationRemoveBody = (addr: string) => pb([1, unhex(addr)])
 
 /** A raw ed25519 key as a signing key (tests, and accounts whose key the vault couldn't take). */
 export const rawEd = (priv: Uint8Array): Ed => ({ pub: ed25519.getPublicKey(priv), sign: async (m) => ed25519.sign(m, priv) })
 
 /** Sign MessageData with an ed25519 key, return the Message envelope and its hash. `after`: a Farcaster timestamp the
  *  message has to be newer than (a like, follow or profile field is replaced by the newest message about it, so a
- *  remove from a clock that runs behind would lose); nodes take up to 10 minutes ahead. A reaction or follow is also
- *  newer than the one signed before it: a like and its undo in the same second would tie, and a tie goes to the remove. */
+ *  remove from a clock that runs behind would lose); nodes take up to 10 minutes ahead. A reaction, follow or verified
+ *  address is also newer than the one signed before it: a like and its undo in the same second would tie, and a tie goes to the remove. */
 let lastToggle = 0
+// apart, as taking back a verification made on a clock that runs ahead mustn't push likes and follows ahead too
+let lastVerification = 0
 export async function envelope(type: number, fid: number, body: Uint8Array, key: Ed, after = 0) {
   const now = fcNow()
   let at = Math.min(Math.max(now, after + 1), now + 590)
   if (type >= MT.REACTION_ADD && type <= MT.LINK_REMOVE) at = lastToggle = Math.min(Math.max(at, lastToggle + 1), now + 590)
+  if (type === MT.VERIFICATION_ADD || type === MT.VERIFICATION_REMOVE) at = lastVerification = Math.min(Math.max(at, lastVerification + 1), now + 590)
   return seal(type, fid, at, body, key)
 }
 async function seal(type: number, fid: number, at: number, body: Uint8Array, key: Ed) {
@@ -152,8 +162,8 @@ const sign65 = (digest: Uint8Array, priv: Uint8Array) => {
 // EIP-712 for the flat structs Farcaster signs (no nested structs), so a key here and an external wallet
 // sign the very same object
 type Member = { name: string; type: string }
-export type Typed = { domain: { name: string; version: string; chainId: number; verifyingContract?: string }; types: Record<string, Member[]>; primaryType: string; message: Record<string, any> }
-const DOMAIN: Member[] = [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }]
+export type Typed = { domain: { name: string; version: string; chainId?: number; verifyingContract?: string; salt?: string }; types: Record<string, Member[]>; primaryType: string; message: Record<string, any> }
+const DOMAIN: Member[] = [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }, { name: 'salt', type: 'bytes32' }]
 const enc = (type: string, v: any): Uint8Array =>
   type.endsWith('[]') ? keccak_256(concat(...v.map((x: unknown) => enc(type.slice(0, -2), x))))
     : type === 'string' ? kstr(v) : type === 'bytes' ? keccak_256(unhex(v)) : word(BigInt(v))
@@ -180,9 +190,18 @@ export const KEY_ADD_TYPES: Record<string, Member[]> = {
   KeyAdd: [n('fid', 'uint256'), n('key', 'bytes'), n('keyType', 'uint32'), n('scopes', 'uint32[]'), n('ttl', 'uint32'), n('nonce', 'uint32'), n('deadline', 'uint256')],
 }
 
+/** What a wallet signs to be linked to `fid` (hypersnap src/core/validations/verification.rs): no chain in the domain, a
+ *  fixed salt instead. `blockHash` is a recent Ethereum block's. */
+export const verificationClaim = (fid: number, addr: string, blockHash: string): Typed => ({
+  domain: { name: 'Farcaster Verify Ethereum Address', version: '2.0.0', salt: '0xf2d857f4a3edcb9b78b4d503bfe733db1e3f6cdc2b7971ee739626c97e86a558' },
+  primaryType: 'VerificationClaim',
+  types: { VerificationClaim: [n('fid', 'uint256'), n('address', 'address'), n('blockHash', 'bytes32'), n('network', 'uint8')] },
+  message: { fid, address: addr, blockHash, network: 1 },
+})
+
 export type KeyAuth = { nonce: number; deadline: number; ttl: number; scopes: number[]; metadata: Uint8Array; custodySig: Uint8Array }
 /** KEY_ADD that registers `signer` for `fid` without an on-chain tx (Hypersnap gasless signers). */
-export const keyAdd = async (fid: number, custody: Custody, signer: Ed, nonce: number) => keyAddMsg(fid, signer, await keyAddAuth(fid, custody, signer.pub, nonce))
+export const keyAdd = async (fid: number, custody: Custody, signer: Ed, nonce: number, scopes = SCOPES) => keyAddMsg(fid, signer, await keyAddAuth(fid, custody, signer.pub, nonce, scopes))
 /** The KEY_ADD itself: Hypersnap takes it only signed by the key it adds, so whoever holds that key sends it (this
  *  browser, or Quilcast's crossposting service, server/crosspost.mjs), with the custody's signatures from keyAddAuth. */
 export const keyAddMsg = (fid: number, signer: Ed, a: KeyAuth) =>

@@ -5,7 +5,7 @@ import { account, accounts, askUser, byName, forget, get, idOf, myUser, posting,
 import { dm } from './dms.ts'
 import { t } from './i18n.ts'
 import { balance, keyState, reverted, sendTx } from './eth.ts'
-import { castAt, castBody, castRemoveBody, custodyKey, envelope, followBody, hex, KEY_GATEWAY, KEY_REGISTRY, keyAdd, keyAddAuth, keyCustody, keyGatewayAdd, keyRegistryRemove, keyRemoveSelf, mentions, MT, nativeOnboard, powPrefix, rawEd, reactionBody, reactionUrlBody, SCOPES_VERSION, unhex, userDataBody, type CastRef, type Custody } from './fc.ts'
+import { castAt, castBody, castRemoveBody, custodyKey, envelope, followBody, hex, KEY_GATEWAY, KEY_REGISTRY, keyAdd, keyAddAuth, keyCustody, keyGatewayAdd, keyRegistryRemove, keyRemoveSelf, mentions, MT, nativeOnboard, powPrefix, rawEd, reactionBody, reactionUrlBody, SCOPES, SCOPES_VERSION, unhex, userDataBody, verificationAddBody, verificationClaim, verificationRemoveBody, VERIFY_SCOPES, type CastRef, type Custody, type Typed } from './fc.ts'
 import { dropEd, edKey, kv, newEd, type Ed } from './keys.ts'
 import { search } from './pow.worker.ts'
 import { ARTICLE, fromNode, type Outgoing, type Part } from './article.ts'
@@ -75,15 +75,18 @@ async function submit(m: { msg: Uint8Array; hash: string }, wait = [1000, 2000, 
  *  alive as long as it's used (90 days idle), so there's no renewing: a key the network stops taking is replaced when
  *  send() or saveLook() notice. Older signers are re-issued once with the narrower permissions (same key); `fresh`
  *  swaps in a new key. */
-/** `save` keeps the account with its new key (updateAccount); false from it means the account is gone, and so is the key. */
-export async function ensureSigner(a = account!, fresh = false, save: (a: Account) => unknown = updateAccount) {
+/** `save` keeps the account with its new key (updateAccount); false from it means the account is gone, and so is the key.
+ *  `scopes` other than the usual ones are always asked for, for the key there is unless `fresh`. */
+export async function ensureSigner(a = account!, fresh = false, save: (a: Account) => unknown = updateAccount, scopes = SCOPES) {
   const now = Math.floor(Date.now() / 1000)
-  if (!fresh && hasKey(a)) return
+  if (!fresh && scopes === SCOPES && hasKey(a)) return
   const old = !fresh && (await signerOf(a).catch(() => undefined))
   const [key, raw] = old ? [old, a.signer] : await newKey()
   const nonce = Math.max((a.nonce || 0) + 1, now)
-  await submit(await keyAdd(a.fid!, await custodyOf(a), key, nonce))
-  if (save({ ...a, pub: hex(key.pub), signer: raw, nonce, scopes: SCOPES_VERSION }) === false) return void (old || dropEd(hex(key.pub)).catch(() => {}))
+  await submit(await keyAdd(a.fid!, await custodyOf(a), key, nonce, scopes))
+  // the custody may have asked for the recovery phrase and been told to keep it: `a` is from before that
+  const phrase = a.phrase || (!a.wallet && accounts.find((x) => idOf(x) === idOf(a))?.phrase) || ''
+  if (save({ ...a, phrase, pub: hex(key.pub), signer: raw, nonce, scopes: SCOPES_VERSION }) === false) return void (old || dropEd(hex(key.pub)).catch(() => {}))
   // a key that was replaced is no use to anyone
   if (a.pub && a.pub !== hex(key.pub)) dropEd(a.pub).catch(() => {})
 }
@@ -293,6 +296,66 @@ const send = async (type: number, body: Uint8Array, as = account!) => {
     await replaceSigner(fresh(as))
     return go()
   })
+}
+
+// --- verified addresses ---
+
+const verifications = async (a: Account) =>
+  ((await get('/v1/verificationsByFid', { fid: a.fid }, true)).messages as any[])
+    .filter((m) => m.data?.verificationAddAddressBody?.protocol === 'PROTOCOL_ETHEREUM')
+    .map((m) => ({ address: m.data.verificationAddAddressBody.address.toLowerCase() as string, at: m.data.timestamp as number }))
+/** The Ethereum addresses verified on the account, in lowercase, as the node has them now. The first is the one the
+ *  node calls primary, where tokens sent to the @username go. */
+export const verifiedAddresses = async (a = account!) => (await verifications(a)).map((v) => v.address)
+
+/** This browser's key, allowed to add and remove verified addresses: the first time (or once the key was replaced) it's
+ *  re-issued with that permission, which the custody signs like any new key. The node says whether it's allowed. */
+async function ensureVerifier(a: Account) {
+  // the key's scopes on the node: undefined when it doesn't take the key (any more). On-chain keys have none and may do all
+  const allowed = async () => {
+    const k = await signerOf(fresh(a)).catch(() => undefined)
+    const s = k && (await get('/v1/signer', { fid: a.fid, signer: '0x' + hex(k.pub) }, true).catch((e) => {
+      if (e?.status !== 404 && !/NotFound/.test(e?.message)) throw e
+    }))?.signer
+    if (!s || s.expiresAt * 1000 < Date.now()) return undefined
+    return s.source === 'SIGNER_SOURCE_ONCHAIN' || ['MESSAGE_TYPE_VERIFICATION_ADD_ETH_ADDRESS', 'MESSAGE_TYPE_VERIFICATION_REMOVE'].every((x) => s.scopes?.includes(x))
+  }
+  const now = await allowed()
+  if (now) return
+  await ensureSigner(fresh(a), now === undefined, updateAccount, VERIFY_SCOPES).catch((e) => {
+    // one KEY_ADD a minute per account: right after signing up, or after this key was replaced
+    throw /rate.?limit/i.test(e?.message) ? new Error('The network takes one key change a minute. Try again in a minute.') : e
+  })
+  for (let i = 0; !(await allowed().catch(() => false)); i++) {
+    if (i >= 10) throw new Error("Your new key hasn't reached the network yet. Try again in a minute.")
+    await sleep(3000)
+  }
+}
+
+/** Sends a verification message and waits until the node lists `addr`, or stops listing it (`on` false). `after`: the
+ *  timestamp it has to be newer than (envelope). */
+async function sendVerification(a: Account, type: number, body: Uint8Array, addr: string, on: boolean, after = 0) {
+  await ensureVerifier(a)
+  await submit(await envelope(type, a.fid!, body, await signerOf(fresh(a)), after))
+  try {
+    for (let i = 0; (await verifiedAddresses(a).then((l) => l.includes(addr.toLowerCase()), () => !on)) !== on; i++) {
+      if (i >= 15) throw new Error("The network hasn't shown the change yet. Check again in a minute.")
+      await sleep(2000)
+    }
+  } finally {
+    // profiles read while waiting still had the old addresses, and sends to the @username go by them
+    forget()
+  }
+}
+/** Links `addr` to the account, publicly: `sign` is the address's own signature. `blockHash` is a recent Ethereum block's. */
+export async function verifyAddress(addr: string, blockHash: string, sign: (t: Typed) => Promise<string>, a = account!) {
+  const sig = await sign(verificationClaim(a.fid!, addr, blockHash))
+  await sendVerification(a, MT.VERIFICATION_ADD, verificationAddBody(addr, sig, blockHash), addr, true)
+}
+export async function unverifyAddress(addr: string, a = account!) {
+  const v = (await verifications(a)).find((x) => x.address === addr.toLowerCase())
+  // removed already, from another device
+  if (v) await sendVerification(a, MT.VERIFICATION_REMOVE, verificationRemoveBody(addr), addr, false, v.at)
 }
 
 // only a 404 means "no such user"; any other failure rejects, so mentions() doesn't fall back to a shorter name

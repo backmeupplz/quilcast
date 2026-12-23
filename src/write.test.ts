@@ -59,6 +59,11 @@ test('an account whose phrase this browser doesn\'t keep asks for it once per ac
   assert.equal(asked, 1)
   assert.equal(api.account!.phrase, '')
   assert.ok(api.account!.pub)
+  // "keep it here" ticked while it's asked: the save of the new key doesn't undo that
+  api.askUser.phrase = async (a) => (await api.updateAccount({ ...a, phrase }), phrase)
+  await ensureSigner(api.account!, true)
+  assert.equal(api.account!.phrase, phrase)
+  await api.updateAccount({ ...api.account!, phrase: '' })
   // no phrase given, nothing signed
   api.askUser.phrase = async () => null
   await assert.rejects(ensureSigner(api.account!, true), /recovery phrase/)
@@ -199,4 +204,101 @@ test('an article publish that lost the answer to a cast the node took goes on fr
   // only part 2 went out the second time, replying to the part 1 the node already had
   assert.equal(took.length, 3)
   assert.deepEqual(hashes, took)
+})
+
+test('verifying an address widens the key once, waits for the node, and can be taken back (#1834)', async () => {
+  const api = await import('./api.ts')
+  const { hashTyped, SCOPES, verificationClaim } = await import('./fc.ts')
+  const { recoverAddress } = await import('viem')
+  const { unverifyAddress, verifiedAddresses, verifyAddress } = await import('./write.ts')
+  const { hex } = await import('./fc.ts')
+  const { privateKeyToAccount } = await import('viem/accounts')
+  const signer = hex(new Uint8Array(32).fill(5))
+  await api.setAccount({ phrase: 'test test test test test test test test test test test junk', custody: '0x7', fid: 7, signer, scopes: 2, done: true })
+  const wallet = privateKeyToAccount(`0x${'11'.repeat(32)}`)
+  const addr = wallet.address.toLowerCase()
+  const NAMES: Record<number, string> = { 7: 'MESSAGE_TYPE_VERIFICATION_ADD_ETH_ADDRESS', 8: 'MESSAGE_TYPE_VERIFICATION_REMOVE' }
+  let scopes: number[] = SCOPES
+  // whether the node takes the key at all, and whether it takes another KEY_ADD yet
+  let known = true, limited = false
+  // the timestamp the node lists verifications with, ahead of this device's clock
+  const at = Math.floor(Date.now() / 1000) - 1609459200 + 120
+  const linked = new Set<string>(['0xother'])
+  const sent: number[] = []
+  let removedAt = 0
+  // the fields of a protobuf message: varints as numbers, the rest as bytes
+  const parse = (b: Uint8Array) => {
+    const out: Record<number, any> = {}
+    let i = 0
+    const varint = () => {
+      let n = 0, s = 1
+      for (; ; s *= 128) {
+        const x = b[i++]
+        n += (x & 127) * s
+        if (x < 128) return n
+      }
+    }
+    while (i < b.length) {
+      const k = varint()
+      if (k & 7) {
+        const n = varint()
+        out[k >> 3] = b.slice(i, (i += n))
+      } else out[k >> 3] = varint()
+    }
+    return out
+  }
+  ;(globalThis as any).fetch = async (url: string, o: any = {}) => {
+    const u = new URL(url, 'https://quilcast.test')
+    const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+    if (u.pathname === '/v1/signer') return !known ? res(400, { error_detail: 'status: NotFound' }) : res(200, { signer: { source: 'SIGNER_SOURCE_OFFCHAIN', scopes: scopes.map((s) => NAMES[s] || 'other') } })
+    if (u.pathname === '/v1/verificationsByFid') return res(200, { messages: [...linked].map((address) => ({ data: { timestamp: at, verificationAddAddressBody: { address, protocol: 'PROTOCOL_ETHEREUM' } } })).concat({ data: { timestamp: at, verificationAddAddressBody: { address: 'So1ana', protocol: 'PROTOCOL_SOLANA' } } }) })
+    if (u.pathname === '/v1/submitMessage') {
+      const data = parse(parse(new Uint8Array(o.body))[1])
+      if (data[1] === 16 && limited) return res(400, { details: 'rate limit exceeded for FID 7' })
+      sent.push(data[1])
+      if (data[1] === 16) (scopes = [...parse(data[19])[9]]), (known = true)
+      // as Hypersnap: a type outside the key's scopes is turned away
+      else if (!scopes.includes(data[1])) return res(400, { details: `message type ${data[1]} is not in the scope of the gasless signer` })
+      if (data[1] === 7) {
+        if (data[3] <= removedAt) return res(400, { details: 'message conflicts with a more recent remove' })
+        const b = parse(data[9])
+        assert.equal(hex(b[3]), 'ab'.repeat(32))
+        // as Hypersnap: the claim, for the message's own account, address and block, is signed by that address
+        const claim = verificationClaim(data[2], '0x' + hex(b[1]), '0x' + hex(b[3]))
+        assert.equal((await recoverAddress({ hash: `0x${hex(hashTyped(claim))}`, signature: `0x${hex(b[2])}` })).toLowerCase(), '0x' + hex(b[1]))
+        linked.add('0x' + hex(b[1]))
+      }
+      if (data[1] === 8) {
+        assert.ok(data[3] > at, 'newer than the verification it takes back')
+        removedAt = data[3]
+        linked.delete('0x' + hex(parse(data[10])[1]))
+      }
+      return res(200, {})
+    }
+    throw new Error(`unexpected ${url}`)
+  }
+  assert.deepEqual(await verifiedAddresses(), ['0xother'])
+  // declining the address's signature sends nothing, not even the wider key
+  await assert.rejects(verifyAddress(wallet.address, '0x' + 'ab'.repeat(32), async () => { throw new Error('no') }), /no/)
+  assert.deepEqual(sent, [])
+  await verifyAddress(wallet.address, '0x' + 'ab'.repeat(32), (t) => wallet.signTypedData(t as any))
+  assert.deepEqual(sent, [16, 7])
+  assert.deepEqual(await verifiedAddresses(), ['0xother', addr])
+  assert.equal(api.account!.signer, signer, 'the same key, with more permissions')
+  await unverifyAddress(wallet.address)
+  assert.deepEqual(sent, [16, 7, 8])
+  assert.deepEqual(await verifiedAddresses(), ['0xother'])
+  // taken back already: nothing to send
+  await unverifyAddress(wallet.address)
+  assert.equal(sent.length, 3)
+  // a key the node no longer takes is replaced with a new one that may verify; too soon after another, it says so
+  known = false
+  limited = true
+  const verify = () => verifyAddress(wallet.address, '0x' + 'ab'.repeat(32), (t) => wallet.signTypedData(t as any))
+  await assert.rejects(verify(), /one key change a minute/)
+  assert.equal(api.account!.signer, signer)
+  limited = false
+  await verify()
+  assert.deepEqual(sent, [16, 7, 8, 16, 7])
+  assert.notEqual(api.account!.signer, signer)
 })
