@@ -212,6 +212,44 @@ CurrentVersionCode: 5000006
 """.replace("Binaries:\n", "Binaries: \n")
 
 
+FAKE_CURL = """import os, sys
+if sys.argv[-1].endswith("/assets"):
+    print("[]")
+elif "/tags/" in sys.argv[-1]:
+    print('{"id": 7, "prerelease": %s}' % os.environ["PRERELEASE"])
+"""
+
+# Like GitHub, makes a new release latest unless told not to, and refuses a prerelease as latest
+FAKE_GH = """import json, os, sys
+state = json.load(open(os.environ["STATE"]))
+args = sys.argv[1:]
+command, tag = args[1], args[2]
+if args[0] == "api":
+    sys.exit()
+if command == "view":
+    if tag not in state:
+        sys.exit("release not found")
+    assets = [{"name": name, "state": "uploaded"} for name in state[tag]["assets"]] + [{"name": "b.dmg", "state": "starter"}]
+    print(json.dumps({"isPrerelease": state[tag]["isPrerelease"], "assets": assets}))
+elif command == "create":
+    state[tag] = {"assets": [], "isPrerelease": "--prerelease" in args}
+    if "--latest=false" not in args and "--prerelease" not in args:
+        state["latest"] = tag
+    if os.environ.get("CREATE_FAILS"):
+        json.dump(state, open(os.environ["STATE"], "w"))
+        sys.exit("already_exists")
+elif command == "upload":
+    names = [os.path.basename(file) for file in args[3:args.index("--repo")]]
+    state[tag]["assets"] = [name for name in state[tag]["assets"] if name not in names] + names
+elif command == "list":
+    print(state["latest"] or "")
+elif command == "edit":
+    assert "--latest" in args and not state[tag]["isPrerelease"]
+    state["latest"] = tag
+json.dump(state, open(os.environ["STATE"], "w"))
+"""
+
+
 class Scripts(unittest.TestCase):
     def test_fdroid_rewrite_touches_only_the_version_lines(self):
         new = fdroid.rewrite(METADATA, "0.4.4", "8", "662f13bb36d7ccd19f5813a06b0f89729ceb4ad2")
@@ -926,6 +964,50 @@ class Scripts(unittest.TestCase):
             fdroid.main()
         self.assertEqual(exit.exception.code, "git push failed with status 1: remote: HTTP Basic: Access denied for *** | fatal: Authentication failed for 'https://gitlab.com/backmeupplz/fdroiddata.git/'")
 
+
+    def attach(self, github, tag, *files, prerelease=False, **env):
+        """Runs attach.sh against a pretend Forgejo and GitHub; github is {tag: {"assets": [names], "isPrerelease": bool}, "latest": tag}."""
+        with tempfile.TemporaryDirectory() as tmp:
+            state = os.path.join(tmp, "github.json")
+            with open(state, "w") as f:
+                json.dump(github, f)
+            for name, body in (("curl", FAKE_CURL), ("gh", FAKE_GH)):
+                with open(os.path.join(tmp, name), "w") as f:
+                    f.write(f"#!{sys.executable}\n{body}")
+                os.chmod(f.name, 0o755)
+            env = {"PATH": f"{tmp}:{os.environ['PATH']}", "STATE": state, "PRERELEASE": json.dumps(prerelease), "GITHUB_SERVER_URL": "https://forge",
+                   "GITHUB_REPOSITORY": "o/r", "FORGEJO_TOKEN": "t", "GH_TOKEN": "t", **env}
+            run = subprocess.run(["bash", os.path.join(os.path.dirname(os.path.abspath(__file__)), "attach.sh"), tag, *files], env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            with open(state) as f:
+                return json.load(f), run.stdout
+
+    def test_a_github_release_is_latest_only_with_every_file(self):
+        old = {"v0.9.9": {"assets": ["a.apk", "b.dmg", "c.exe"], "isPrerelease": False}, "latest": "v0.9.9"}
+        files = {"RELEASE_FILES": "a.apk b.dmg\n c.exe"}
+        github, out = self.attach(old, "v0.9.10", "build/a.apk", **files)
+        self.assertEqual((github["latest"], github["v0.9.10"]["assets"]), ("v0.9.9", ["a.apk"]))
+        self.assertIn("still needs: b.dmg c.exe", out)
+        github, out = self.attach(github, "v0.9.10", "c.exe", **files)
+        self.assertEqual(github["latest"], "v0.9.9")
+        github, out = self.attach(github, "v0.9.10", "b.dmg", **files)
+        self.assertEqual(github["latest"], "v0.9.10")
+        # attaching to an older release again leaves the newer one latest
+        github, out = self.attach(github, "v0.9.9", "c.exe", **files)
+        self.assertEqual(github["latest"], "v0.9.10")
+
+    def test_a_github_release_from_one_job_is_latest_with_its_files(self):
+        self.assertEqual(self.attach({"latest": None}, "v1.0.0", "app-1.0.0.apk", "app.apk")[0]["latest"], "v1.0.0")
+
+    def test_a_github_release_another_job_just_created_gets_the_files(self):
+        self.assertEqual(self.attach({"latest": None}, "v1.0.0", "app.apk", CREATE_FAILS="1")[0]["v1.0.0"]["assets"], ["app.apk"])
+
+    def test_a_prerelease_never_becomes_latest_on_github(self):
+        old = {"v1.0.0": {"assets": ["app.apk"], "isPrerelease": False}, "latest": "v1.0.0"}
+        github, _ = self.attach(old, "v1.1.0", "app.apk", prerelease=True)
+        self.assertEqual((github["latest"], github["v1.1.0"]), ("v1.0.0", {"assets": ["app.apk"], "isPrerelease": True}))
+        # made a prerelease on GitHub only
+        self.assertEqual(self.attach(github, "v1.1.0", "app.apk")[0]["latest"], "v1.0.0")
 
     def test_es256_signature_from_der(self):
         r, s = b"\x00" + b"\x80" * 32, b"\x01" * 31  # a padded r and a short s

@@ -106,7 +106,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
           RELEASE_TITLE: ${{ github.event.release.name }}
           RELEASE_NOTES: ${{ github.event.release.body }}
-          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           cp android/app/build/outputs/apk/fdroid/release/app-fdroid-release.apk "quilcast-$VERSION.apk"
           cp android/app/build/outputs/apk/fdroid/release/app-fdroid-release.apk quilcast.apk
