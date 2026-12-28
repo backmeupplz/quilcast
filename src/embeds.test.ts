@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { embedLayout, peekOf, playedOf, quotedOf, vidBoxOf, vidShape, ytStart, ytVideo } from './shared.ts'
+import { embedLayout, isAud, peekOf, playedOf, quotedOf, trackOf, vidBoxOf, vidShape, ytStart, ytVideo } from './shared.ts'
 
 const img = (i: number) => `https://imagedelivery.net/a/b${i}/original`
 const vid = (i: number) => `https://stream.farcaster.xyz/v${i}/manifest.m3u8`
@@ -135,4 +135,17 @@ test("YouTube videos and live streams play in a cast, other sites' look-alike li
   for (const u of ['https://example.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.io/live/dQw4w9WgXcQ', 'https://www.youtube.com/@someone/live', 'https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live', 'https://www.youtube.com/playlist?list=PL0123456789ab'])
     assert.equal(ytVideo(u), undefined, u)
   assert.equal(ytStart('https://youtu.be/dQw4w9WgXcQ?t=1m35s'), 95)
+})
+
+// #1943
+test('a link straight to an audio file plays in the cast, under a name to read', () => {
+  const wake = 'https://archive.org/download/wake-up-show-vol.-1/16.%20Wake%20Up%20Show%20Anthem%20%7BNas%2C%20Saafir%20%26%20Lauryn%20Hill%7D.mp3'
+  for (const u of [wake, ...['m4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'MP3'].map((x) => `https://example.com/a/b.${x}`), 'https://example.com/b.mp3?sig=1#t=9']) assert.ok(isAud(u), u)
+  for (const u of ['https://example.mp3', 'https://example.mp3/', 'https://example.com/.mp3', 'https://example.com/player?src=https://a.com/b.mp3', 'https://example.com/b.mp3/about', 'https://example.com/b.mp4', 'https://example.com/#b.mp3']) assert.ok(!isAud(u), u)
+  assert.equal(trackOf(wake), '16. Wake Up Show Anthem {Nas, Saafir & Lauryn Hill}')
+  assert.equal(trackOf('https://example.com/my_live__set.mp3?sig=a/b.wav'), 'my live set')
+  assert.equal(trackOf('https://example.com/100%.mp3'), '100%')
+  assert.equal(trackOf('https://example.com/%20.mp3'), '%20')
+  // a quote of a cast that's only the file says its name, not its percent-encoded address
+  assert.deepEqual(peekOf([wake]), { link: '16. Wake Up Show Anthem {Nas, Saafir & Lauryn Hill}' })
 })

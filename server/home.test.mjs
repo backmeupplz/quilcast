@@ -2,7 +2,7 @@
 // so the app's first frame is the same page (#257: a link card and a tweet, stacked instead of in a strip).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { body, ledBody } from './home.mjs'
+import { body, ledBody, wants } from './home.mjs'
 import removed from '../src/removed.json' with { type: 'json' }
 
 const author = { fid: 3, username: 'ada', display_name: 'Ada', pfp_url: '' }
@@ -326,4 +326,13 @@ test("a cast whose text is only links gets the app's spaced-out lines, one with 
   const c = { ...cast('d5'.repeat(20), []), text: 'Title\n\n@mizu' }
   const article = { fid: 3, hash: c.hash, at: 1, text: c.text, mentions: [], positions: [], embeds: [], format: 1, chain: { index: 0, count: 1 } }
   assert.match(body({ casts: [{ ...c, article }], got, shapes: {} }, '0.0.0').html, /<div class="text article-text fa-open links" dir="auto">/)
+})
+
+// #1943: as ui.tsx AudioCard
+test('a link to an audio file is a player that loads nothing yet, with its name linking to the file, and no preview is asked for', () => {
+  const mp3 = 'https://www.example.com/16.%20Anthem%20%3Cb%3E%20%26%20%22more%22.mp3'
+  const html = page([mp3])
+  assert.ok(html.includes(`<div class="lc-inline"><audio src="${mp3}" controls="" preload="none" aria-label="16. Anthem &#60;b&#62; &#38; &#34;more&#34;"></audio><a class="linkcard" href="${mp3}"`), html)
+  assert.ok(html.includes('<span class="lc-site">example.com</span><b class="lc-title" dir="auto">16. Anthem &#60;b&#62; &#38; &#34;more&#34;</b>'))
+  assert.deepEqual(wants([cast('b'.repeat(40), [mp3, plain])]).links, [plain])
 })

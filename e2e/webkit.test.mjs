@@ -55,6 +55,7 @@ const SPANISH = [
   cast(43, { hash: '0x' + '43'.repeat(20), text: "Je pense que c'est une très bonne idée pour la communauté, merci à vous" }),
 ]
 const KEPT = { ['0x' + '41'.repeat(20)]: { from: 'es', text: 'Today is a great day to build on Farcaster' } }
+const SONG = cast(61, { hash: '0x' + '61'.repeat(20), text: 'a song', embeds: [{ url: 'https://audio.invalid/01_My%20Song.mp3' }] })
 const node = createServer((q, r) => {
   r.setHeader('content-type', 'application/json')
   r.setHeader('access-control-allow-origin', '*')
@@ -89,6 +90,8 @@ const node = createServer((q, r) => {
   if (at.pathname === '/v2/farcaster/feed/user/replies_and_recasts' && at.searchParams.get('fid') === '12') return r.end(JSON.stringify({ casts: [] }))
   for (const u of [reader, slowpoke, looky]) if ((at.pathname === '/v2/farcaster/user/by-username' && at.searchParams.get('username') === u.username) || (at.pathname === '/v2/farcaster/user' && at.searchParams.get('fid') === String(u.fid))) return r.end(JSON.stringify({ user: u }))
   if (at.pathname === '/v2/farcaster/cast/quotes') return r.end(JSON.stringify({ casts: [] }))
+  // #1943: a cast with an audio file
+  if (at.pathname === '/v2/farcaster/cast/conversation' && at.searchParams.get('identifier') === SONG.hash.slice(2)) return r.end(JSON.stringify({ conversation: { cast: { ...SONG, direct_replies: [] } } }))
   // and one of them opened
   if (at.pathname === '/v2/farcaster/cast/conversation' && at.searchParams.get('identifier').startsWith('fff')) {
     const n = parseInt(at.searchParams.get('identifier').replace(/^f+/, ''), 16)
@@ -351,6 +354,21 @@ describe('the app in WebKit', { concurrency: true }, () => {
       return [...document.querySelectorAll('#app .profile .row-top .btns > *')].map((b) => b.getBoundingClientRect()).filter((b) => b.right > card.right - 16 || b.left < card.left).length
     })
     assert.equal(out, 0)
+    await close()
+  })
+
+  // #1943: nothing is asked of an audio file's host until it's played, and one that won't play is an ordinary link card
+  test('an audio file has a player, which gives way to its link when it can\'t play', async () => {
+    const { page, close } = await open({ 'quilcast:settings': JSON.stringify(nodeAt) }, { path: `/c/${SONG.hash.slice(2)}` })
+    const asked = []
+    page.on('request', (r) => r.url().startsWith('https://audio.invalid') && asked.push(r.url()))
+    const player = page.locator('#app .lc-inline audio')
+    await player.waitFor({ timeout: 30e3 })
+    assert.equal(await page.locator('#app .lc-inline .lc-title').innerText(), '01 My Song')
+    assert.deepEqual(asked, [])
+    await player.evaluate((a) => void a.play().catch(() => {}))
+    await player.waitFor({ state: 'detached', timeout: 30e3 })
+    assert.equal(await page.locator('#app a.linkcard').getAttribute('href'), SONG.embeds[0].url)
     await close()
   })
 

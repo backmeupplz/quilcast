@@ -3,7 +3,7 @@
 // search engines read it. The app starts from the same casts and link previews (the JSON next to it, ui.tsx seed),
 // clears #app and draws the same page in the same frame. Keep this in step with those components.
 import { cardOpening, coverOf, headOf, isArticle } from '../src/article.ts'
-import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isImg, isVid, linkify, linksOnly, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, UPLOAD, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
+import { articleHtml, boxOf, emojisOf, castOf, pathOf, castText, taggable, designId, embedLayout, isAud, isImg, isVid, linkify, linksOnly, LOGO, markdown, n, P, sparing, peekOf, poster, quotedOf, proxied, safeUrl, sized, IMG_SIZES, spaceOf, srcsetOf, themeId, trackOf, UPLOAD, urlsOf, viaUs, vidBoxOf, X_LOGO } from '../src/shared.ts'
 import removed from '../src/removed.json' with { type: 'json' }
 import { channelOf } from './channels.mjs'
 
@@ -41,7 +41,7 @@ export function wants(casts) {
     for (const u of urlsOf(c)) if (isVid(u) && poster(u)) lone.add(u)
     for (const u of linksOf(c)) {
       const path = ownPath(u)
-      if (!/^\/(design|theme)\//.test(path)) links.add(u)
+      if (!isAud(u) && !/^\/(design|theme)\//.test(path)) links.add(u)
     }
     for (const h of quotesOf(c)) quotes.add(h)
   }
@@ -186,6 +186,9 @@ export function body(d, version, now = Date.now()) {
     const path = ownPath(u)
     if ((/^\/design\//.test(path) && designId(path)) || (/^\/theme\//.test(path) && themeId(path))) return '<div class="quote skeleton"></div>'
     if (castOf(path)) return quote(castOf(path))
+    // an audio file's player (ui.tsx AudioCard)
+    if (isAud(u)) return `<div class="lc-inline"><audio src="${esc(u)}" controls="" preload="none" aria-label="${esc(trackOf(u))}"></audio><a class="linkcard" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">` +
+      `<span class="lc-text"><span class="lc-site">${esc(new URL(u).hostname.replace(/^www\./, ''))}</span><b class="lc-title" dir="auto">${esc(trackOf(u))}</b></span></a></div>`
     const p = d.got[`u:${u}`]
     if (p?.tweet) return tweet(p.tweet)
     const image = [safeUrl(p?.image)].find((x) => x && !dead.has(sized(x, 'w=1200')))

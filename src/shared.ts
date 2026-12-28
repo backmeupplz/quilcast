@@ -179,6 +179,17 @@ export const postMedia = (fixed: string[], files: { url?: string }[], text = '')
  *  picture's URL and isn't sent. The room for attachments still counts them all (compose.tsx `room`). */
 export const sentFiles = (files: { url?: string }[], text = '') => postMedia([], files, text).length
 export const isVid = (u: string) => /\.(m3u8|mp4|webm|mov)([?#]|$)/i.test(u)
+/** A link straight to an audio file, by its path's extension (not its query's: that's a page about the file). */
+export const isAud = (u: string) => /^https?:\/\/[^/?#]+\/[^?#]*[^/?#]\.(mp3|m4a|aac|og[ga]|opus|wav|flac)([?#]|$)/i.test(u)
+/** An audio file's name to read: its address's last part, decoded, without the extension or underscores. */
+export const trackOf = (u: string) => {
+  const name = new URL(u).pathname.split('/').pop()!.replace(/\.\w+$/, '')
+  try {
+    return decodeURIComponent(name).replace(/[\s_]+/g, ' ').trim() || name
+  } catch {
+    return name
+  }
+}
 
 /** How a cast's embeds sit (ui.tsx Embeds, server/home.mjs): its pictures (one tile, however many) and videos side by
  *  side in a scrolling strip when there are several; its `cards` (links, tweets, Spaces) full width, one under another,
@@ -228,13 +239,13 @@ export const poster = (src?: string) => (src && /^https:\/\/stream\.farcaster\.x
 /** What a quoted cast (ui.tsx QuoteCard, server/home.mjs) or a notification (app.tsx NotePeek) shows of its embeds
  *  beside its words: its first picture, else a video's poster, else, for a video with none (only Farcaster's streams
  *  have one; Firefly's HLS or an mp4 from anywhere else don't), a stand-in with a play button, else its first link's
- *  address, else, for one that only quotes another cast (`quoted`, quotedOf), that cast, for a "Quoted a cast" line.
- *  A cast with no words of its own never shows as an empty card (#663, #664). */
+ *  address (an audio file's name), else, for one that only quotes another cast (`quoted`, quotedOf), that cast, for a
+ *  "Quoted a cast" line. A cast with no words of its own never shows as an empty card (#663, #664). */
 export function peekOf(urls: string[], quoted?: CastRef): { img?: string; video?: boolean; link?: string; quote?: CastRef } {
   const img = urls.find(isImg) || poster(urls.find(isVid))
   if (img) return { img }
   if (urls.some(isVid)) return { video: true }
-  return urls[0] ? { link: shortUrl(urls[0]) } : quoted ? { quote: quoted } : {}
+  return urls[0] ? { link: isAud(urls[0]) ? trackOf(urls[0]) : shortUrl(urls[0]) } : quoted ? { quote: quoted } : {}
 }
 export type CastRef = { fid?: number; hash: string }
 /** The first cast a cast quotes (a `cast_id` embed; urlsOf skips those), its hash bare and lowercase. */

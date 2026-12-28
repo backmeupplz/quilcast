@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { account, ALERTS, articleNow, articleOf, back, follow, get, getJson, go, read, readArticle, save, mine, mineVersion, taps, tapped, myUser, got, posting, safeUrl, settings, users, type ArticleRead, type Cast, type User } from './api.ts'
 import { ARTICLE, cardOpening, coverOf, headOf, isArticle, segments, type Embed, type Part } from './article.ts'
-import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, HOLIDAYS, holidayOn, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, isRoomMessage, roomIdOf, themeVars, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
+import { articleHtml, emojisOf, boxOf, castOf, pathOf, linkify, linksOnly, lookalike, markdown, sparing, castText, taggable, cleanDesign, cleanLibrary, cleanTheme, DEFAULTS, designId, embedLayout, FONTS, HOLIDAYS, holidayOn, isAud, isImg, isVid, LOGO, lookPage, lookVars, n, ownMedia, P, peekOf, poster, quotedOf, type CastRef, proxied, sized, IMG_SIZES, spaceOf, srcsetOf, stickerPack, isStickerUrl, packLink, isTrain, themeId, isRoomRoot, isRoomMessage, roomIdOf, themeVars, trackOf, urlsOf, viaUs, vidBoxOf, playedOf, vidShape, X_LOGO, ytStart, ytVideo, type Look, type Saved, type Theme } from './shared.ts'
 export { spaceOf }
 import type { AppMeta } from './miniapp.tsx'
 import { legacy } from './channels.ts'
@@ -542,15 +542,16 @@ export const Sticker = ({ u }: { u: string }) => {
   return <a class="sticker" href={`/stickers/${pack}`} onClick={stop} aria-label={t('Sticker')}><img src={new URL(u).pathname} alt="" /></a>
 }
 
+// a look-alike host first shows where it really goes, on a middle click (onAuxClick) too
+const fileClick = (u: string) => (e: MouseEvent) => {
+  e.stopPropagation()
+  if (e.button < 2 && lookalike(u) && shell.link(u)) e.preventDefault()
+}
+
 /** A picture that couldn't be shown, as a link to it: its host and file name. */
 function ImgLink({ u }: { u: string }) {
-  const click = (e: MouseEvent) => {
-    e.stopPropagation()
-    // a look-alike host first shows where it really goes
-    if (lookalike(u) && shell.link(u)) e.preventDefault()
-  }
   return (
-    <a class="linkcard img-link" href={u} target="_blank" rel="noopener noreferrer nofollow" onClick={click}>
+    <a class="linkcard img-link" href={u} target="_blank" rel="noopener noreferrer nofollow" onClick={fileClick(u)} onAuxClick={fileClick(u)}>
       <span class="lc-text">
         <span class="lc-site"><Icon d={P.image} size={14} />{new URL(u).hostname.replace(/^www\./, '')}</span>
         {pathOf(u) && <span class="lc-desc">{pathOf(u)}</span>}
@@ -881,7 +882,7 @@ export function warm(casts: Cast[], ms = 800) {
       const path = ownPath(safeUrl(u))
       const q = castOf(path)
       if (q) jobs.push(fetchCast(q))
-      else if (!isImg(u) && !isVid(u) && !spaceOf(u) && !packLink(u) && !/^\/(design|theme)\//.test(path)) jobs.push(unfurl(u))
+      else if (!isImg(u) && !isVid(u) && !isAud(u) && !spaceOf(u) && !packLink(u) && !/^\/(design|theme)\//.test(path)) jobs.push(unfurl(u))
     }
     for (const e of c.embeds) if (/^(0x)?[0-9a-f]{40}$/i.test(e.cast_id?.hash || '')) jobs.push(fetchCast(e.cast_id!.hash))
   }
@@ -1055,10 +1056,27 @@ function SnapEmbed({ u, snap, c }: { u: string; snap: NonNullable<NonNullable<Un
   return m ? <m.SnapCard u={u} first={snap} c={c} /> : <div class="snap" aria-busy="true" />
 }
 
-/** A link's card: a sticker pack's own, or the page's preview. */
+/** An audio file's link (server/home.mjs `link` draws it too): the browser's own player over the track's name, which
+ *  opens the file. Nothing loads from its host until it's played. One that won't play (a format this browser lacks, a
+ *  page about the file) becomes the link's ordinary card; one cut off partway keeps its player and what it has loaded. */
+function AudioCard({ u, c }: { u: string; c?: Cast }) {
+  const [bad, setBad] = useState(false)
+  if (bad) return <PageCard u={u} c={c} />
+  return (
+    <div class="lc-inline" onClick={stop}>
+      <audio src={u} controls preload="none" aria-label={trackOf(u)} onError={(e) => e.currentTarget.readyState || setBad(true)} />
+      <a class="linkcard" href={u} target="_blank" rel="noopener noreferrer nofollow" onClick={fileClick(u)} onAuxClick={fileClick(u)}>
+        <span class="lc-text"><span class="lc-site">{new URL(u).hostname.replace(/^www\./, '')}</span><b class="lc-title" dir="auto">{trackOf(u)}</b></span>
+      </a>
+    </div>
+  )
+}
+
+/** A link's card: a sticker pack's own, an audio file's player, or the page's preview. */
 export const LinkCard = ({ u, c }: { u: string; c?: Cast }) => {
   const pack = packLink(u)
-  return pack ? <PackCard key={pack} id={pack} /> : <PageCard key={u} u={u} c={c} />
+  const audio = isAud(u) && safeUrl(u)
+  return pack ? <PackCard key={pack} id={pack} /> : audio ? <AudioCard key={audio} u={audio} c={c} /> : <PageCard key={u} u={u} c={c} />
 }
 
 function PageCard({ u: given, c }: { u: string; c?: Cast }) {
